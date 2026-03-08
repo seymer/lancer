@@ -1,0 +1,92 @@
+import type { NoteItem } from '../types'
+import { saveNotes } from '../store/storage'
+import { t } from '../i18n'
+
+export class NoteWidget {
+  private el: HTMLElement
+  private notes: NoteItem[]
+
+  constructor(notes: NoteItem[]) {
+    this.notes = notes
+    this.el = this.build()
+    this.renderItems()
+  }
+
+  private build(): HTMLElement {
+    const el = document.createElement('div')
+    el.className = 'widget-note'
+    el.innerHTML = `
+      <div class="widget-header">
+        <span class="widget-title">// ${t('noteTitle')}</span>
+        <button class="widget-action" id="clearDoneBtn">${t('clearDone')}</button>
+      </div>
+      <div class="note-items" id="noteItemsContainer"></div>
+      <div class="note-input-wrap">
+        <input class="note-input" id="noteInputField" placeholder="${t('notePlaceholder')}">
+        <button class="note-submit" id="noteSubmitBtn" type="button"><i class="ri-add-line" aria-hidden="true"></i></button>
+      </div>
+    `
+    el.querySelector('#clearDoneBtn')!.addEventListener('click', () => this.clearDone())
+    el.querySelector('#noteSubmitBtn')!.addEventListener('click', () => this.add())
+    el.querySelector<HTMLInputElement>('#noteInputField')!
+      .addEventListener('keydown', e => { if (e.key === 'Enter') this.add() })
+    return el
+  }
+
+  private renderItems(): void {
+    const container = this.el.querySelector<HTMLElement>('#noteItemsContainer')!
+    container.innerHTML = ''
+    this.notes.forEach((note, i) => {
+      const item = document.createElement('div')
+      item.className = 'note-item'
+      item.innerHTML = `
+        <div class="note-checkbox${note.done ? ' done' : ''}" data-idx="${i}"></div>
+        <span class="note-text${note.done ? ' done' : ''}">${escHtml(note.text)}</span>
+        <span class="note-del" data-idx="${i}" role="button"><i class="ri-close-line" aria-hidden="true"></i></span>
+      `
+      item.querySelector('.note-checkbox')!.addEventListener('click', () => this.toggle(i))
+      item.querySelector('.note-del')!.addEventListener('click', () => this.delete(i))
+      container.appendChild(item)
+    })
+  }
+
+  private add(): void {
+    const input = this.el.querySelector<HTMLInputElement>('#noteInputField')!
+    const text = input.value.trim()
+    if (!text) return
+    this.notes.unshift({ id: `n_${Date.now()}`, text, done: false, createdAt: Date.now() })
+    this.persist()
+    this.renderItems()
+    input.value = ''
+  }
+
+  private toggle(i: number): void {
+    this.notes[i].done = !this.notes[i].done
+    this.persist()
+    this.renderItems()
+  }
+
+  private delete(i: number): void {
+    this.notes.splice(i, 1)
+    this.persist()
+    this.renderItems()
+  }
+
+  private clearDone(): void {
+    this.notes = this.notes.filter(n => !n.done)
+    this.persist()
+    this.renderItems()
+  }
+
+  private persist(): void {
+    saveNotes(this.notes)
+  }
+
+  mount(parent: HTMLElement): void {
+    parent.appendChild(this.el)
+  }
+}
+
+function escHtml(str: string): string {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}

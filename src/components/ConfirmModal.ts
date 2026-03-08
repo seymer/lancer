@@ -1,0 +1,60 @@
+import { t } from '../i18n'
+
+export interface ConfirmOptions {
+  title?: string
+  message: string
+  confirmText?: string
+  cancelText?: string
+  danger?: boolean
+}
+
+export class ConfirmModal {
+  private el: HTMLElement
+  private resolve: ((ok: boolean) => void) | null = null
+
+  constructor() {
+    this.el = this.build()
+    document.body.appendChild(this.el)
+  }
+
+  private build(): HTMLElement {
+    const overlay = document.createElement('div')
+    overlay.className = 'modal-overlay confirm-modal-overlay'
+    overlay.id = 'confirmModalOverlay'
+    overlay.innerHTML = `
+      <div class="modal confirm-modal" role="dialog" aria-modal="true">
+        <div class="confirm-modal-title" id="confirmModalTitle">${t('confirm')}</div>
+        <p class="confirm-modal-msg" id="confirmModalMsg"></p>
+        <div class="modal-footer">
+          <button class="btn-cancel" id="confirmCancelBtn">${t('cancel')}</button>
+          <button class="btn-primary btn-danger" id="confirmOkBtn">${t('ok')}</button>
+        </div>
+      </div>
+    `
+    overlay.addEventListener('click', e => {
+      if (e.target === overlay) this.close(false)
+    })
+    overlay.querySelector('#confirmCancelBtn')!.addEventListener('click', () => this.close(false))
+    overlay.querySelector('#confirmOkBtn')!.addEventListener('click', () => this.close(true))
+    return overlay
+  }
+
+  open(options: ConfirmOptions): Promise<boolean> {
+    const title = this.el.querySelector<HTMLElement>('#confirmModalTitle')!
+    const msg = this.el.querySelector<HTMLElement>('#confirmModalMsg')!
+    const okBtn = this.el.querySelector<HTMLButtonElement>('#confirmOkBtn')!
+    title.textContent = options.title ?? t('confirm')
+    msg.textContent = options.message
+    okBtn.textContent = options.confirmText ?? t('ok')
+    this.el.querySelector('#confirmCancelBtn')!.textContent = options.cancelText ?? t('cancel')
+    okBtn.classList.toggle('btn-danger', options.danger !== false)
+    this.el.classList.add('visible')
+    return new Promise(resolve => { this.resolve = resolve })
+  }
+
+  private close(ok: boolean): void {
+    this.el.classList.remove('visible')
+    this.resolve?.(ok)
+    this.resolve = null
+  }
+}
