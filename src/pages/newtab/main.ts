@@ -2,7 +2,10 @@ import { loadData, saveData, loadNotes, getDefaultData } from '../../store/stora
 import { initLocale, t, getLocale } from '../../i18n'
 import { formatCalendarMini } from '../../utils/time'
 import { ClockWidget } from '../../components/ClockWidget'
+import { BookmarkPickWidget } from '../../components/BookmarkPickWidget'
+import { DailyWisdomWidget } from '../../components/DailyWisdomWidget'
 import { NoteWidget } from '../../components/NoteWidget'
+import { ReadLaterWidget } from '../../components/ReadLaterWidget'
 import { SearchBar } from '../../components/SearchBar'
 import { createGroupBlock } from '../../components/GroupBlock'
 import { createNavCard } from '../../components/NavCard'
@@ -11,7 +14,9 @@ import { ConfirmModal } from '../../components/ConfirmModal'
 import { GroupModal } from '../../components/GroupModal'
 import { ImportModeModal } from '../../components/ImportModeModal'
 import { SettingsPanel } from '../../components/SettingsPanel'
+import { QuotesModal } from '../../components/QuotesModal'
 import { renderQuickLinks } from '../../components/QuickLinks'
+import { getQuotes, saveQuotes, DEFAULT_QUOTES } from '../../data/dailyWisdom'
 import type { AppData, NavItem, NavGroup } from '../../types'
 
 let appData: AppData
@@ -20,6 +25,7 @@ let confirmModal: ConfirmModal
 let groupModal: GroupModal
 let importModeModal: ImportModeModal
 let settingsPanel: SettingsPanel
+let quotesModal: QuotesModal
 
 async function init(): Promise<void> {
   appData = await loadData()
@@ -30,18 +36,37 @@ async function init(): Promise<void> {
   setInterval(updateDateMini, 60000)
 
   // Quick Links
-  renderQuickLinks(document.getElementById('quickLinks')!)
+  renderQuickLinks(document.getElementById('quickLinks')!, { openLinkIn: appData.settings.openLinkIn, settings: appData.settings })
 
-  // Sidebar widgets
-  const sidebar = document.getElementById('sidebar')!
-  new ClockWidget().mount(sidebar)
-  new NoteWidget(notes).mount(sidebar)
-
-  // Modals
+  // Modals (create before widgets so DailyWisdom can open Quotes modal)
   modal = new AddCardModal(() => appData.settings)
   confirmModal = new ConfirmModal()
   groupModal = new GroupModal()
   importModeModal = new ImportModeModal()
+  quotesModal = new QuotesModal({
+    onSave: (quotes) => {
+      saveQuotes(quotes)
+      mountSidebarWidgets()
+    },
+    getDefaultQuotes: () => [...DEFAULT_QUOTES],
+    confirm: (opts) => confirmModal.open(opts),
+  })
+
+  // Sidebar widgets
+  const sidebar = document.getElementById('sidebar')!
+  function mountSidebarWidgets(): void {
+    sidebar.innerHTML = ''
+    new ClockWidget(() => appData.settings).mount(sidebar)
+    new BookmarkPickWidget().mount(sidebar)
+    new DailyWisdomWidget({ onManage: () => quotesModal.open(getQuotes()) }).mount(sidebar)
+    new ReadLaterWidget({
+      getOpenLinkIn: () => appData.settings.openLinkIn,
+      confirm: (opts) => confirmModal.open(opts),
+      onToast: showToast,
+    }).mount(sidebar)
+    new NoteWidget(notes).mount(sidebar)
+  }
+  mountSidebarWidgets()
 
   // Settings panel
   settingsPanel = new SettingsPanel(appData.settings, {
@@ -56,7 +81,7 @@ async function init(): Promise<void> {
     },
     onRefreshQuickLinks: () => {
       const el = document.getElementById('quickLinks')
-      if (el) renderQuickLinks(el)
+      if (el) renderQuickLinks(el, { openLinkIn: appData.settings.openLinkIn, settings: appData.settings })
     },
     onSettingsChange: async (settings) => {
       const langChanged = settings.language !== appData.settings.language
@@ -69,6 +94,8 @@ async function init(): Promise<void> {
       }
       applyTheme()
       renderGroups()
+      const quickLinksEl = document.getElementById('quickLinks')
+      if (quickLinksEl) renderQuickLinks(quickLinksEl, { openLinkIn: settings.openLinkIn, settings })
     }
   })
 
@@ -229,6 +256,7 @@ async function openAddCardModal(groupId: string): Promise<void> {
     url: result.url,
     desc: result.desc,
     icon: result.icon,
+    faviconSource: result.faviconSource,
     createdAt: Date.now(),
   })
   await saveData(appData)
@@ -309,7 +337,7 @@ function handleCardDrop(fromGroupId: string, itemId: string, toGroupId: string, 
   const [item] = fromGroup.items.splice(idx, 1)
   const insertIdx = Math.min(toIndex, toGroup.items.length)
   toGroup.items.splice(insertIdx, 0, item)
-  saveData(appData).then(() => renderGroups())
+  saveData(appData)
 }
 
 // ── Import / Export ──────────────────────────────────────────────

@@ -1,33 +1,29 @@
 import type { NavItem, AppSettings } from '../types'
 import { renderIconEl } from '../utils/icon'
+import { t } from '../i18n'
 
 export interface NavCardCallbacks {
   onEdit: (item: NavItem) => void
   onDelete: (item: NavItem) => void
 }
 
-const DRAG_TYPE = 'application/x-lancer-nav-item'
-
 export function createNavCard(
   item: NavItem,
   settings: AppSettings,
   cbs: NavCardCallbacks,
-  opts?: { groupId?: string; draggable?: boolean; onDragStartSettled?: () => void },
+  opts?: { groupId?: string },
 ): HTMLElement {
   const card = document.createElement('div')
   card.className = 'nav-card'
   card.dataset.id = item.id
   if (opts?.groupId) card.dataset.groupId = opts.groupId
-  if (opts?.draggable !== false && opts?.groupId) {
-    card.draggable = true
-    card.setAttribute('aria-label', `拖拽以排序：${item.name}`)
-  }
+  card.setAttribute('aria-label', `拖拽以排序：${item.name}`)
 
   const iconEl = document.createElement('div')
   iconEl.className = 'card-icon'
-  renderIconEl(iconEl, item.icon, settings.faviconProxy, item.url, {
+  renderIconEl(iconEl, item.icon, item.faviconSource ?? settings.faviconSource, item.url, {
     noBackground: true,
-    remixOnly: true,
+    remixOnly: false,
     iconStyle: settings.iconStyle ?? 'line',
   })
 
@@ -52,34 +48,39 @@ export function createNavCard(
   card.appendChild(iconEl)
   card.appendChild(info)
 
-  card.addEventListener('click', () => { window.location.href = item.url })
+  const editBtn = document.createElement('button')
+  editBtn.className = 'card-btn card-edit card-edit-left'
+  editBtn.innerHTML = '<i class="remix-icon ri-edit-line" aria-hidden="true"></i>'
+  editBtn.title = t('editNav')
+  editBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    e.preventDefault()
+    cbs.onEdit(item)
+  })
+  card.appendChild(editBtn)
+  
+  const delBtn = document.createElement('button')
+  delBtn.className = 'card-btn card-del card-del-right'
+  delBtn.innerHTML = '<i class="remix-icon ri-close-line" aria-hidden="true"></i>'
+  delBtn.title = t('delete')
+  delBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    e.preventDefault()
+    cbs.onDelete(item)
+  })
+  card.appendChild(delBtn)
 
-  // Drag: 先让拖拽生效，延迟再移出流 + 平滑补位（onDragStartSettled 里做）
-  if (opts?.groupId) {
-    card.addEventListener('dragstart', (e: DragEvent) => {
-      if (!e.dataTransfer) return
-      e.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ groupId: opts.groupId, itemId: item.id }))
-      e.dataTransfer.effectAllowed = 'move'
-      card.classList.add('dragging')
-      if (opts.onDragStartSettled) {
-        setTimeout(() => opts.onDragStartSettled!(), 60)
-      }
-    })
-    card.addEventListener('dragend', () => {
-      card.classList.remove('dragging')
-      card.style.cssText = ''
-      document.querySelectorAll('.nav-card').forEach(el => {
-        const h = el as HTMLElement
-        h.style.transition = ''
-        h.style.transform = ''
-      })
-    })
-  }
+  const openLinkIn = settings.openLinkIn ?? 'newTab'
+  card.addEventListener('click', () => {
+    if (openLinkIn === 'newTab') {
+      window.open(item.url, '_blank', 'noopener,noreferrer')
+    } else {
+      window.location.href = item.url
+    }
+  })
 
   return card
 }
-
-export { DRAG_TYPE }
 
 function escHtml(str: string): string {
   return str

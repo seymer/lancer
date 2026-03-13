@@ -1,20 +1,25 @@
-import type { AppData, NoteItem, QuickLink, QuickLinksMode } from '../types'
+import type { AppData, NoteItem, QuickLink, QuickLinksMode, ReadLaterData } from '../types'
 
 const DATA_KEY = 'lancer_data'
 const NOTES_KEY = 'lancer_notes'
 const QUICK_LINKS_KEY = 'lancer_quick_links'
+const READ_LATER_KEY = 'lancer_read_later'
 
 const DEFAULT_SETTINGS = {
   searchEngine: 'https://www.google.com/search?q=',
   faviconProxy: 'https://favicon.im',
+  faviconSource: 'google_s2' as const,
   theme: 'dark' as const,
   gridBg: true,
   cardSize: 'm' as const,
   iconStyle: 'line' as const,
   language: 'auto' as const,
+  openLinkIn: 'newTab' as const,
+  clockVisible: true,
+  clockFormat: 'auto' as const,
 }
 
-function genId(): string {
+export function genId(): string {
   return 'i_' + Math.random().toString(36).slice(2, 10)
 }
 
@@ -159,4 +164,45 @@ export function getQuickLinksMode(): QuickLinksMode {
 
 export function saveQuickLinksMode(mode: QuickLinksMode): void {
   localStorage.setItem(QUICK_LINKS_MODE_KEY, mode)
+}
+
+const QUICK_LINKS_EDIT_KEY = 'lancer_quick_links_edit'
+
+export function getQuickLinksEditMode(): boolean {
+  return localStorage.getItem(QUICK_LINKS_EDIT_KEY) === '1'
+}
+
+export function saveQuickLinksEditMode(editing: boolean): void {
+  localStorage.setItem(QUICK_LINKS_EDIT_KEY, editing ? '1' : '0')
+}
+
+const BOOKMARK_FOLDER_KEY = 'lancer_bookmark_folder_id'
+
+export function getBookmarkFolderId(): string | null {
+  return localStorage.getItem(BOOKMARK_FOLDER_KEY)
+}
+
+export function saveBookmarkFolderId(id: string | null): void {
+  if (id) localStorage.setItem(BOOKMARK_FOLDER_KEY, id)
+  else localStorage.removeItem(BOOKMARK_FOLDER_KEY)
+}
+
+const DEFAULT_READ_LATER: ReadLaterData = { ungrouped: [], groups: [] }
+
+export async function getReadLaterData(): Promise<ReadLaterData> {
+  const raw = await chromeGet(READ_LATER_KEY)
+  if (!raw) return { ...DEFAULT_READ_LATER, ungrouped: [], groups: [] }
+  try {
+    const parsed = JSON.parse(raw) as ReadLaterData
+    return {
+      ungrouped: Array.isArray(parsed.ungrouped) ? parsed.ungrouped : [],
+      groups: Array.isArray(parsed.groups) ? parsed.groups : [],
+    }
+  } catch {
+    return { ...DEFAULT_READ_LATER, ungrouped: [], groups: [] }
+  }
+}
+
+export async function saveReadLaterData(data: ReadLaterData): Promise<void> {
+  await chromeSet(READ_LATER_KEY, JSON.stringify(data))
 }

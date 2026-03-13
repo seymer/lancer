@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>待读列表</title>
+  <style>
+    body {
+      width: 200px;
+      padding: 12px;
+      font-family: "Noto Sans SC", sans-serif;
+      font-size: 14px;
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      border: none;
+      border-radius: 8px;
+      background: #2a2a2a;
+      color: #eee;
+      cursor: pointer;
+      text-align: center;
+    }
+    .btn:last-child { margin-bottom: 0; }
+    .btn:hover { background: #3a3a3a; }
+  </style>
+</head>
+<body>
+  <button type="button" class="btn" id="btnCurrent">当前加入</button>
+  <button type="button" class="btn" id="btnAll">全部加入</button>
+  <script type="module" src="./popup.ts"></script>
+</body>
+</html>

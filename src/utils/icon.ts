@@ -1,4 +1,5 @@
-import type { IconConfig } from '../types'
+import type { IconConfig, FaviconSource } from '../types'
+import { LOGO_BASES } from './icon-logos'
 
 const PALETTE = [
   '#4f9cf9', '#7c6af7', '#3ecf8e',
@@ -10,25 +11,50 @@ export function randomColor(): string {
   return PALETTE[Math.floor(Math.random() * PALETTE.length)]
 }
 
+function isIntranetHost(hostname: string): boolean {
+  return (
+    !hostname.includes('.') ||
+    /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(hostname) ||
+    hostname.endsWith('.local') ||
+    hostname.endsWith('.internal') ||
+    hostname.endsWith('.intranet')
+  )
+}
+
 /**
- * Attempt to load a favicon via proxy (public domains only).
- * Returns null if the URL looks like an intranet address.
+ * 根据用户选择的图标源，返回卡片「自动图标」的 URL。
  */
-export function getFaviconUrl(url: string, proxy: string): string | null {
+export function getFaviconUrl(
+  url: string,
+  source: FaviconSource,
+  _proxy?: string
+): string | null {
   try {
     const { hostname } = new URL(url)
-    // Intranet heuristic: no dot, or private IP ranges, or .local / .internal
-    const isIntranet =
-      !hostname.includes('.') ||
-      /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(hostname) ||
-      hostname.endsWith('.local') ||
-      hostname.endsWith('.internal') ||
-      hostname.endsWith('.intranet')
-    if (isIntranet) return null
-    return `${proxy}/${hostname}`
+    const intranet = isIntranetHost(hostname)
+    switch (source) {
+      case 'iconhorse':
+        if (intranet) return null
+        return `https://icon.horse/icon/${hostname}`
+      case 'google_s2':
+        if (intranet) return null
+        return `https://s2.googleusercontent.com/s2/favicons?domain=${hostname}&sz=64`
+      case 'google_www':
+        if (intranet) return null
+        return `https://www.google.com/s2/favicons?domain=${hostname}&sz=64`
+      default:
+        return null
+    }
   } catch {
     return null
   }
+}
+
+/**
+ * 返回用于 <img src> 的 favicon URL。
+ */
+export function getFaviconUrlForDisplay(url: string, source: FaviconSource): string | null {
+  return getFaviconUrl(url, source)
 }
 
 /**
@@ -39,85 +65,13 @@ export function textIcon(name: string): IconConfig {
   return { type: 'text', value, color: randomColor() }
 }
 
-/** Remix Icon Logo 分组：品牌/Logo 图标（带搜索关键词） */
-export const REMIX_ICON_OPTIONS: readonly { value: string; keywords: string[] }[] = [
-  { value: 'ri-youtube-line', keywords: ['youtube', '视频', '视频网站', '油管'] },
-  { value: 'ri-google-line', keywords: ['google', '谷歌', '搜索'] },
-  { value: 'ri-google-play-line', keywords: ['google play', '谷歌商店', '应用商店'] },
-  { value: 'ri-github-line', keywords: ['github', 'git', '代码', '仓库', '开源'] },
-  { value: 'ri-gitlab-line', keywords: ['gitlab', 'git', '代码', '仓库'] },
-  { value: 'ri-facebook-line', keywords: ['facebook', '脸书', '社交'] },
-  { value: 'ri-facebook-box-line', keywords: ['facebook', '脸书'] },
-  { value: 'ri-facebook-circle-line', keywords: ['facebook', '脸书'] },
-  { value: 'ri-instagram-line', keywords: ['instagram', 'ins', '图片', '社交'] },
-  { value: 'ri-twitter-line', keywords: ['twitter', '推特', 'X'] },
-  { value: 'ri-twitter-x-line', keywords: ['twitter', 'x', '推特'] },
-  { value: 'ri-apple-line', keywords: ['apple', '苹果'] },
-  { value: 'ri-amazon-line', keywords: ['amazon', '亚马逊', '购物'] },
-  { value: 'ri-android-line', keywords: ['android', '安卓'] },
-  { value: 'ri-chrome-line', keywords: ['chrome', '谷歌浏览器', '浏览器'] },
-  { value: 'ri-firefox-line', keywords: ['firefox', '火狐', '浏览器'] },
-  { value: 'ri-firefox-browser-line', keywords: ['firefox', '火狐'] },
-  { value: 'ri-edge-line', keywords: ['edge', '微软浏览器', '浏览器'] },
-  { value: 'ri-windows-line', keywords: ['windows', '微软', '系统'] },
-  { value: 'ri-ubuntu-line', keywords: ['ubuntu', 'linux', '系统'] },
-  { value: 'ri-centos-line', keywords: ['centos', 'linux', '服务器'] },
-  { value: 'ri-finder-line', keywords: ['finder', 'mac', '苹果'] },
-  { value: 'ri-alipay-line', keywords: ['alipay', '支付宝', '支付'] },
-  { value: 'ri-baidu-line', keywords: ['baidu', '百度', '搜索'] },
-  { value: 'ri-wechat-line', keywords: ['wechat', '微信'] },
-  { value: 'ri-wechat-2-line', keywords: ['wechat', '微信'] },
-  { value: 'ri-wechat-pay-line', keywords: ['wechat pay', '微信支付'] },
-  { value: 'ri-wechat-channels-line', keywords: ['视频号', '微信'] },
-  { value: 'ri-weibo-line', keywords: ['weibo', '微博', '社交'] },
-  { value: 'ri-qq-line', keywords: ['qq', '腾讯', '社交'] },
-  { value: 'ri-dingding-line', keywords: ['dingding', '钉钉', '办公'] },
-  { value: 'ri-douban-line', keywords: ['douban', '豆瓣'] },
-  { value: 'ri-bilibili-line', keywords: ['bilibili', 'b站', '哔哩哔哩', '视频'] },
-  { value: 'ri-netflix-line', keywords: ['netflix', '奈飞', '影视'] },
-  { value: 'ri-spotify-line', keywords: ['spotify', '音乐'] },
-  { value: 'ri-twitch-line', keywords: ['twitch', '直播', '游戏'] },
-  { value: 'ri-tiktok-line', keywords: ['tiktok', '抖音', '短视频'] },
-  { value: 'ri-slack-line', keywords: ['slack', '办公', '协作'] },
-  { value: 'ri-telegram-line', keywords: ['telegram', '电报', '即时通讯'] },
-  { value: 'ri-telegram-2-line', keywords: ['telegram', '电报'] },
-  { value: 'ri-whatsapp-line', keywords: ['whatsapp', '即时通讯'] },
-  { value: 'ri-messenger-line', keywords: ['messenger', '脸书 messenger'] },
-  { value: 'ri-discord-line', keywords: ['discord', '游戏', '语音'] },
-  { value: 'ri-skype-line', keywords: ['skype', '通讯'] },
-  { value: 'ri-line-line', keywords: ['line', '连我', '社交'] },
-  { value: 'ri-linkedin-line', keywords: ['linkedin', '领英', '职场'] },
-  { value: 'ri-linkedin-box-line', keywords: ['linkedin', '领英'] },
-  { value: 'ri-reddit-line', keywords: ['reddit', '红迪', '社区'] },
-  { value: 'ri-reddit-2-line', keywords: ['reddit', '红迪'] },
-  { value: 'ri-pinterest-line', keywords: ['pinterest', '图片', '社交'] },
-  { value: 'ri-snapchat-line', keywords: ['snapchat', '社交'] },
-  { value: 'ri-medium-line', keywords: ['medium', '博客', '阅读'] },
-  { value: 'ri-dropbox-line', keywords: ['dropbox', '网盘', '存储'] },
-  { value: 'ri-drive-line', keywords: ['drive', 'google drive', '谷歌网盘', '网盘'] },
-  { value: 'ri-evernote-line', keywords: ['evernote', '印象笔记', '笔记'] },
-  { value: 'ri-notion-line', keywords: ['notion', '笔记', '协作', '文档'] },
-  { value: 'ri-codepen-line', keywords: ['codepen', '代码', '前端'] },
-  { value: 'ri-dribbble-line', keywords: ['dribbble', '设计'] },
-  { value: 'ri-behance-line', keywords: ['behance', '设计'] },
-  { value: 'ri-disqus-line', keywords: ['disqus', '评论'] },
-  { value: 'ri-figma-line', keywords: ['figma', '设计', 'UI'] },
-  { value: 'ri-angularjs-line', keywords: ['angular', 'angularjs', '前端', '框架'] },
-  { value: 'ri-flutter-line', keywords: ['flutter', '跨端', '移动'] },
-  { value: 'ri-html5-line', keywords: ['html5', 'html', '前端'] },
-  { value: 'ri-css3-line', keywords: ['css3', 'css', '前端'] },
-  { value: 'ri-javascript-line', keywords: ['javascript', 'js', '前端'] },
-  { value: 'ri-markdown-line', keywords: ['markdown', 'md', '文档'] },
-  { value: 'ri-nodejs-line', keywords: ['nodejs', 'node', '后端'] },
-  { value: 'ri-java-line', keywords: ['java', '开发'] },
-  { value: 'ri-steam-line', keywords: ['steam', '游戏', '平台'] },
-  { value: 'ri-xbox-line', keywords: ['xbox', '微软', '游戏'] },
-  { value: 'ri-playstation-line', keywords: ['playstation', 'ps', '索尼', '游戏'] },
-  { value: 'ri-switch-line', keywords: ['switch', '任天堂', '游戏'] },
-  { value: 'ri-vimeo-line', keywords: ['vimeo', '视频'] },
-]
+/** Remix Icon Logos：150 个 base × (line + fill) = 300 个选项 */
+export const REMIX_ICON_OPTIONS: readonly { value: string; keywords: string[] }[] = LOGO_BASES.flatMap((base) => [
+  { value: `ri-${base}-line`, keywords: [base] },
+  { value: `ri-${base}-fill`, keywords: [base] },
+])
 
-/** Remix Logo 图标 → 品牌主色（符合官方/常见 Logo 颜色） */
+/** Remix Logo 图标 → 品牌主色（150 个 base 均有对应色，深色主题下过暗的会由 renderIconEl 提亮） */
 const REMIX_LOGO_BRAND_COLORS: Record<string, string> = {
   youtube: '#FF0000',
   google: '#4285F4',
@@ -193,18 +147,84 @@ const REMIX_LOGO_BRAND_COLORS: Record<string, string> = {
   playstation: '#003791',
   switch: '#E60012',
   vimeo: '#1AB7EA',
+  // 新增 76 个 base 的品牌色或通用色
+  'alibaba-cloud': '#FF6A00',
+  anthropic: '#D97757',
+  bard: '#4285F4',
+  blogger: '#FF5722',
+  bluesky: '#0085FF',
+  bnb: '#F3BA2F',
+  btc: '#F7931A',
+  'china-railway': '#E30613',
+  claude: '#D97757',
+  copilot: '#00A67E',
+  gatsby: '#663399',
+  invision: '#FF3366',
+  mastercard: '#EB001B',
+  mastodon: '#6364FF',
+  microsoft: '#00A4EF',
+  openai: '#412991',
+  patreon: '#FF424D',
+  paypal: '#003087',
+  'product-hunt': '#DA552F',
+  reactjs: '#61DAFB',
+  remix: '#121212',
+  square: '#006AFF',
+  'stack-overflow': '#F48024',
+  supabase: '#3ECF8E',
+  svelte: '#FF3E00',
+  taobao: '#FF6700',
+  trello: '#0079BF',
+  unsplash: '#000000',
+  vercel: '#000000',
+  visa: '#1A1F71',
+  vuejs: '#42B883',
+  wordpress: '#21759B',
+  bank: '#4f9cf9',
+  book: '#795548',
+  building: '#607D8B',
+  camera: '#E91E63',
+  cloud: '#2196F3',
+  code: '#3ecf8e',
+  community: '#7c6af7',
+  compass: '#00bfb3',
+  database: '#FF9800',
+  earth: '#4CAF50',
+  file: '#9E9E9E',
+  film: '#f56565',
+  folder: '#FFC107',
+  global: '#2196F3',
+  government: '#3F51B5',
+  group: '#607D8B',
+  home: '#8BC34A',
+  hospital: '#E53935',
+  hotel: '#009688',
+  image: '#9C27B0',
+  key: '#795548',
+  links: '#4f9cf9',
+  lock: '#607D8B',
+  mail: '#EA4335',
+  map: '#4CAF50',
+  message: '#00BCD4',
+  movie: '#E91E63',
+  music: '#9C27B0',
+  restaurant: '#FF5722',
+  server: '#4CAF50',
+  settings: '#607D8B',
+  share: '#4f9cf9',
+  shield: '#4CAF50',
+  store: '#FF9800',
+  team: '#7c6af7',
+  user: '#2196F3',
+  video: '#F44336',
+  briefcase: '#795548',
+  calendar: '#4285F4',
+  inbox: '#EA4335',
 }
 
-/** 多色 Logo → CSS 渐变（Google G：锥形渐变模拟弧线红黄绿 + 蓝条） */
-const REMIX_LOGO_GRADIENTS: Record<string, string> = {
-  google: 'conic-gradient(from -90deg at 50% 50%, #4285F4 0deg 70deg, #EA4335 70deg 150deg, #FBBC05 150deg 230deg, #34A853 230deg 290deg, #4285F4 290deg 360deg)',
-  'google-play': 'conic-gradient(from -90deg at 50% 50%, #4285F4 0deg 72deg, #EA4335 72deg 144deg, #FBBC05 144deg 216deg, #34A853 216deg 288deg, #4285F4 288deg 360deg)',
-}
-
-/** 获取 Logo 的渐变 CSS，若无则返回 null */
-export function getGradientForRemixIcon(value: string): string | null {
-  const base = remixIconToBase(value)
-  return REMIX_LOGO_GRADIENTS[base] ?? null
+/** 获取 Logo 的渐变 CSS，若无则返回 null（已统一为纯品牌色，不再使用多色渐变） */
+export function getGradientForRemixIcon(_value: string): string | null {
+  return null
 }
 
 /** 从 Remix 图标类名解析出 base 名（如 ri-youtube-line → youtube） */
@@ -355,7 +375,7 @@ export function getRemixClassForStyle(value: string, style: 'line' | 'fill'): st
 export function renderIconEl(
   container: HTMLElement,
   icon: IconConfig,
-  proxy: string,
+  faviconSource: FaviconSource,
   url: string,
   opts?: RenderIconOptions,
 ): void {
@@ -368,12 +388,41 @@ export function renderIconEl(
 
   const gradient =
     effectiveIcon.type === 'remix' ? getGradientForRemixIcon(effectiveIcon.value) : null
-  const displayColor =
+  let displayColor =
     effectiveIcon.type === 'remix'
       ? gradient
         ? null
         : (getBrandColorForRemixIcon(effectiveIcon.value) ?? effectiveIcon.color)
       : effectiveIcon.color
+
+  // Dark theme: 部分品牌色本身非常暗（GitHub / Notion / MDN 等），
+  // 直接用在深色背景上会几乎看不见，这里做一次智能提亮。
+  if (effectiveIcon.type === 'remix') {
+    const theme = (document.documentElement.dataset.theme || 'dark') as 'light' | 'dark'
+    if (theme === 'dark') {
+      const base = remixIconToBase(effectiveIcon.value)
+      const darkBrands = ['github', 'notion', 'markdown', 'medium', 'codepen', 'tiktok', 'steam', 'remix', 'vercel', 'unsplash', 'wordpress']
+      const isVeryDark = (color: string | null): boolean => {
+        if (!color) return true
+        const m = color.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
+        if (!m) return false
+        let hex = m[1]
+        if (hex.length === 3) {
+          hex = hex.split('').map(c => c + c).join('')
+        }
+        const r = parseInt(hex.slice(0, 2), 16)
+        const g = parseInt(hex.slice(2, 4), 16)
+        const b = parseInt(hex.slice(4, 6), 16)
+        const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+        return luminance < 0.18
+      }
+      if (darkBrands.includes(base) && isVeryDark(displayColor)) {
+        // 使用偏暖的高亮灰，保证在深色卡片上有足够对比度
+        displayColor = '#f5f5f5'
+      }
+    }
+  }
+
   if (!noBg && displayColor) container.style.background = displayColor + '22'
   if (displayColor) container.style.color = displayColor
 
@@ -396,18 +445,21 @@ export function renderIconEl(
   if (effectiveIcon.type === 'upload') {
     const img = document.createElement('img')
     img.src = effectiveIcon.value
-    img.style.cssText = 'width:20px;height:20px;object-fit:contain;border-radius:4px'
+    img.className = 'card-icon-img'
     img.onerror = () => { container.textContent = '?' }
     container.appendChild(img)
     return
   }
 
   if (effectiveIcon.type === 'auto') {
-    const faviconUrl = getFaviconUrl(url, proxy)
+    const faviconUrl =
+      url && url.trim()
+        ? getFaviconUrlForDisplay(url.trim(), faviconSource)
+        : null
     if (faviconUrl) {
       const img = document.createElement('img')
       img.src = faviconUrl
-      img.style.cssText = 'width:20px;height:20px;object-fit:contain;border-radius:4px'
+      img.className = 'card-icon-img'
       img.onerror = () => {
         container.innerHTML = ''
         container.textContent = effectiveIcon.value

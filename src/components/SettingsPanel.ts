@@ -1,4 +1,4 @@
-import type { AppSettings, CardSize, RemixIconStyle, LanguageSetting } from '../types'
+import type { AppSettings, CardSize, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat } from '../types'
 import { t } from '../i18n'
 import { getQuickLinksMode, saveQuickLinksMode } from '../store/storage'
 
@@ -70,19 +70,37 @@ export class SettingsPanel {
           </select>
         </div>
         <div class="settings-row">
+          <span class="settings-row-label">${t('searchEngine')}</span>
+          <select class="form-input" id="searchEngineSelect" style="padding:6px 10px;font-size:12px">
+            <option value="https://www.google.com/search?q=" ${this.settings.searchEngine.includes('google.com') ? 'selected' : ''}>Google</option>
+            <option value="https://duckduckgo.com/?q=" ${this.settings.searchEngine.includes('duckduckgo.com') ? 'selected' : ''}>DuckDuckGo</option>
+            <option value="https://kagi.com/search?q=" ${this.settings.searchEngine.includes('kagi.com') ? 'selected' : ''}>Kagi</option>
+            <option value="https://yandex.com/search/?text=" ${this.settings.searchEngine.includes('yandex') ? 'selected' : ''}>Yandex</option>
+            <option value="https://www.baidu.com/s?wd=" ${this.settings.searchEngine.includes('baidu.com') ? 'selected' : ''}>百度</option>
+          </select>
+        </div>
+        <div class="settings-row">
           <span class="settings-row-label">${t('showQuickLinksBar')}</span>
           <div class="toggle ${getQuickLinksMode() !== 'hidden' ? 'on' : ''}" id="quickLinksBarToggle"></div>
         </div>
-      </div>
-
-      <div class="settings-section">
-        <div class="settings-section-title">// ${t('searchEngine')}</div>
         <div class="settings-row">
-          <select class="form-input" id="searchEngineSelect" style="padding:6px 10px;font-size:12px">
-            <option value="https://www.google.com/search?q=" ${this.settings.searchEngine.includes('google') ? 'selected' : ''}>Google</option>
-            <option value="https://www.bing.com/search?q=" ${this.settings.searchEngine.includes('bing') ? 'selected' : ''}>Bing</option>
-            <option value="https://www.baidu.com/s?wd=" ${this.settings.searchEngine.includes('baidu') ? 'selected' : ''}>百度</option>
-          </select>
+          <span class="settings-row-label">${t('openLinkIn')}</span>
+          <div class="card-size-opts">
+            <button type="button" class="card-size-btn ${this.settings.openLinkIn === 'newTab' ? 'active' : ''}" data-open-link="newTab">${t('openLinkNewTab')}</button>
+            <button type="button" class="card-size-btn ${this.settings.openLinkIn === 'currentTab' ? 'active' : ''}" data-open-link="currentTab">${t('openLinkCurrentTab')}</button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">${t('showClock')}</span>
+          <div class="toggle ${this.settings.clockVisible ? 'on' : ''}" id="clockVisibleToggle"></div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label">${t('clockFormat')}</span>
+          <div class="card-size-opts">
+            <button type="button" class="card-size-btn ${this.settings.clockFormat === 'auto' ? 'active' : ''}" data-clock-format="auto">${t('clockFormatAuto')}</button>
+            <button type="button" class="card-size-btn ${this.settings.clockFormat === '12h' ? 'active' : ''}" data-clock-format="12h">${t('clockFormat12h')}</button>
+            <button type="button" class="card-size-btn ${this.settings.clockFormat === '24h' ? 'active' : ''}" data-clock-format="24h">${t('clockFormat24h')}</button>
+          </div>
         </div>
       </div>
 
@@ -152,6 +170,28 @@ export class SettingsPanel {
         this.cbs.onSettingsChange(this.settings)
       })
     })
+    panel.querySelectorAll<HTMLButtonElement>('.card-size-btn[data-open-link]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        panel.querySelectorAll('.card-size-btn[data-open-link]').forEach(b => b.classList.remove('active'))
+        btn.classList.add('active')
+        this.settings.openLinkIn = (btn.dataset.openLink as OpenLinkIn)
+        this.cbs.onSettingsChange(this.settings)
+      })
+    })
+    panel.querySelector('#clockVisibleToggle')!.addEventListener('click', (e) => {
+      const el = e.currentTarget as HTMLElement
+      el.classList.toggle('on')
+      this.settings.clockVisible = el.classList.contains('on')
+      this.cbs.onSettingsChange(this.settings)
+    })
+    panel.querySelectorAll<HTMLButtonElement>('.card-size-btn[data-clock-format]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        panel.querySelectorAll('.card-size-btn[data-clock-format]').forEach(b => b.classList.remove('active'))
+        btn.classList.add('active')
+        this.settings.clockFormat = (btn.dataset.clockFormat as ClockFormat)
+        this.cbs.onSettingsChange(this.settings)
+      })
+    })
 
     panel.querySelector('#languageSelect')!.addEventListener('change', (e) => {
       this.settings.language = (e.target as HTMLSelectElement).value as LanguageSetting
@@ -171,6 +211,13 @@ export class SettingsPanel {
 
   toggle(): void {
     this.el.classList.toggle('open')
+    if (this.el.classList.contains('open')) {
+      const tgl = this.el.querySelector('#quickLinksBarToggle') as HTMLElement | null
+      if (tgl) {
+        if (getQuickLinksMode() !== 'hidden') tgl.classList.add('on')
+        else tgl.classList.remove('on')
+      }
+    }
   }
 
   mount(_parent: HTMLElement): void {

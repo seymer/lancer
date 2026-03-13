@@ -1,0 +1,303 @@
+import Sortable from 'sortablejs'
+import { t } from '../i18n'
+import { pickIndexByDate } from '../data/dailyWisdom'
+
+export interface Quote {
+  text: string
+  author?: string
+}
+
+export interface QuotesModalOptions {
+  onSave: (quotes: Quote[]) => void
+  getDefaultQuotes?: () => Quote[]
+  confirm?: (opts: { title: string; message: string; confirmText: string; cancelText: string; danger?: boolean }) => Promise<boolean>
+}
+
+export class QuotesModal {
+  private el: HTMLElement
+  private quotes: Quote[] = []
+  private options: QuotesModalOptions
+  private sortable: Sortable | null = null
+
+  constructor(options: QuotesModalOptions | ((quotes: Quote[]) => void)) {
+    this.options = typeof options === 'function' ? { onSave: options } : options
+    this.el = this.build()
+    document.body.appendChild(this.el)
+  }
+
+  private build(): HTMLElement {
+    const overlay = document.createElement('div')
+    overlay.className = 'modal-overlay quotes-modal-overlay'
+    overlay.innerHTML = `
+      <div class="modal-box quotes-modal-box">
+        <div class="modal-header">
+          <h3>${t('quotesManagement')}</h3>
+          <button type="button" class="modal-close" id="quotesModalClose">
+            <i class="remix-icon ri-close-line"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="quotes-today-preview" id="quotesTodayPreview"></div>
+          <div class="quotes-list" id="quotesList"></div>
+          <p class="quotes-empty-hint" id="quotesEmptyHint" style="display:none">${t('quotesEmptyHint')}</p>
+          <div class="quotes-actions-row">
+            <button type="button" class="btn btn-secondary" id="addQuoteBtn">
+              <i class="remix-icon ri-add-line"></i> ${t('add')}
+            </button>
+            ${this.options.getDefaultQuotes ? `<button type="button" class="btn btn-secondary" id="quotesRestoreDefaultsBtn">${t('quotesRestoreDefaults')}</button>` : ''}
+            <button type="button" class="btn btn-secondary" id="quotesExportBtn">${t('quotesExport')}</button>
+            <button type="button" class="btn btn-secondary" id="quotesImportBtn">${t('quotesImport')}</button>
+            <button type="button" class="btn btn-secondary btn-danger" id="quotesClearAllBtn">${t('quotesClearAll')}</button>
+          </div>
+          <input type="file" accept=".json,application/json" id="quotesFileInput" style="display:none">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="quotesModalCancel">${t('cancel')}</button>
+          <button type="button" class="btn btn-primary" id="quotesModalSave">${t('save')}</button>
+        </div>
+      </div>
+    `
+    
+    overlay.querySelector('#quotesModalClose')!.addEventListener('click', () => this.close())
+    overlay.querySelector('#quotesModalCancel')!.addEventListener('click', () => this.close())
+    overlay.querySelector('#quotesModalSave')!.addEventListener('click', () => this.save())
+    overlay.querySelector('#addQuoteBtn')!.addEventListener('click', () => this.addQuote())
+    overlay.querySelector('#quotesExportBtn')!.addEventListener('click', () => this.exportQuotes())
+    overlay.querySelector('#quotesImportBtn')!.addEventListener('click', () => (overlay.querySelector('#quotesFileInput') as HTMLInputElement).click())
+    overlay.querySelector('#quotesClearAllBtn')!.addEventListener('click', () => this.clearAll())
+    overlay.querySelector('#quotesFileInput')!.addEventListener('change', (e) => this.onImportFile(e))
+    const restoreBtn = overlay.querySelector('#quotesRestoreDefaultsBtn')
+    if (restoreBtn) {
+      restoreBtn.addEventListener('click', () => this.restoreDefaults())
+    }
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) this.close()
+    })
+    
+    return overlay
+  }
+
+  open(quotes: Quote[]): void {
+    this.quotes = JSON.parse(JSON.stringify(quotes))
+    this.render()
+    this.updateTodayPreview()
+    this.el.style.display = 'flex'
+  }
+
+  close(): void {
+    this.el.style.display = 'none'
+    if (this.sortable) {
+      this.sortable.destroy()
+      this.sortable = null
+    }
+  }
+
+  private updateTodayPreview(): void {
+    const el = this.el.querySelector('#quotesTodayPreview') as HTMLElement
+    if (!el) return
+    const valid = this.quotes.filter(q => q.text.trim())
+    if (valid.length === 0) {
+      el.style.display = 'none'
+      return
+    }
+    el.style.display = 'block'
+    const i = pickIndexByDate(valid.length)
+    const q = valid[i]
+    el.innerHTML = `<span class="quotes-today-label">${t('quotesTodayPreview')}</span> <span class="quotes-today-text">« ${escapeHtml(q.text)}${q.author ? ` » — ${escapeHtml(q.author)}` : ' »'}</span>`
+  }
+
+  private render(): void {
+    const list = this.el.querySelector('#quotesList') as HTMLElement
+    const emptyHint = this.el.querySelector('#quotesEmptyHint') as HTMLElement
+    if (this.quotes.length === 0) {
+      list.innerHTML = ''
+      list.style.display = 'none'
+      if (emptyHint) emptyHint.style.display = 'block'
+      this.updateTodayPreview()
+      if (this.sortable) {
+        this.sortable.destroy()
+        this.sortable = null
+      }
+      return
+    }
+    if (emptyHint) emptyHint.style.display = 'none'
+    list.style.display = 'flex'
+
+    list.innerHTML = this.quotes.map((q, i) => `
+      <div class="quote-item" data-index="${i}">
+        <span class="quote-drag-handle" aria-hidden="true"><i class="remix-icon ri-draggable"></i></span>
+        <div class="quote-item-content">
+          <textarea class="form-input quote-text" placeholder="${t('quoteText')}" rows="2">${escapeHtml(q.text)}</textarea>
+          <input type="text" class="form-input quote-author" placeholder="${t('quoteAuthor')}" value="${escapeHtml(q.author || '')}">
+        </div>
+        <button type="button" class="btn-icon" data-action="duplicate" data-index="${i}" title="${t('quoteDuplicate')}">
+          <i class="remix-icon ri-file-copy-line"></i>
+        </button>
+        <button type="button" class="btn-icon btn-danger" data-action="delete" data-index="${i}" title="${t('delete')}">
+          <i class="remix-icon ri-delete-bin-line"></i>
+        </button>
+      </div>
+    `).join('')
+
+    list.querySelectorAll('.quote-text').forEach((el, i) => {
+      el.addEventListener('input', (e) => {
+        this.quotes[i].text = (e.target as HTMLTextAreaElement).value
+      })
+    })
+
+    list.querySelectorAll('.quote-author').forEach((el, i) => {
+      el.addEventListener('input', (e) => {
+        this.quotes[i].author = (e.target as HTMLInputElement).value || undefined
+      })
+    })
+
+    list.querySelectorAll('[data-action="delete"]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const index = parseInt((btn as HTMLElement).dataset.index!, 10)
+        if (this.options.confirm) {
+          const ok = await this.options.confirm({
+            title: t('delete'),
+            message: t('quoteDeleteConfirm'),
+            confirmText: t('delete'),
+            cancelText: t('cancel'),
+            danger: true,
+          })
+          if (!ok) return
+        }
+        this.quotes.splice(index, 1)
+        this.render()
+        this.updateTodayPreview()
+      })
+    })
+
+    list.querySelectorAll('[data-action="duplicate"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const index = parseInt((btn as HTMLElement).dataset.index!, 10)
+        const copy = { text: this.quotes[index].text, author: this.quotes[index].author }
+        this.quotes.splice(index + 1, 0, copy)
+        this.render()
+        this.updateTodayPreview()
+      })
+    })
+
+    if (this.sortable) this.sortable.destroy()
+    this.sortable = Sortable.create(list, {
+      handle: '.quote-drag-handle',
+      animation: 150,
+      ghostClass: 'sortable-ghost',
+      chosenClass: 'sortable-chosen',
+      dragClass: 'sortable-drag',
+      onEnd: (evt) => {
+        if (evt.oldIndex == null || evt.newIndex == null) return
+        const [item] = this.quotes.splice(evt.oldIndex, 1)
+        this.quotes.splice(evt.newIndex, 0, item)
+        list.querySelectorAll('.quote-item').forEach((node, i) => {
+          (node as HTMLElement).dataset.index = String(i)
+        })
+        this.updateTodayPreview()
+      },
+    })
+    this.updateTodayPreview()
+  }
+
+  private addQuote(): void {
+    this.quotes.push({ text: '', author: '' })
+    this.render()
+    const list = this.el.querySelector('#quotesList')!
+    const last = list.lastElementChild
+    if (last) last.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }
+
+  private exportQuotes(): void {
+    const valid = this.quotes.filter(q => q.text.trim())
+    const blob = new Blob([JSON.stringify(valid, null, 2)], { type: 'application/json' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `lancer-quotes-${new Date().toISOString().slice(0, 10)}.json`
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+
+  private onImportFile(e: Event): void {
+    const input = e.target as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      try {
+        const raw = reader.result as string
+        const data = JSON.parse(raw) as unknown
+        const arr = Array.isArray(data) ? data : [data]
+        const parsed: Quote[] = arr
+          .filter((x): x is Record<string, unknown> => x != null && typeof x === 'object')
+          .map(x => ({ text: String(x.text ?? ''), author: x.author ? String(x.author) : undefined }))
+          .filter(q => q.text.trim())
+        if (parsed.length === 0) return
+        if (this.options.confirm) {
+          this.options.confirm({
+            title: t('quotesImport'),
+            message: `${parsed.length} 条。${t('quotesImportMerge')} = 确定，${t('quotesImportReplace')} = 取消`,
+            confirmText: t('quotesImportMerge'),
+            cancelText: t('quotesImportReplace'),
+          }).then(ok => {
+            if (ok) this.quotes.push(...parsed)
+            else this.quotes = [...parsed]
+            this.render()
+            this.updateTodayPreview()
+          })
+        } else {
+          this.quotes.push(...parsed)
+          this.render()
+          this.updateTodayPreview()
+        }
+      } catch {
+        // ignore invalid JSON
+      }
+    }
+    reader.readAsText(file)
+  }
+
+  private async clearAll(): Promise<void> {
+    if (this.options.confirm) {
+      const ok = await this.options.confirm({
+        title: t('quotesClearAll'),
+        message: t('quotesClearAllConfirm'),
+        confirmText: t('delete'),
+        cancelText: t('cancel'),
+        danger: true,
+      })
+      if (!ok) return
+    }
+    this.quotes = []
+    this.render()
+    this.updateTodayPreview()
+  }
+
+  private async restoreDefaults(): Promise<void> {
+    if (!this.options.getDefaultQuotes) return
+    if (this.options.confirm) {
+      const ok = await this.options.confirm({
+        title: t('quotesRestoreDefaults'),
+        message: t('quotesRestoreConfirmMessage'),
+        confirmText: t('confirm'),
+        cancelText: t('cancel'),
+        danger: true,
+      })
+      if (!ok) return
+    }
+    const defaults = this.options.getDefaultQuotes()
+    this.options.onSave(defaults)
+    this.close()
+  }
+
+  private save(): void {
+    const valid = this.quotes.filter(q => q.text.trim())
+    this.options.onSave(valid)
+    this.close()
+  }
+}
+
+function escapeHtml(str: string): string {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}

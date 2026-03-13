@@ -1,9 +1,21 @@
 const WEEKS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
-export function formatTime(d: Date): string {
-  return [d.getHours(), d.getMinutes(), d.getSeconds()]
-    .map(n => String(n).padStart(2, '0'))
-    .join(':')
+export type TimeFormat = 'auto' | '12h' | '24h'
+
+/** 格式化时间。auto = en-US 12h；12h = 12 小时制 AM/PM；24h = 24 小时制 */
+export function formatTime(d: Date, format: TimeFormat = '24h'): string {
+  if (format === '24h') {
+    return [d.getHours(), d.getMinutes(), d.getSeconds()]
+      .map(n => String(n).padStart(2, '0'))
+      .join(':')
+  }
+  const h = d.getHours()
+  const m = d.getMinutes()
+  const s = d.getSeconds()
+  const pm = h >= 12
+  const h12 = h % 12 || 12
+  const ms = [String(h12), String(m).padStart(2, '0'), String(s).padStart(2, '0')].join(':')
+  return ms + (pm ? ' PM' : ' AM')
 }
 
 export function formatDate(d: Date): string {

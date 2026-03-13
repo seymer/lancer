@@ -1,10 +1,14 @@
+import type { AppSettings } from '../types'
 import { formatTime, formatDate, formatWeek, getWeekNumber } from '../utils/time'
+import type { TimeFormat } from '../utils/time'
 
 export class ClockWidget {
   private el: HTMLElement
   private timer: ReturnType<typeof setInterval> | null = null
+  private getSettings: () => AppSettings
 
-  constructor() {
+  constructor(getSettings: () => AppSettings) {
+    this.getSettings = getSettings
     this.el = this.build()
     this.tick()
     this.timer = setInterval(() => this.tick(), 1000)
@@ -32,12 +36,15 @@ export class ClockWidget {
   }
 
   private tick(): void {
+    const settings = this.getSettings()
+    this.el.style.display = settings.clockVisible ? '' : 'none'
+    const format = (settings.clockFormat === 'auto' ? '12h' : settings.clockFormat) as TimeFormat
     const now = new Date()
     const timeEl = this.el.querySelector<HTMLElement>('#clockTime')
     const dateEl = this.el.querySelector<HTMLElement>('#clockDate')
     const weekEl = this.el.querySelector<HTMLElement>('#clockWeek')
     const weekNumEl = this.el.querySelector<HTMLElement>('#clockWeekNum')
-    if (timeEl) timeEl.textContent = formatTime(now)
+    if (timeEl) timeEl.textContent = formatTime(now, format)
     if (dateEl) dateEl.textContent = formatDate(now)
     if (weekEl) weekEl.textContent = formatWeek(now)
     if (weekNumEl) weekNumEl.textContent = `W${getWeekNumber(now)}`

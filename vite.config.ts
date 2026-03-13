@@ -16,10 +16,7 @@ export default defineConfig({
     headers: {
       'Access-Control-Allow-Origin': '*',
     },
-    hmr: {
-      port: 5173,
-      clientPort: 5173,
-    },
+    hmr: true,
   },
   build: {
     minify: false,      // Web Store 要求可读代码

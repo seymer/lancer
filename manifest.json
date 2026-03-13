@@ -7,7 +7,9 @@
     "newtab": "src/pages/newtab/index.html"
   },
   "permissions": [
-    "storage"
+    "storage",
+    "bookmarks",
+    "tabs"
   ],
   "icons": {
     "16":  "public/icons/icon16.png",
@@ -19,6 +21,7 @@
       "16":  "public/icons/icon16.png",
       "48":  "public/icons/icon48.png"
     },
-    "default_title": "Lancer"
+    "default_title": "Lancer",
+    "default_popup": "src/pages/popup/index.html"
   }
 }
