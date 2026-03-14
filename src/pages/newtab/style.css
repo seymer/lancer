@@ -1258,7 +1258,11 @@ body.quick-links-hidden .main { padding-top: 68px !important; }
   padding: 10px 0; border-bottom: 1px solid var(--border);
 }
 .settings-row:last-child { border-bottom: none; }
-.settings-row-label { font-size: 13px; color: var(--text2); flex-shrink: 0; }
+.settings-row-label {
+  font-size: 13px; color: var(--text2);
+  flex: 1 1 0%; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .settings-row-value { font-family: var(--font-mono); font-size: 11px; color: var(--text3); }
 .settings-row select.form-input {
   flex-shrink: 0; min-width: 0; max-width: 55%;
