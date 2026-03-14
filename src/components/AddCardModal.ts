@@ -1,5 +1,5 @@
 import type { NavItem, AppSettings, FaviconSource } from '../types'
-import { randomColor, REMIX_ICON_OPTIONS, DEFAULT_REMIX_ICON, matchIconFromName, filterIconsBySearch, getRemixClassForStyle, getFaviconUrl, isDefaultChromeIcon } from '../utils/icon'
+import { randomColor, REMIX_ICON_OPTIONS, DEFAULT_REMIX_ICON, matchIconFromName, filterIconsBySearch, preloadFullIcons, getRemixClassForStyle, getFaviconUrl, isDefaultChromeIcon } from '../utils/icon'
 import { t } from '../i18n'
 
 type Mode = 'add' | 'edit'
@@ -158,9 +158,9 @@ export class AddCardModal {
         const url = (overlay.querySelector<HTMLInputElement>('#cardUrlInput')?.value || '').trim()
         if (url) {
           const faviconUrl = getFaviconUrl(url, this.selectedFaviconSource)
-          console.log('[Lancer] favicon source:', this.selectedFaviconSource, 'url:', url, '→ favicon:', faviconUrl ?? '(none)')
+          void faviconUrl
         } else {
-          console.log('[Lancer] favicon source:', this.selectedFaviconSource, 'url: (empty)')
+          void 0
         }
         this.updatePreview()
         this.updateFaviconPreview(overlay)
@@ -257,6 +257,7 @@ export class AddCardModal {
   }
 
   open(mode: Mode, prefill?: Partial<NavItem>): Promise<ModalResult | null> {
+    preloadFullIcons()
     const title = this.el.querySelector<HTMLElement>('#modalTitle')!
     title.textContent = mode === 'add' ? t('addNav') : t('editNav')
 

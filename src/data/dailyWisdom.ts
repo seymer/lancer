@@ -48,8 +48,6 @@ export function saveQuotes(quotes: { text: string; author?: string }[]): void {
   localStorage.setItem(QUOTES_KEY, JSON.stringify(quotes))
 }
 
-export const QUOTES = DEFAULT_QUOTES
-
 /** On-this-day: { month, day, text } */
 export const ON_THIS_DAY: readonly { m: number; d: number; text: string }[] = [
   { m: 1, d: 1, text: '1912年 中华民国成立，孙中山就任临时大总统。' },

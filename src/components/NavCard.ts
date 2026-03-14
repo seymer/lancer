@@ -1,6 +1,7 @@
 import type { NavItem, AppSettings } from '../types'
 import { renderIconEl } from '../utils/icon'
 import { t } from '../i18n'
+import { escHtml } from '../utils/escHtml'
 
 export interface NavCardCallbacks {
   onEdit: (item: NavItem) => void
@@ -23,7 +24,6 @@ export function createNavCard(
   iconEl.className = 'card-icon'
   renderIconEl(iconEl, item.icon, item.faviconSource ?? settings.faviconSource, item.url, {
     noBackground: true,
-    remixOnly: false,
     iconStyle: settings.iconStyle ?? 'line',
     fallbackLetter: item.name.trim().charAt(0).toUpperCase() || '?',
   })
@@ -83,10 +83,3 @@ export function createNavCard(
   return card
 }
 
-function escHtml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}

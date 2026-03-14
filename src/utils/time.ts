@@ -54,11 +54,6 @@ export function getYearProgress(d: Date): number {
   return Math.round((day / total) * 100)
 }
 
-/** UTC time HH:mm:ss */
-export function formatTimeUTC(d: Date): string {
-  return d.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
-}
-
 /** Time period for greeting i18n key */
 export function getGreetingPeriod(d: Date): 'morning' | 'afternoon' | 'evening' | 'night' {
   const h = d.getHours()

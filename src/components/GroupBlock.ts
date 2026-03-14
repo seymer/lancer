@@ -1,6 +1,7 @@
 import type { NavGroup, AppSettings } from '../types'
 import { createNavCard, type NavCardCallbacks } from './NavCard'
 import { t } from '../i18n'
+import { escHtml } from '../utils/escHtml'
 import Sortable from 'sortablejs'
 
 export interface GroupBlockCallbacks extends NavCardCallbacks {
@@ -92,6 +93,3 @@ export function createGroupBlock(
   return block
 }
 
-function escHtml(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-}

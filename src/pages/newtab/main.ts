@@ -355,7 +355,7 @@ async function deleteGroup(groupId: string): Promise<void> {
   showToast(t('toastGroupDeleted', { name: group.name }))
 }
 
-function handleCardDrop(fromGroupId: string, itemId: string, toGroupId: string, toIndex: number): void {
+async function handleCardDrop(fromGroupId: string, itemId: string, toGroupId: string, toIndex: number): Promise<void> {
   const fromGroup = appData.groups.find(g => g.id === fromGroupId)
   const toGroup = appData.groups.find(g => g.id === toGroupId)
   if (!fromGroup || !toGroup) return
@@ -364,7 +364,7 @@ function handleCardDrop(fromGroupId: string, itemId: string, toGroupId: string, 
   const [item] = fromGroup.items.splice(idx, 1)
   const insertIdx = Math.min(toIndex, toGroup.items.length)
   toGroup.items.splice(insertIdx, 0, item)
-  saveData(appData)
+  await saveData(appData)
 }
 
 // ── Import / Export ──────────────────────────────────────────────
@@ -376,6 +376,7 @@ async function exportData(): Promise<void> {
   a.href = URL.createObjectURL(blob)
   a.download = `lancer-backup-${new Date().toISOString().slice(0, 10)}.json`
   a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   showToast(t('toastExported'))
 }
 

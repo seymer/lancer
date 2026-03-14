@@ -1,6 +1,7 @@
 import type { NoteItem } from '../types'
 import { saveNotes } from '../store/storage'
 import { t } from '../i18n'
+import { escHtml } from '../utils/escHtml'
 import Sortable from 'sortablejs'
 
 export class NoteWidget {
@@ -107,6 +108,3 @@ export class NoteWidget {
   }
 }
 
-function escHtml(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-}

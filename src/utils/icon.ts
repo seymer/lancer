@@ -1,6 +1,6 @@
 import type { IconConfig, FaviconSource } from '../types'
 import { LOGO_BASES } from './icon-logos'
-import FULL_BASES from './icon-remix-full.json'
+// icon-remix-full.json is lazy-loaded only when icon search is triggered
 
 const PALETTE = [
   '#4f9cf9', '#7c6af7', '#3ecf8e',
@@ -28,7 +28,6 @@ function isIntranetHost(hostname: string): boolean {
 export function getFaviconUrl(
   url: string,
   source: FaviconSource,
-  _proxy?: string
 ): string | null {
   try {
     const { hostname } = new URL(url)
@@ -72,11 +71,21 @@ export const REMIX_ICON_OPTIONS: readonly { value: string; keywords: string[] }[
   { value: `ri-${base}-fill`, keywords: [base] },
 ])
 
-/** Full Remix Icon list (from remixicon package), for search */
-const REMIX_ICON_OPTIONS_FULL: readonly { value: string; keywords: string[] }[] = (FULL_BASES as string[]).flatMap((base) => [
-  { value: `ri-${base}-line`, keywords: [base] },
-  { value: `ri-${base}-fill`, keywords: [base] },
-])
+/** Full Remix Icon list – lazy-loaded on first search to keep startup fast */
+let _fullOptionsCache: { value: string; keywords: string[] }[] | null = null
+async function getFullIconOptions(): Promise<readonly { value: string; keywords: string[] }[]> {
+  if (_fullOptionsCache) return _fullOptionsCache
+  const mod = await import('./icon-remix-full.json')
+  const bases = (mod.default ?? mod) as string[]
+  _fullOptionsCache = bases.flatMap((base) => [
+    { value: `ri-${base}-line`, keywords: [base] },
+    { value: `ri-${base}-fill`, keywords: [base] },
+  ])
+  return _fullOptionsCache
+}
+function getFullIconOptionsSync(): readonly { value: string; keywords: string[] }[] {
+  return _fullOptionsCache ?? REMIX_ICON_OPTIONS
+}
 
 /** Remix Logo icon → brand color (dark theme: renderIconEl brightens if too dark) */
 const REMIX_LOGO_BRAND_COLORS: Record<string, string> = {
@@ -229,11 +238,6 @@ const REMIX_LOGO_BRAND_COLORS: Record<string, string> = {
   inbox: '#EA4335',
 }
 
-/** Get Logo gradient CSS, or null (now solid brand color only) */
-export function getGradientForRemixIcon(_value: string): string | null {
-  return null
-}
-
 /** Parse base name from Remix class (e.g. ri-youtube-line → youtube) */
 function remixIconToBase(value: string): string {
   return value
@@ -344,11 +348,16 @@ export function matchIconFromName(name: string): string | null {
   return filtered.length > 0 ? filtered[0].value : null
 }
 
+/** Ensure full icon list is loaded (call on modal open) */
+export async function preloadFullIcons(): Promise<void> {
+  await getFullIconOptions()
+}
+
 /** Filter icon options by search term (icon picker), from full Remix Icon list */
 export function filterIconsBySearch(search: string): readonly { value: string; keywords: string[] }[] {
   const q = search.trim().toLowerCase()
   if (!q) return REMIX_ICON_OPTIONS
-  return REMIX_ICON_OPTIONS_FULL.filter(
+  return getFullIconOptionsSync().filter(
     opt => opt.value.replace(/^ri-/, '').replace(/-line$|-fill$|-box$|-circle$|-2$|-pay$|-channels$/, '').includes(q) ||
            opt.keywords.some(kw => kw.toLowerCase().includes(q))
   )
@@ -357,8 +366,6 @@ export function filterIconsBySearch(search: string): readonly { value: string; k
 export interface RenderIconOptions {
   /** No background (icon only) */
   noBackground?: boolean
-  /** Render Remix icon only (else fallback to initial, not default Chrome icon) */
-  remixOnly?: boolean
   /** Remix style: line / fill */
   iconStyle?: 'line' | 'fill'
   /** Fallback letter when no icon (e.g. default Chrome) */
@@ -388,28 +395,19 @@ export function renderIconEl(
   opts?: RenderIconOptions,
 ): void {
   const noBg = opts?.noBackground
-  const remixOnly = opts?.remixOnly
   const fallbackLetter = opts?.fallbackLetter ?? '?'
-  const effectiveIcon: IconConfig =
-    remixOnly && icon.type !== 'remix'
-      ? icon
-      : icon
 
-  const gradient =
-    effectiveIcon.type === 'remix' ? getGradientForRemixIcon(effectiveIcon.value) : null
   let displayColor =
-    effectiveIcon.type === 'remix'
-      ? gradient
-        ? null
-        : (getBrandColorForRemixIcon(effectiveIcon.value) ?? effectiveIcon.color)
-      : effectiveIcon.color
+    icon.type === 'remix'
+      ? (getBrandColorForRemixIcon(icon.value) ?? icon.color)
+      : icon.color
 
   // Dark theme: some brand colors are very dark (GitHub, Notion, MDN, etc.),
   // brighten when used on dark background.
-  if (effectiveIcon.type === 'remix') {
+  if (icon.type === 'remix') {
     const theme = (document.documentElement.dataset.theme || 'dark') as 'light' | 'dark'
     if (theme === 'dark') {
-      const base = remixIconToBase(effectiveIcon.value)
+      const base = remixIconToBase(icon.value)
       const darkBrands = ['github', 'notion', 'markdown', 'medium', 'codepen', 'tiktok', 'steam', 'remix', 'vercel', 'unsplash', 'wordpress']
       const isVeryDark = (color: string | null): boolean => {
         if (!color) return true
@@ -435,9 +433,9 @@ export function renderIconEl(
   if (!noBg && displayColor) container.style.background = displayColor + '22'
   if (displayColor) container.style.color = displayColor
 
-  if (effectiveIcon.type === 'remix') {
+  if (icon.type === 'remix') {
     const style = opts?.iconStyle ?? 'line'
-    const className = getRemixClassForStyle(effectiveIcon.value, style)
+    const className = getRemixClassForStyle(icon.value, style)
     if (isDefaultChromeIcon(className)) {
       container.textContent = fallbackLetter
       return
@@ -445,26 +443,20 @@ export function renderIconEl(
     const i = document.createElement('i')
     i.className = `remix-icon ${className}`
     i.setAttribute('aria-hidden', 'true')
-    if (gradient) {
-      i.style.background = gradient
-      i.style.backgroundClip = 'text'
-      i.style.webkitBackgroundClip = 'text'
-      i.style.color = 'transparent'
-    }
     container.appendChild(i)
     return
   }
 
-  if (effectiveIcon.type === 'upload') {
+  if (icon.type === 'upload') {
     const img = document.createElement('img')
-    img.src = effectiveIcon.value
+    img.src = icon.value
     img.className = 'card-icon-img'
     img.onerror = () => { container.textContent = '?' }
     container.appendChild(img)
     return
   }
 
-  if (effectiveIcon.type === 'auto') {
+  if (icon.type === 'auto') {
     const faviconUrl =
       url && url.trim()
         ? getFaviconUrlForDisplay(url.trim(), faviconSource)
@@ -475,7 +467,7 @@ export function renderIconEl(
       img.className = 'card-icon-img'
       const showLetter = () => {
         container.innerHTML = ''
-        container.textContent = effectiveIcon.value
+        container.textContent = icon.value
       }
       img.onerror = showLetter
       container.appendChild(img)
@@ -483,5 +475,5 @@ export function renderIconEl(
     }
   }
 
-  container.textContent = effectiveIcon.value
+  container.textContent = icon.value
 }

@@ -1,6 +1,7 @@
 import type { QuickLink, OpenLinkIn, AppSettings } from '../types'
 import { getQuickLinks, saveQuickLinks, getQuickLinksMode, saveQuickLinksMode, getQuickLinksEditMode, saveQuickLinksEditMode } from '../store/storage'
 import { t } from '../i18n'
+import { escHtml as escapeHtml } from '../utils/escHtml'
 import { getRemixClassForStyle } from '../utils/icon'
 import { QuickLinkModal } from './QuickLinkModal'
 import Sortable from 'sortablejs'
@@ -9,6 +10,7 @@ const MAX_VISIBLE = 8
 let quickLinkModal: QuickLinkModal | null = null
 let lastOpenLinkIn: OpenLinkIn | undefined
 let lastSettings: AppSettings | undefined
+let _docClickHandler: ((e: Event) => void) | null = null
 
 function getModal(): QuickLinkModal {
   if (!quickLinkModal) quickLinkModal = new QuickLinkModal()
@@ -153,12 +155,14 @@ export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?
         renderQuickLinks(container)
       })
     })
-    document.addEventListener('click', () => {
+    if (_docClickHandler) document.removeEventListener('click', _docClickHandler)
+    _docClickHandler = () => {
       if (!dropdown?.hidden) {
         dropdown.hidden = true
         menuBtn?.setAttribute('aria-expanded', 'false')
       }
-    })
+    }
+    document.addEventListener('click', _docClickHandler)
   }
 
   render()
@@ -174,6 +178,3 @@ function openAddModal(): void {
   })
 }
 
-function escapeHtml(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-}

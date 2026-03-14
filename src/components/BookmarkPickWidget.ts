@@ -1,5 +1,6 @@
 import { getBookmarkFolderId, saveBookmarkFolderId } from '../store/storage'
 import { t } from '../i18n'
+import { escHtml as escapeHtml } from '../utils/escHtml'
 
 interface BookmarkFolder {
   id: string
@@ -179,8 +180,3 @@ export class BookmarkPickWidget {
   }
 }
 
-function escapeHtml(str: string): string {
-  const div = document.createElement('div')
-  div.textContent = str
-  return div.innerHTML
-}

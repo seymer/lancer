@@ -1,6 +1,7 @@
 import type { ReadLaterData, ReadLaterGroup, ReadLaterItem } from '../types'
 import { genId, getReadLaterData, saveReadLaterData } from '../store/storage'
 import { t } from '../i18n'
+import { escHtml } from '../utils/escHtml'
 
 type OpenLinkIn = 'newTab' | 'currentTab'
 
@@ -8,10 +9,6 @@ export interface ReadLaterWidgetOptions {
   getOpenLinkIn: () => OpenLinkIn
   confirm: (opts: { title: string; message: string; confirmText: string; cancelText: string; danger?: boolean }) => Promise<boolean>
   onToast?: (msg: string) => void
-}
-
-function escHtml(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
 export class ReadLaterWidget {

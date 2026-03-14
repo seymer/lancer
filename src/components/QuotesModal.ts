@@ -1,5 +1,6 @@
 import Sortable from 'sortablejs'
 import { t } from '../i18n'
+import { escHtml as escapeHtml } from '../utils/escHtml'
 import { pickIndexByDate } from '../data/dailyWisdom'
 
 export interface Quote {
@@ -215,7 +216,7 @@ export class QuotesModal {
     a.href = URL.createObjectURL(blob)
     a.download = `lancer-quotes-${new Date().toISOString().slice(0, 10)}.json`
     a.click()
-    URL.revokeObjectURL(a.href)
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
 
   private onImportFile(e: Event): void {
@@ -298,6 +299,3 @@ export class QuotesModal {
   }
 }
 
-function escapeHtml(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-}

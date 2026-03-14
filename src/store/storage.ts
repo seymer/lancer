@@ -94,11 +94,6 @@ function chromeSet(key: string, value: string): Promise<void> {
   return Promise.resolve()
 }
 
-/** Return built-in sample data (used when no saved data) */
-export function getDefaultData(): AppData {
-  return structuredClone(DEFAULT_DATA)
-}
-
 export async function loadData(): Promise<AppData> {
   const raw = await chromeGet(DATA_KEY)
   if (!raw) return structuredClone(DEFAULT_DATA)

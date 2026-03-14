@@ -1,4 +1,5 @@
 import { t } from '../i18n'
+import { escHtml as escapeHtml } from '../utils/escHtml'
 import { getQuoteOfDay, getOnThisDay } from '../data/dailyWisdom'
 
 export interface DailyWisdomWidgetOptions {
@@ -49,8 +50,3 @@ export class DailyWisdomWidget {
   }
 }
 
-function escapeHtml(str: string): string {
-  const div = document.createElement('div')
-  div.textContent = str
-  return div.innerHTML
-}
