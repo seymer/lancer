@@ -19,7 +19,13 @@ export class ReadLaterWidget {
   private data: ReadLaterData = { ungrouped: [], groups: [] }
   private options: ReadLaterWidgetOptions
   private selectOverlay: HTMLElement | null = null
+  private addAllOverlay: HTMLElement | null = null
+  private regroupOverlay: HTMLElement | null = null
   private groupCollapsed = new Map<string, boolean>()
+  /** 当前处于选择模式的组 id */
+  private selectionModeGroupId: string | null = null
+  /** 当前选中的条目 id */
+  private selectedItemIds = new Set<string>()
 
   constructor(options: ReadLaterWidgetOptions) {
     this.options = options
@@ -37,11 +43,15 @@ export class ReadLaterWidget {
       </div>
       <div class="widget-actions-row">
         <button type="button" class="widget-action" id="rlAddAll">${t('readLaterAddAll')}</button>
+        <button type="button" class="widget-action" id="rlRestoreAll">${t('readLaterRestoreAll')}</button>
+        <button type="button" class="widget-action" id="rlRestoreAllAndClear">${t('readLaterRestoreAllAndClear')}</button>
         <button type="button" class="widget-action" id="rlSelectSome">${t('readLaterSelectSome')}</button>
       </div>
       <div class="read-later-list" id="rlList"></div>
     `
-    el.querySelector('#rlAddAll')!.addEventListener('click', () => this.addAll())
+    el.querySelector('#rlAddAll')!.addEventListener('click', () => this.openAddAllOverlay())
+    el.querySelector('#rlRestoreAll')!.addEventListener('click', () => this.restoreAll(false))
+    el.querySelector('#rlRestoreAllAndClear')!.addEventListener('click', () => this.restoreAll(true))
     el.querySelector('#rlSelectSome')!.addEventListener('click', () => this.openSelectTabs())
     el.querySelector('#rlClearAll')!.addEventListener('click', () => this.clearAll())
     return el
@@ -61,6 +71,11 @@ export class ReadLaterWidget {
     const mode = this.options.getOpenLinkIn()
     if (mode === 'newTab') window.open(url, '_blank', 'noopener,noreferrer')
     else window.location.href = url
+  }
+
+  private formatAddedAt(ts: number): string {
+    const d = new Date(ts)
+    return d.toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
   }
 
   private render(): void {
@@ -94,14 +109,28 @@ export class ReadLaterWidget {
     this.data.groups.forEach((group, gIdx) => {
       const section = document.createElement('div')
       section.className = 'read-later-section read-later-group'
-      const name = group.name || `${t('readLaterUngrouped')} ${gIdx + 1}`
+      const name = group.name || this.formatAddedAt(group.addedAt) || `${t('readLaterUngrouped')} ${gIdx + 1}`
       const collapsed = this.groupCollapsed.get(group.id) ?? false
-      section.innerHTML = `
-        <div class="read-later-section-head" data-group-id="${group.id}">
-          <span class="read-later-section-title read-later-group-toggle">${collapsed ? '▶' : '▼'} ${escHtml(name)}</span>
+      const isSelectMode = this.selectionModeGroupId === group.id
+      const canSelectMode = group.items.length > 0
+      const headActions = isSelectMode
+        ? `
+          <span class="read-later-group-select-cancel" data-group-id="${group.id}" role="button">${t('readLaterSelectModeCancel')}</span>
+          <span class="read-later-group-move-btn" data-group-id="${group.id}" role="button" title="${t('readLaterMoveSelected')}"><i class="ri-arrow-right-up-line" aria-hidden="true"></i> ${t('readLaterMoveSelected')}</span>
+        `
+        : (canSelectMode
+          ? `<span class="read-later-group-select-btn" data-group-id="${group.id}" role="button" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>`
+          : '') + `
+          <span class="read-later-group-restore" data-group-id="${group.id}" data-remove="false" role="button" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-restore-remove" data-group-id="${group.id}" data-remove="true" role="button" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
           <span class="read-later-group-del" data-group-id="${group.id}" role="button"><i class="ri-close-line" aria-hidden="true"></i></span>
+        `
+      section.innerHTML = `
+        <div class="read-later-section-head ${isSelectMode ? 'is-select-mode' : ''}" data-group-id="${group.id}">
+          <span class="read-later-section-title read-later-group-toggle">${collapsed && !isSelectMode ? '▶' : '▼'} ${escHtml(name)}${isSelectMode ? ` <span class="read-later-selected-count">(${this.selectedItemIds.size})</span>` : ''}</span>
+          <span class="read-later-group-actions">${headActions}</span>
         </div>
-        <ul class="read-later-items ${collapsed ? 'is-collapsed' : ''}" data-group-id="${group.id}"></ul>
+        <ul class="read-later-items ${collapsed && !isSelectMode ? 'is-collapsed' : ''}" data-group-id="${group.id}"></ul>
       `
       const ul = section.querySelector('ul')!
       group.items.forEach((item) => {
@@ -115,15 +144,40 @@ export class ReadLaterWidget {
                 if (g.items.length === 0) this.data.groups = this.data.groups.filter((x) => x.id !== group.id)
               }
               this.persist()
-            }
+            },
+            isSelectMode ? { groupId: group.id, isSelected: this.selectedItemIds.has(item.id), onToggle: () => this.toggleSelectItem(item.id) } : undefined
           )
         )
       })
       section.querySelector('.read-later-group-toggle')!.addEventListener('click', () => {
-        this.groupCollapsed.set(group.id, !collapsed)
+        if (!isSelectMode) this.groupCollapsed.set(group.id, !collapsed)
         this.render()
       })
-      section.querySelector('.read-later-group-del')!.addEventListener('click', (e) => {
+      if (isSelectMode) {
+        section.querySelector('.read-later-group-select-cancel')!.addEventListener('click', (e) => {
+          e.stopPropagation()
+          this.exitSelectMode()
+        })
+        section.querySelector('.read-later-group-move-btn')!.addEventListener('click', (e) => {
+          e.stopPropagation()
+          if (this.selectedItemIds.size === 0) return
+          this.showRegroupOverlay(group.id)
+        })
+      } else if (canSelectMode) {
+        section.querySelector('.read-later-group-select-btn')!.addEventListener('click', (e) => {
+          e.stopPropagation()
+          this.enterSelectMode(group.id)
+        })
+      }
+      section.querySelector('.read-later-group-restore')?.addEventListener('click', (e) => {
+        e.stopPropagation()
+        this.restoreGroup(group.id, false)
+      })
+      section.querySelector('.read-later-group-restore-remove')?.addEventListener('click', (e) => {
+        e.stopPropagation()
+        this.restoreGroup(group.id, true)
+      })
+      section.querySelector('.read-later-group-del')?.addEventListener('click', (e) => {
         e.stopPropagation()
         this.deleteGroup(group.id)
       })
@@ -131,43 +185,314 @@ export class ReadLaterWidget {
     })
   }
 
+  private enterSelectMode(groupId: string): void {
+    this.selectionModeGroupId = groupId
+    this.selectedItemIds.clear()
+    this.groupCollapsed.set(groupId, false)
+    this.render()
+  }
+
+  private exitSelectMode(): void {
+    this.selectionModeGroupId = null
+    this.selectedItemIds.clear()
+    this.closeRegroupOverlay()
+    this.render()
+  }
+
+  private toggleSelectItem(itemId: string): void {
+    if (this.selectedItemIds.has(itemId)) this.selectedItemIds.delete(itemId)
+    else this.selectedItemIds.add(itemId)
+    this.render()
+  }
+
+  private showRegroupOverlay(fromGroupId: string): void {
+    const group = this.data.groups.find((g) => g.id === fromGroupId)
+    if (!group || this.selectedItemIds.size === 0) return
+    this.closeRegroupOverlay()
+    const overlay = document.createElement('div')
+    overlay.className = 'read-later-select-overlay read-later-regroup-overlay'
+    const otherGroups = this.data.groups.filter((g) => g.id !== fromGroupId)
+    const otherGroupsOptions = otherGroups
+      .map((g, i) => {
+        const label = g.name || this.formatAddedAt(g.addedAt) || `${t('readLaterUngrouped')} ${i + 1}`
+        return `<button type="button" class="read-later-regroup-opt" data-target-group-id="${g.id}">${escHtml(label)}</button>`
+      })
+      .join('')
+    overlay.innerHTML = `
+      <div class="read-later-select-modal read-later-regroup-modal">
+        <div class="read-later-select-head">
+          <span>${t('readLaterRegroupTitle')}</span>
+          <button type="button" class="read-later-select-close" id="rlRegroupClose"><i class="ri-close-line"></i></button>
+        </div>
+        <div class="read-later-regroup-new">
+          <label class="read-later-select-label">${t('readLaterNewGroupName')}</label>
+          <input type="text" class="form-input read-later-select-input" id="rlRegroupNewName" placeholder="${t('readLaterGroupNamePlaceholder')}" autocomplete="off">
+          <button type="button" class="widget-action read-later-regroup-new-btn" id="rlRegroupToNew">${t('readLaterMoveToNewGroup')}</button>
+        </div>
+        ${otherGroups.length > 0 ? `
+        <div class="read-later-regroup-existing">
+          <label class="read-later-select-label">${t('readLaterMoveToGroup')}</label>
+          <div class="read-later-regroup-list">${otherGroupsOptions}</div>
+        </div>
+        ` : ''}
+        <div class="read-later-select-footer">
+          <button type="button" class="btn-cancel" id="rlRegroupCancel">${t('cancel')}</button>
+        </div>
+      </div>
+    `
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) this.closeRegroupOverlay() })
+    overlay.querySelector('#rlRegroupClose')!.addEventListener('click', () => this.closeRegroupOverlay())
+    overlay.querySelector('#rlRegroupCancel')!.addEventListener('click', () => this.closeRegroupOverlay())
+    overlay.querySelector('#rlRegroupToNew')!.addEventListener('click', () => {
+      const input = overlay.querySelector<HTMLInputElement>('#rlRegroupNewName')
+      const name = (input?.value ?? '').trim() || undefined
+      this.moveSelectedToNewGroup(fromGroupId, name)
+      this.closeRegroupOverlay()
+      this.exitSelectMode()
+    })
+    overlay.querySelectorAll('.read-later-regroup-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetId = (btn as HTMLElement).dataset.targetGroupId
+        if (targetId) {
+          this.moveSelectedToGroup(fromGroupId, targetId)
+          this.closeRegroupOverlay()
+          this.exitSelectMode()
+        }
+      })
+    })
+    document.body.appendChild(overlay)
+    this.regroupOverlay = overlay
+  }
+
+  private closeRegroupOverlay(): void {
+    this.regroupOverlay?.remove()
+    this.regroupOverlay = null
+  }
+
+  private moveSelectedToNewGroup(fromGroupId: string, newGroupName?: string): void {
+    const group = this.data.groups.find((g) => g.id === fromGroupId)
+    if (!group) return
+    const toMove = group.items.filter((x) => this.selectedItemIds.has(x.id))
+    if (toMove.length === 0) return
+    const newGroup: ReadLaterGroup = {
+      id: genId(),
+      addedAt: Date.now(),
+      name: newGroupName,
+      items: toMove,
+    }
+    this.data.groups.push(newGroup)
+    group.items = group.items.filter((x) => !this.selectedItemIds.has(x.id))
+    if (group.items.length === 0) this.data.groups = this.data.groups.filter((g) => g.id !== fromGroupId)
+    this.persist()
+    this.options.onToast?.(`${t('readLaterMoveToNewGroup')} ✓`)
+  }
+
+  private moveSelectedToGroup(fromGroupId: string, toGroupId: string): void {
+    const fromGroup = this.data.groups.find((g) => g.id === fromGroupId)
+    const toGroup = this.data.groups.find((g) => g.id === toGroupId)
+    if (!fromGroup || !toGroup) return
+    const toMove = fromGroup.items.filter((x) => this.selectedItemIds.has(x.id))
+    if (toMove.length === 0) return
+    toGroup.items.push(...toMove)
+    fromGroup.items = fromGroup.items.filter((x) => !this.selectedItemIds.has(x.id))
+    if (fromGroup.items.length === 0) this.data.groups = this.data.groups.filter((g) => g.id !== fromGroupId)
+    this.persist()
+    const label = toGroup.name || this.formatAddedAt(toGroup.addedAt)
+    this.options.onToast?.(`${t('readLaterMoveToGroup')}: ${label} ✓`)
+  }
+
   private renderItem(
     item: ReadLaterItem | { id: string; url: string; title: string; addedAt: number },
-    onDelete: (id: string) => void
+    onDelete: (id: string) => void,
+    selectMode?: { groupId: string; isSelected: boolean; onToggle: () => void }
   ): HTMLLIElement {
     const li = document.createElement('li')
-    li.className = 'read-later-item'
+    li.className = 'read-later-item' + (selectMode?.isSelected ? ' is-selected' : '')
     const title = item.title || item.url || '—'
-    li.innerHTML = `
-      <a href="${escHtml(item.url)}" class="read-later-link" data-url="${escHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escHtml(title)}</a>
-      <span class="read-later-item-del" data-id="${item.id}" role="button"><i class="ri-close-line" aria-hidden="true"></i></span>
-    `
-    li.querySelector('.read-later-link')!.addEventListener('click', (e) => {
-      e.preventDefault()
-      this.openUrl(item.url)
-    })
-    li.querySelector('.read-later-item-del')!.addEventListener('click', (e) => {
-      e.stopPropagation()
-      onDelete(item.id)
-    })
+    if (selectMode) {
+      li.innerHTML = `
+        <span class="read-later-item-cb" role="button" aria-pressed="${selectMode.isSelected}"><i class="ri-${selectMode.isSelected ? 'checkbox' : 'checkbox-blank'}-line" aria-hidden="true"></i></span>
+        <span class="read-later-link read-later-link-static">${escHtml(title)}</span>
+      `
+      li.addEventListener('click', (e) => {
+        e.preventDefault()
+        selectMode.onToggle()
+      })
+    } else {
+      li.innerHTML = `
+        <a href="${escHtml(item.url)}" class="read-later-link" data-url="${escHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escHtml(title)}</a>
+        <span class="read-later-item-del" data-id="${item.id}" role="button"><i class="ri-close-line" aria-hidden="true"></i></span>
+      `
+      li.querySelector('.read-later-link')!.addEventListener('click', (e) => {
+        e.preventDefault()
+        this.openUrl(item.url)
+      })
+      li.querySelector('.read-later-item-del')!.addEventListener('click', (e) => {
+        e.stopPropagation()
+        onDelete(item.id)
+      })
+    }
     return li
   }
 
-  private async addAll(): Promise<void> {
-    if (typeof chrome === 'undefined' || !chrome.tabs) return
-    const tabs = await chrome.tabs.query({ currentWindow: true })
-    const valid = tabs.filter((t) => t.url && !t.url.startsWith('chrome://'))
-    if (valid.length === 0) return
-    const group: ReadLaterGroup = {
-      id: genId(),
-      addedAt: Date.now(),
-      items: valid.map((t) => ({ id: genId(), url: t.url!, title: t.title || t.url! })),
+  private async restoreAll(andClear: boolean): Promise<void> {
+    const urls: string[] = [
+      ...this.data.ungrouped.map((x) => x.url),
+      ...this.data.groups.flatMap((g) => g.items.map((x) => x.url)),
+    ]
+    if (urls.length === 0) return
+    const threshold = 20
+    if (urls.length > threshold) {
+      const ok = await this.options.confirm({
+        title: t('readLaterRestoreAll'),
+        message: t('readLaterConfirmRestoreMany', { count: String(urls.length) }),
+        confirmText: t('ok'),
+        cancelText: t('cancel'),
+      })
+      if (!ok) return
     }
-    this.data.groups.push(group)
-    await this.persist()
-    const ids = valid.map((t) => t.id).filter((id): id is number => id != null)
-    if (ids.length > 0) await chrome.tabs.remove(ids)
-    this.options.onToast?.(`${t('readLaterAddAll')} ✓`)
+    if (typeof chrome !== 'undefined' && chrome.tabs) {
+      for (const url of urls) {
+        await chrome.tabs.create({ url })
+      }
+    } else {
+      for (const url of urls) {
+        window.open(url, '_blank', 'noopener,noreferrer')
+      }
+    }
+    if (andClear) {
+      this.data = { ungrouped: [], groups: [] }
+      await this.persist()
+      this.options.onToast?.(`${t('readLaterRestoreAllAndClear')} ✓`)
+    } else {
+      this.options.onToast?.(`${t('readLaterRestoreAll')} ✓`)
+    }
+  }
+
+  private async restoreGroup(groupId: string, removeAfter: boolean): Promise<void> {
+    const group = this.data.groups.find((g) => g.id === groupId)
+    if (!group || group.items.length === 0) return
+    const urls = group.items.map((x) => x.url)
+    const threshold = 15
+    if (urls.length > threshold) {
+      const ok = await this.options.confirm({
+        title: t('readLaterRestore'),
+        message: t('readLaterConfirmRestoreMany', { count: String(urls.length) }),
+        confirmText: t('ok'),
+        cancelText: t('cancel'),
+      })
+      if (!ok) return
+    }
+    if (typeof chrome !== 'undefined' && chrome.tabs) {
+      for (const url of urls) {
+        await chrome.tabs.create({ url })
+      }
+    } else {
+      for (const url of urls) {
+        window.open(url, '_blank', 'noopener,noreferrer')
+      }
+    }
+    const label = group.name || this.formatAddedAt(group.addedAt)
+    if (removeAfter) {
+      this.data.groups = this.data.groups.filter((g) => g.id !== groupId)
+      await this.persist()
+      this.options.onToast?.(`${t('readLaterRestoreAndRemove')}: ${label} ✓`)
+    } else {
+      this.options.onToast?.(`${t('readLaterRestoreKeep')}: ${label} ✓`)
+    }
+  }
+
+  private openAddAllOverlay(): void {
+    if (typeof chrome === 'undefined' || !chrome.tabs) return
+    chrome.tabs.query({ currentWindow: true }, (tabs) => {
+      const valid = tabs.filter((t) => t.url && !t.url.startsWith('chrome://'))
+      if (valid.length === 0) return
+      this.showAddAllOverlay(valid as { id?: number; url: string; title?: string }[])
+    })
+  }
+
+  private showAddAllOverlay(tabs: { id?: number; url: string; title?: string }[]): void {
+    if (this.addAllOverlay?.parentNode) this.addAllOverlay.remove()
+    const overlay = document.createElement('div')
+    overlay.className = 'read-later-select-overlay read-later-addall-overlay'
+    overlay.innerHTML = `
+      <div class="read-later-select-modal read-later-addall-modal">
+        <div class="read-later-select-head">
+          <span>${t('readLaterAddAll')}</span>
+          <button type="button" class="read-later-select-close" id="rlAddAllClose"><i class="ri-close-line"></i></button>
+        </div>
+        <p class="read-later-addall-msg">${t('readLaterAddAllConfirmMessage', { count: String(tabs.length) })}</p>
+        <div class="read-later-select-group-name">
+          <label class="read-later-select-label">${t('readLaterGroupName')}</label>
+          <input type="text" class="form-input read-later-select-input" id="rlAddAllGroupName" placeholder="${t('readLaterGroupNamePlaceholder')}" autocomplete="off">
+        </div>
+        <label class="read-later-addall-dedupe">
+          <input type="checkbox" class="read-later-addall-dedupe-cb" id="rlAddAllDedupe" checked>
+          <span>${t('readLaterAddAllDedupe')}</span>
+        </label>
+        <div class="read-later-select-footer">
+          <button type="button" class="btn-cancel" id="rlAddAllCancel">${t('cancel')}</button>
+          <button type="button" class="btn-primary btn-danger" id="rlAddAllConfirm">${t('readLaterAddAllConfirmBtn')}</button>
+        </div>
+      </div>
+    `
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) this.closeAddAllOverlay()
+    })
+    overlay.querySelector('#rlAddAllClose')!.addEventListener('click', () => this.closeAddAllOverlay())
+    overlay.querySelector('#rlAddAllCancel')!.addEventListener('click', () => this.closeAddAllOverlay())
+    overlay.querySelector('#rlAddAllConfirm')!.addEventListener('click', () => {
+      const nameInput = overlay.querySelector<HTMLInputElement>('#rlAddAllGroupName')
+      const groupName = (nameInput?.value ?? '').trim() || undefined
+      const dedupe = (overlay.querySelector<HTMLInputElement>('#rlAddAllDedupe')?.checked ?? true)
+      let toAdd = tabs
+      if (dedupe) {
+        const existingUrls = new Set([
+          ...this.data.ungrouped.map((x) => x.url),
+          ...this.data.groups.flatMap((g) => g.items.map((x) => x.url)),
+        ])
+        toAdd = tabs.filter((t) => !existingUrls.has(t.url))
+      }
+      // 对当前将加入的 tab 按 URL 去重，组内只保留每个链接一条
+      const seenUrl = new Set<string>()
+      const groupItems = toAdd
+        .filter((t) => {
+          if (seenUrl.has(t.url)) return false
+          seenUrl.add(t.url)
+          return true
+        })
+        .map((t) => ({ id: genId(), url: t.url, title: t.title || t.url }))
+      if (groupItems.length === 0) {
+        this.closeAddAllOverlay()
+        this.options.onToast?.(t('readLaterAddAll') + '：' + t('readLaterAddAllNoNew'))
+        return
+      }
+      const group: ReadLaterGroup = {
+        id: genId(),
+        addedAt: Date.now(),
+        name: groupName,
+        items: groupItems,
+      }
+      this.data.groups.push(group)
+      this.persist()
+      // 关闭所有 URL 属于本次加入集合的标签页（含同 URL 的多个 tab）
+      const idsToClose = tabs
+        .filter((t) => seenUrl.has(t.url))
+        .map((t) => t.id)
+        .filter((id): id is number => id != null)
+      if (typeof chrome !== 'undefined' && chrome.tabs && idsToClose.length > 0) {
+        chrome.tabs.remove(idsToClose)
+      }
+      this.closeAddAllOverlay()
+      this.options.onToast?.(`${t('readLaterAddAll')} ✓`)
+    })
+    document.body.appendChild(overlay)
+    this.addAllOverlay = overlay
+  }
+
+  private closeAddAllOverlay(): void {
+    this.addAllOverlay?.remove()
+    this.addAllOverlay = null
   }
 
   private openSelectTabs(): void {
@@ -198,6 +523,10 @@ export class ReadLaterWidget {
           <span>${t('readLaterSelectTabsTitle')}</span>
           <button type="button" class="read-later-select-close" id="rlSelectClose"><i class="ri-close-line"></i></button>
         </div>
+        <div class="read-later-select-group-name">
+          <label class="read-later-select-label">${t('readLaterGroupName')}</label>
+          <input type="text" class="form-input read-later-select-input" id="rlSelectGroupName" placeholder="${t('readLaterGroupNamePlaceholder')}" autocomplete="off">
+        </div>
         <div class="read-later-select-list">${list}</div>
         <div class="read-later-select-footer">
           <button type="button" class="widget-action" id="rlSelectAdd">${t('readLaterSelectTabsAdd')}</button>
@@ -214,13 +543,20 @@ export class ReadLaterWidget {
         .map((cb) => tabs[Number((cb as HTMLInputElement).dataset.i)])
         .filter(Boolean)
       if (selected.length === 0) return
+      const nameInput = overlay.querySelector<HTMLInputElement>('#rlSelectGroupName')
+      const groupName = (nameInput?.value ?? '').trim() || undefined
       const group: ReadLaterGroup = {
         id: genId(),
         addedAt: Date.now(),
+        name: groupName,
         items: selected.map((t) => ({ id: genId(), url: t.url, title: t.title || t.url })),
       }
       this.data.groups.push(group)
       this.persist()
+      const ids = selected.map((t) => t.id).filter((id): id is number => id != null)
+      if (typeof chrome !== 'undefined' && chrome.tabs && ids.length > 0) {
+        chrome.tabs.remove(ids)
+      }
       this.closeSelectOverlay()
       this.options.onToast?.(`${t('readLaterSelectSome')} ✓`)
     })

@@ -329,19 +329,12 @@ export const NAME_TO_REMIX_ICON: Record<string, string> = {
 
 export const DEFAULT_REMIX_ICON = 'ri-chrome-line'
 
-/** 根据名称或关键词匹配图标（先精确再模糊） */
+/** 根据名称匹配图标，与搜索框 filterIconsBySearch 使用同一套规则，保证「输入名称的预览」和「搜索框输入同一词」结果一致 */
 export function matchIconFromName(name: string): string | null {
-  const t = name.trim().toLowerCase().replace(/\s+/g, '')
-  if (!t) return null
-  if (NAME_TO_REMIX_ICON[t]) return NAME_TO_REMIX_ICON[t]
-  for (const key of Object.keys(NAME_TO_REMIX_ICON)) {
-    if (t.includes(key) || key.includes(t)) return NAME_TO_REMIX_ICON[key]
-  }
-  const lower = name.trim().toLowerCase()
-  for (const opt of REMIX_ICON_OPTIONS) {
-    if (opt.keywords.some(kw => lower.includes(kw) || kw.includes(lower))) return opt.value
-  }
-  return null
+  const q = name.trim().toLowerCase()
+  if (!q) return null
+  const filtered = filterIconsBySearch(q)
+  return filtered.length > 0 ? filtered[0].value : null
 }
 
 /** 根据搜索词过滤图标选项（用于图标选择器搜索框） */
@@ -357,10 +350,18 @@ export function filterIconsBySearch(search: string): readonly { value: string; k
 export interface RenderIconOptions {
   /** 不设置背景色（仅显示图标） */
   noBackground?: boolean
-  /** 仅渲染 Remix 图标（非 remix 时用默认图标） */
+  /** 仅渲染 Remix 图标（非 remix 时用首字母等，不再用默认 Chrome 图标） */
   remixOnly?: boolean
   /** Remix 图标样式：line 线框 / fill 填充 */
   iconStyle?: 'line' | 'fill'
+  /** 当不显示图标（如默认 Chrome）时显示的首字母 */
+  fallbackLetter?: string
+}
+
+/** 是否为默认的 Chrome 图标（仅完全匹配时显示图标，否则用首字母） */
+export function isDefaultChromeIcon(remixClass: string): boolean {
+  const n = remixClass.replace(/-line$|-fill$/, '')
+  return n === 'ri-chrome' || remixClass === 'ri-chrome-line' || remixClass === 'ri-chrome-fill'
 }
 
 /** 根据全局样式设置得到实际使用的 Remix 类名 */
@@ -381,9 +382,10 @@ export function renderIconEl(
 ): void {
   const noBg = opts?.noBackground
   const remixOnly = opts?.remixOnly
+  const fallbackLetter = opts?.fallbackLetter ?? '?'
   const effectiveIcon: IconConfig =
     remixOnly && icon.type !== 'remix'
-      ? { type: 'remix', value: DEFAULT_REMIX_ICON, color: icon.color || randomColor() }
+      ? icon
       : icon
 
   const gradient =
@@ -429,6 +431,10 @@ export function renderIconEl(
   if (effectiveIcon.type === 'remix') {
     const style = opts?.iconStyle ?? 'line'
     const className = getRemixClassForStyle(effectiveIcon.value, style)
+    if (isDefaultChromeIcon(className)) {
+      container.textContent = fallbackLetter
+      return
+    }
     const i = document.createElement('i')
     i.className = `remix-icon ${className}`
     i.setAttribute('aria-hidden', 'true')
@@ -460,10 +466,11 @@ export function renderIconEl(
       const img = document.createElement('img')
       img.src = faviconUrl
       img.className = 'card-icon-img'
-      img.onerror = () => {
+      const showLetter = () => {
         container.innerHTML = ''
         container.textContent = effectiveIcon.value
       }
+      img.onerror = showLetter
       container.appendChild(img)
       return
     }

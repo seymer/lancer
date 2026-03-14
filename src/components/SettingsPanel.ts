@@ -17,14 +17,25 @@ export class SettingsPanel {
   private settings: AppSettings
   private cbs: SettingsPanelCallbacks
 
+  private overlay: HTMLElement
+
   constructor(settings: AppSettings, cbs: SettingsPanelCallbacks) {
     this.settings = { ...settings }
     this.cbs = cbs
-    this.el = this.build()
-    document.body.appendChild(this.el)
+    const { overlay, panel } = this.build()
+    this.overlay = overlay
+    this.el = panel
+    document.body.appendChild(overlay)
   }
 
-  private build(): HTMLElement {
+  private build(): { overlay: HTMLElement; panel: HTMLElement } {
+    const overlay = document.createElement('div')
+    overlay.className = 'settings-overlay'
+    overlay.id = 'settingsOverlay'
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) this.toggle()
+    })
+
     const panel = document.createElement('div')
     panel.className = 'settings-panel'
     panel.id = 'settingsPanel'
@@ -126,6 +137,7 @@ export class SettingsPanel {
       </div>
     `
 
+    overlay.appendChild(panel)
     panel.querySelector('#settingsCloseBtn')!.addEventListener('click', () => this.toggle())
     panel.querySelector('#exportBtn')!.addEventListener('click', () => this.cbs.onExport())
     panel.querySelector('#importBtn')!.addEventListener('click', () => this.cbs.onImport())
@@ -206,10 +218,11 @@ export class SettingsPanel {
       this.cbs.onRefreshQuickLinks?.()
     })
 
-    return panel
+    return { overlay, panel }
   }
 
   toggle(): void {
+    this.overlay.classList.toggle('open')
     this.el.classList.toggle('open')
     if (this.el.classList.contains('open')) {
       const tgl = this.el.querySelector('#quickLinksBarToggle') as HTMLElement | null

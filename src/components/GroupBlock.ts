@@ -68,27 +68,14 @@ export function createGroupBlock(
     grid.appendChild(createNavCard(item, settings, cbs, { groupId: group.id }))
   })
 
-  // Add-card placeholder
-  const addCard = document.createElement('div')
-  addCard.className = 'card-add'
-  addCard.innerHTML = `<span class="card-add-icon"><i class="ri-add-line" aria-hidden="true"></i></span><span>${t('addCard')}</span>`
-  addCard.addEventListener('click', () => cbs.onAddCard(group.id))
-  grid.appendChild(addCard)
-
   if (cbs.onCardDrop) {
     Sortable.create(grid, {
       draggable: '.nav-card',
-      filter: '.card-add',
-      preventOnFilter: true,
       group: { name: 'nav-cards', pull: true, put: true },
       animation: 200,
       ghostClass: 'sortable-ghost',
       chosenClass: 'sortable-chosen',
       dragClass: 'sortable-drag',
-      onMove(evt: Sortable.MoveEvent) {
-        if (evt.related?.classList?.contains('card-add') && evt.willInsertAfter) return false
-        return true
-      },
       onEnd(evt: Sortable.SortableEvent) {
         const fromGroupId = (evt.from as HTMLElement).dataset.groupId
         const toGroupId = (evt.to as HTMLElement).dataset.groupId

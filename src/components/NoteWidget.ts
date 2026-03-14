@@ -1,10 +1,12 @@
 import type { NoteItem } from '../types'
 import { saveNotes } from '../store/storage'
 import { t } from '../i18n'
+import Sortable from 'sortablejs'
 
 export class NoteWidget {
   private el: HTMLElement
   private notes: NoteItem[]
+  private sortable: Sortable | null = null
 
   constructor(notes: NoteItem[]) {
     this.notes = notes
@@ -35,10 +37,15 @@ export class NoteWidget {
 
   private renderItems(): void {
     const container = this.el.querySelector<HTMLElement>('#noteItemsContainer')!
+    if (this.sortable) {
+      this.sortable.destroy()
+      this.sortable = null
+    }
     container.innerHTML = ''
     this.notes.forEach((note, i) => {
       const item = document.createElement('div')
       item.className = 'note-item'
+      item.dataset.idx = String(i)
       item.innerHTML = `
         <div class="note-checkbox${note.done ? ' done' : ''}" data-idx="${i}"></div>
         <span class="note-text${note.done ? ' done' : ''}">${escHtml(note.text)}</span>
@@ -47,6 +54,19 @@ export class NoteWidget {
       item.querySelector('.note-checkbox')!.addEventListener('click', () => this.toggle(i))
       item.querySelector('.note-del')!.addEventListener('click', () => this.delete(i))
       container.appendChild(item)
+    })
+    this.sortable = Sortable.create(container, {
+      draggable: '.note-item',
+      animation: 150,
+      ghostClass: 'sortable-ghost',
+      chosenClass: 'sortable-chosen',
+      dragClass: 'sortable-drag',
+      onEnd: () => {
+        const items = container.querySelectorAll<HTMLElement>('.note-item')
+        this.notes = Array.from(items).map((el) => this.notes[Number(el.dataset.idx)])
+        this.persist()
+        this.renderItems()
+      },
     })
   }
 

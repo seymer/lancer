@@ -1,6 +1,16 @@
 import type { AppSettings } from '../types'
-import { formatTime, formatDate, formatWeek, getWeekNumber } from '../utils/time'
+import {
+  formatTime,
+  formatDate,
+  formatWeek,
+  getWeekNumber,
+  getDayOfYear,
+  getDaysInYear,
+  getYearProgress,
+  getGreetingPeriod,
+} from '../utils/time'
 import type { TimeFormat } from '../utils/time'
+import { t, getLocale } from '../i18n'
 
 export class ClockWidget {
   private el: HTMLElement
@@ -18,17 +28,31 @@ export class ClockWidget {
     const el = document.createElement('div')
     el.className = 'widget-clock'
     el.innerHTML = `
-      <div class="clock-time" id="clockTime">--:--:--</div>
+      <div class="clock-greeting" id="clockGreeting"></div>
+      <div class="clock-time" id="clockTime" title="">--:--:--</div>
       <div class="clock-date" id="clockDate">---</div>
       <div class="clock-divider"></div>
       <div class="clock-meta">
         <div class="clock-meta-item">
-          <span class="clock-meta-label">星期</span>
+          <span class="clock-meta-label">${t('clockWeekdayLabel')}</span>
           <span class="clock-meta-value" id="clockWeek">---</span>
         </div>
         <div class="clock-meta-item">
-          <span class="clock-meta-label">周次</span>
+          <span class="clock-meta-label">${t('clockWeekNumLabel')}</span>
           <span class="clock-meta-value" id="clockWeekNum">--</span>
+        </div>
+        <div class="clock-meta-item">
+          <span class="clock-meta-label">${t('clockDayOfYear')}</span>
+          <span class="clock-meta-value" id="clockDayOfYear">--/---</span>
+        </div>
+      </div>
+      <div class="clock-meta clock-meta-year-row">
+        <div class="clock-meta-item clock-meta-progress clock-meta-progress-full">
+          <span class="clock-meta-label">${t('clockYearProgress')}</span>
+          <div class="clock-progress-wrap">
+            <div class="clock-progress-bar"><div class="clock-progress-bar-fill" id="clockProgressBar"></div></div>
+            <span class="clock-meta-value" id="clockProgressPct">--%</span>
+          </div>
         </div>
       </div>
     `
@@ -40,14 +64,31 @@ export class ClockWidget {
     this.el.style.display = settings.clockVisible ? '' : 'none'
     const format = (settings.clockFormat === 'auto' ? '12h' : settings.clockFormat) as TimeFormat
     const now = new Date()
+    const locale = getLocale()
+    const period = getGreetingPeriod(now)
+    const greetingKey = `clockGreeting${period.charAt(0).toUpperCase() + period.slice(1)}` as 'clockGreetingMorning' | 'clockGreetingAfternoon' | 'clockGreetingEvening' | 'clockGreetingNight'
+
+    const greetingEl = this.el.querySelector<HTMLElement>('#clockGreeting')
     const timeEl = this.el.querySelector<HTMLElement>('#clockTime')
     const dateEl = this.el.querySelector<HTMLElement>('#clockDate')
     const weekEl = this.el.querySelector<HTMLElement>('#clockWeek')
     const weekNumEl = this.el.querySelector<HTMLElement>('#clockWeekNum')
-    if (timeEl) timeEl.textContent = formatTime(now, format)
+    const dayOfYearEl = this.el.querySelector<HTMLElement>('#clockDayOfYear')
+    const progressBarEl = this.el.querySelector<HTMLElement>('#clockProgressBar')
+    const progressPctEl = this.el.querySelector<HTMLElement>('#clockProgressPct')
+
+    if (greetingEl) greetingEl.textContent = t(greetingKey)
+    if (timeEl) {
+      timeEl.textContent = formatTime(now, format)
+      timeEl.title = `Unix: ${Math.floor(now.getTime() / 1000)}`
+    }
     if (dateEl) dateEl.textContent = formatDate(now)
-    if (weekEl) weekEl.textContent = formatWeek(now)
+    if (weekEl) weekEl.textContent = formatWeek(now, locale)
     if (weekNumEl) weekNumEl.textContent = `W${getWeekNumber(now)}`
+    if (dayOfYearEl) dayOfYearEl.textContent = `${getDayOfYear(now)}/${getDaysInYear(now)}`
+    const pct = getYearProgress(now)
+    if (progressBarEl) progressBarEl.style.width = `${pct}%`
+    if (progressPctEl) progressPctEl.textContent = `${pct}%`
   }
 
   mount(parent: HTMLElement): void {

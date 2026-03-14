@@ -22,13 +22,50 @@ export function formatDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-export function formatWeek(d: Date): string {
+/** 星期几，locale 为 en 时用英文，否则用中文 */
+export function formatWeek(d: Date, locale?: string): string {
+  if (locale === 'en') {
+    return new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(d)
+  }
   return WEEKS[d.getDay()]
 }
 
 export function getWeekNumber(d: Date): number {
   const jan1 = new Date(d.getFullYear(), 0, 1)
   return Math.ceil(((d.getTime() - jan1.getTime()) / 86400000 + jan1.getDay() + 1) / 7)
+}
+
+/** 今年第几天，1–366 */
+export function getDayOfYear(d: Date): number {
+  const jan1 = new Date(d.getFullYear(), 0, 1)
+  return Math.ceil(((d.getTime() - jan1.getTime()) / 86400000) + 1)
+}
+
+/** 今年总天数（平年 365，闰年 366） */
+export function getDaysInYear(d: Date): number {
+  const y = d.getFullYear()
+  return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 366 : 365
+}
+
+/** 年度进度 0–100 */
+export function getYearProgress(d: Date): number {
+  const day = getDayOfYear(d)
+  const total = getDaysInYear(d)
+  return Math.round((day / total) * 100)
+}
+
+/** UTC 时间 HH:mm:ss */
+export function formatTimeUTC(d: Date): string {
+  return d.toLocaleTimeString('en-GB', { timeZone: 'UTC', hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
+}
+
+/** 时段：用于问候语 i18n key */
+export function getGreetingPeriod(d: Date): 'morning' | 'afternoon' | 'evening' | 'night' {
+  const h = d.getHours()
+  if (h < 12) return 'morning'
+  if (h < 18) return 'afternoon'
+  if (h < 22) return 'evening'
+  return 'night'
 }
 
 /** 顶栏日历用短格式（根据 lang：zh 为 "3月8日 周六"，en 为 "Sat, Mar 8"） */

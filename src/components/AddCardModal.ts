@@ -1,5 +1,5 @@
 import type { NavItem, AppSettings, FaviconSource } from '../types'
-import { randomColor, REMIX_ICON_OPTIONS, DEFAULT_REMIX_ICON, matchIconFromName, filterIconsBySearch, getRemixClassForStyle, getFaviconUrl, getFaviconUrlForDisplay } from '../utils/icon'
+import { randomColor, REMIX_ICON_OPTIONS, DEFAULT_REMIX_ICON, matchIconFromName, filterIconsBySearch, getRemixClassForStyle, getFaviconUrl, isDefaultChromeIcon } from '../utils/icon'
 import { t } from '../i18n'
 
 type Mode = 'add' | 'edit'
@@ -61,7 +61,7 @@ export class AddCardModal {
             </div>
           </div>
           <div class="icon-preview-row" id="remixIconSection">
-            <div class="icon-preview" id="iconPreviewEl"><i class="remix-icon ${DEFAULT_REMIX_ICON}" aria-hidden="true"></i></div>
+            <div class="icon-preview" id="iconPreviewEl"><span class="icon-preview-fallback">?</span></div>
             <input class="form-input icon-search-input" id="iconSearchInput" placeholder="${t('iconSearchPlaceholder')}" autocomplete="off">
             <div class="remix-icon-grid" id="remixIconGrid"></div>
           </div>
@@ -114,11 +114,16 @@ export class AddCardModal {
     overlay.querySelector('#cardNameInput')!.addEventListener('input', () => {
       const name = (overlay.querySelector('#cardNameInput') as HTMLInputElement).value
       const matched = matchIconFromName(name)
-      if (matched && this.iconMode === 'remix') {
+      if (this.iconMode === 'remix') {
         const style: IconStyle = this.getSettings().iconStyle ?? 'line'
-        this.updatePreview(getRemixClassForStyle(matched, style))
-      } else if (this.iconMode === 'remix') this.updatePreview()
-      else this.updatePreview()
+        if (matched) {
+          this.updatePreview(getRemixClassForStyle(matched, style))
+        } else {
+          // 无匹配时强制显示首字母，不用上一次选中的图标
+          this.selectedRemixIcon = DEFAULT_REMIX_ICON
+          this.updatePreview(getRemixClassForStyle(DEFAULT_REMIX_ICON, style))
+        }
+      } else this.updatePreview()
     })
 
     overlay.querySelectorAll<HTMLButtonElement>('.icon-mode-btn').forEach(btn => {
@@ -167,32 +172,13 @@ export class AddCardModal {
     return overlay
   }
 
-  /** 在「按链接自动获取」时，仅根据用户填写的 URL 和选中的图标源刷新底部预览；未填 URL 时显示占位 */
+  /** 在「按链接自动获取」时只显示首字母，不显示 favicon 图（避免默认 Chrome/通用图标）；只有完全匹配时在实际卡片上才显示图标 */
   private updateFaviconPreview(container: ParentNode): void {
     const box = container.querySelector<HTMLElement>('#faviconPreviewBox')
     if (!box) return
-    const urlInput = container.querySelector<HTMLInputElement>('#cardUrlInput')
     const nameInput = container.querySelector<HTMLInputElement>('#cardNameInput')
-    const url = (urlInput?.value || '').trim()
-    if (!url) {
-      box.innerHTML = `<span class="icon-preview-fallback">—</span>`
-      return
-    }
-    const faviconUrl = getFaviconUrlForDisplay(url, this.selectedFaviconSource)
-    if (!faviconUrl) {
-      const letter = (nameInput?.value || '?').trim().charAt(0).toUpperCase() || '?'
-      box.innerHTML = `<span class="icon-preview-fallback">${letter}</span>`
-      return
-    }
-    const img = document.createElement('img')
-    img.src = faviconUrl
-    img.alt = ''
-    img.onerror = () => {
-      const letter = (nameInput?.value || '?').trim().charAt(0).toUpperCase() || '?'
-      box.innerHTML = `<span class="icon-preview-fallback">${letter}</span>`
-    }
-    box.innerHTML = ''
-    box.appendChild(img)
+    const letter = (nameInput?.value || '?').trim().charAt(0).toUpperCase() || '?'
+    box.innerHTML = `<span class="icon-preview-fallback">${letter}</span>`
   }
 
   private syncFaviconSourceButtons(container: ParentNode): void {
@@ -240,8 +226,9 @@ export class AddCardModal {
 
   private updatePreview(iconClass?: string): void {
     const preview = this.el.querySelector<HTMLElement>('#iconPreviewEl')!
+    const nameInput = this.el.querySelector<HTMLInputElement>('#cardNameInput')
+    const letter = (nameInput?.value || '?').trim().charAt(0).toUpperCase() || '?'
     if (this.iconMode === 'auto') {
-      const letter = (this.el.querySelector<HTMLInputElement>('#cardNameInput')?.value || '?').trim().charAt(0).toUpperCase() || '?'
       preview.innerHTML = `<span class="icon-preview-auto" style="font-size:14px;font-weight:600;color:inherit">${letter}</span>`
       return
     }
@@ -253,6 +240,10 @@ export class AddCardModal {
     }
     const style = this.getSettings().iconStyle ?? 'line'
     const cls = getRemixClassForStyle(this.selectedRemixIcon, style)
+    if (isDefaultChromeIcon(cls)) {
+      preview.innerHTML = `<span class="icon-preview-fallback">${letter}</span>`
+      return
+    }
     preview.innerHTML = `<i class="remix-icon ${cls}" aria-hidden="true"></i>`
   }
 

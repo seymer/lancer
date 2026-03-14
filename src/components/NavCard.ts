@@ -25,6 +25,7 @@ export function createNavCard(
     noBackground: true,
     remixOnly: false,
     iconStyle: settings.iconStyle ?? 'line',
+    fallbackLetter: item.name.trim().charAt(0).toUpperCase() || '?',
   })
 
   const info = document.createElement('div')
