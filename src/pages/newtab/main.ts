@@ -6,7 +6,7 @@ import { BookmarkPickWidget } from '../../components/BookmarkPickWidget'
 import { DailyWisdomWidget } from '../../components/DailyWisdomWidget'
 import { NoteWidget } from '../../components/NoteWidget'
 import { ReadLaterWidget } from '../../components/ReadLaterWidget'
-import { SearchBar } from '../../components/SearchBar'
+import { filterNavItems } from '../../components/SearchBar'
 import { createGroupBlock } from '../../components/GroupBlock'
 import { createNavCard } from '../../components/NavCard'
 import { AddCardModal } from '../../components/AddCardModal'
@@ -112,7 +112,6 @@ async function init(): Promise<void> {
       q ? renderSearchResults(q) : renderGroups()
     }, SEARCH_DEBOUNCE_MS)
   }
-  new SearchBar({ onQuery: (q) => renderSearchResults(q), onClear: () => renderGroups() })
   searchInput.addEventListener('input', onSearchInput)
   searchInput.addEventListener('keydown', e => {
     if (e.key === 'Enter' && searchInput.value.trim()) {
@@ -134,6 +133,33 @@ async function init(): Promise<void> {
     if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key === 'k')) {
       e.preventDefault()
       searchInput.focus()
+    }
+  })
+
+  // Allow Enter/Space to activate role="button" elements
+  document.addEventListener('keydown', e => {
+    const el = e.target as HTMLElement
+    if (el.getAttribute('role') === 'button' && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault()
+      el.click()
+    }
+  })
+
+  // Focus trap for open modal overlays
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return
+    const overlay = document.querySelector('.modal-overlay.visible') as HTMLElement | null
+    if (!overlay) return
+    const focusable = overlay.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )
+    if (focusable.length === 0) return
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (e.shiftKey) {
+      if (document.activeElement === first) { e.preventDefault(); last.focus() }
+    } else {
+      if (document.activeElement === last) { e.preventDefault(); first.focus() }
     }
   })
 
@@ -228,7 +254,7 @@ function renderSearchResults(q: string): void {
   const area = document.getElementById('groupsArea')!
   area.innerHTML = ''
 
-  const results = SearchBar.filter(appData, q)
+  const results = filterNavItems(appData, q)
 
   const head = document.createElement('div')
   head.className = 'section-head'

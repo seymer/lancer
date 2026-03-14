@@ -1,6 +1,7 @@
 import { getBookmarkFolderId, saveBookmarkFolderId } from '../store/storage'
 import { t } from '../i18n'
-import { escHtml as escapeHtml } from '../utils/escHtml'
+import { escHtml as escapeHtml, sanitizeHref } from '../utils/escHtml'
+import { pickIndexByDate } from '../data/dailyWisdom'
 
 interface BookmarkFolder {
   id: string
@@ -43,16 +44,6 @@ function collectLinks(node: chrome.bookmarks.BookmarkTreeNode): BookmarkLink[] {
     }
   }
   return out
-}
-
-function pickIndexForToday(length: number): number {
-  if (length <= 0) return 0
-  const today = new Date().toISOString().slice(0, 10)
-  let hash = 0
-  for (let i = 0; i < today.length; i++) {
-    hash = (hash * 31 + today.charCodeAt(i)) >>> 0
-  }
-  return hash % length
 }
 
 export class BookmarkPickWidget {
@@ -160,10 +151,10 @@ export class BookmarkPickWidget {
         container.innerHTML = `<p class="bookmark-pick-hint">${t('bookmarkPickNoLinks')}</p>`
         return
       }
-      const index = pickIndexForToday(links.length)
+      const index = pickIndexByDate(links.length, 'bookmark')
       const link = links[index]
       container.innerHTML = `
-        <a class="bookmark-pick-link" href="${link.url}" target="_blank" rel="noopener noreferrer" title="${link.url}">
+        <a class="bookmark-pick-link" href="${sanitizeHref(link.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(link.url)}">
           <span class="bookmark-pick-label">${t('bookmarkPickToday')}</span>
           <span class="bookmark-pick-title">${escapeHtml(link.title)}</span>
         </a>

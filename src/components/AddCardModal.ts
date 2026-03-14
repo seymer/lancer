@@ -1,6 +1,7 @@
 import type { NavItem, AppSettings, FaviconSource } from '../types'
-import { randomColor, REMIX_ICON_OPTIONS, DEFAULT_REMIX_ICON, matchIconFromName, filterIconsBySearch, preloadFullIcons, getRemixClassForStyle, getFaviconUrl, isDefaultChromeIcon } from '../utils/icon'
+import { randomColor, REMIX_ICON_OPTIONS, DEFAULT_REMIX_ICON, matchIconFromName, filterIconsBySearch, preloadFullIcons, getRemixClassForStyle, isDefaultChromeIcon } from '../utils/icon'
 import { t } from '../i18n'
+import { escHtml } from '../utils/escHtml'
 
 type Mode = 'add' | 'edit'
 type IconStyle = 'line' | 'fill'
@@ -155,13 +156,6 @@ export class AddCardModal {
         this.selectedFaviconSource = btn.dataset.faviconSource as FaviconSource
         overlay.querySelectorAll('.favicon-source-opts .card-size-btn').forEach(b => b.classList.remove('active'))
         btn.classList.add('active')
-        const url = (overlay.querySelector<HTMLInputElement>('#cardUrlInput')?.value || '').trim()
-        if (url) {
-          const faviconUrl = getFaviconUrl(url, this.selectedFaviconSource)
-          void faviconUrl
-        } else {
-          void 0
-        }
         this.updatePreview()
         this.updateFaviconPreview(overlay)
       })
@@ -238,7 +232,7 @@ export class AddCardModal {
     const nameInput = this.el.querySelector<HTMLInputElement>('#cardNameInput')
     const letter = (nameInput?.value || '?').trim().charAt(0).toUpperCase() || '?'
     if (this.iconMode === 'auto') {
-      preview.innerHTML = `<span class="icon-preview-auto" style="font-size:14px;font-weight:600;color:inherit">${letter}</span>`
+      preview.innerHTML = `<span class="icon-preview-auto" style="font-size:14px;font-weight:600;color:inherit">${escHtml(letter)}</span>`
       return
     }
     if (iconClass !== undefined) {

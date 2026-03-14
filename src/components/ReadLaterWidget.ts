@@ -1,7 +1,7 @@
 import type { ReadLaterData, ReadLaterGroup, ReadLaterItem } from '../types'
 import { genId, getReadLaterData, saveReadLaterData } from '../store/storage'
 import { t } from '../i18n'
-import { escHtml } from '../utils/escHtml'
+import { escHtml, sanitizeHref } from '../utils/escHtml'
 
 type OpenLinkIn = 'newTab' | 'currentTab'
 
@@ -111,15 +111,15 @@ export class ReadLaterWidget {
       const canSelectMode = group.items.length > 0
       const headActions = isSelectMode
         ? `
-          <span class="read-later-group-select-cancel" data-group-id="${group.id}" role="button">${t('readLaterSelectModeCancel')}</span>
-          <span class="read-later-group-move-btn" data-group-id="${group.id}" role="button" title="${t('readLaterMoveSelected')}"><i class="ri-arrow-right-up-line" aria-hidden="true"></i> ${t('readLaterMoveSelected')}</span>
+          <span class="read-later-group-select-cancel" data-group-id="${group.id}" role="button" tabindex="0">${t('readLaterSelectModeCancel')}</span>
+          <span class="read-later-group-move-btn" data-group-id="${group.id}" role="button" tabindex="0" title="${t('readLaterMoveSelected')}"><i class="ri-arrow-right-up-line" aria-hidden="true"></i> ${t('readLaterMoveSelected')}</span>
         `
         : (canSelectMode
-          ? `<span class="read-later-group-select-btn" data-group-id="${group.id}" role="button" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>`
+          ? `<span class="read-later-group-select-btn" data-group-id="${group.id}" role="button" tabindex="0" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>`
           : '') + `
-          <span class="read-later-group-restore" data-group-id="${group.id}" data-remove="false" role="button" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-restore-remove" data-group-id="${group.id}" data-remove="true" role="button" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-del" data-group-id="${group.id}" role="button"><i class="ri-close-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-restore" data-group-id="${group.id}" data-remove="false" role="button" tabindex="0" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-restore-remove" data-group-id="${group.id}" data-remove="true" role="button" tabindex="0" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-del" data-group-id="${group.id}" role="button" tabindex="0"><i class="ri-close-line" aria-hidden="true"></i></span>
         `
       section.innerHTML = `
         <div class="read-later-section-head ${isSelectMode ? 'is-select-mode' : ''}" data-group-id="${group.id}">
@@ -307,7 +307,7 @@ export class ReadLaterWidget {
     const title = item.title || item.url || '—'
     if (selectMode) {
       li.innerHTML = `
-        <span class="read-later-item-cb" role="button" aria-pressed="${selectMode.isSelected}"><i class="ri-${selectMode.isSelected ? 'checkbox' : 'checkbox-blank'}-line" aria-hidden="true"></i></span>
+        <span class="read-later-item-cb" role="button" tabindex="0" aria-pressed="${selectMode.isSelected}"><i class="ri-${selectMode.isSelected ? 'checkbox' : 'checkbox-blank'}-line" aria-hidden="true"></i></span>
         <span class="read-later-link read-later-link-static">${escHtml(title)}</span>
       `
       li.addEventListener('click', (e) => {
@@ -316,8 +316,8 @@ export class ReadLaterWidget {
       })
     } else {
       li.innerHTML = `
-        <a href="${escHtml(item.url)}" class="read-later-link" data-url="${escHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escHtml(title)}</a>
-        <span class="read-later-item-del" data-id="${item.id}" role="button"><i class="ri-close-line" aria-hidden="true"></i></span>
+        <a href="${sanitizeHref(item.url)}" class="read-later-link" data-url="${escHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escHtml(title)}</a>
+        <span class="read-later-item-del" data-id="${item.id}" role="button" tabindex="0"><i class="ri-close-line" aria-hidden="true"></i></span>
       `
       li.querySelector('.read-later-link')!.addEventListener('click', (e) => {
         e.preventDefault()

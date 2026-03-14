@@ -7,7 +7,6 @@ const READ_LATER_KEY = 'lancer_read_later'
 
 const DEFAULT_SETTINGS = {
   searchEngine: 'https://www.google.com/search?q=',
-  faviconProxy: 'https://favicon.im',
   faviconSource: 'google_s2' as const,
   theme: 'dark' as const,
   gridBg: true,

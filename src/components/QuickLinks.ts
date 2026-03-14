@@ -1,7 +1,7 @@
 import type { QuickLink, OpenLinkIn, AppSettings } from '../types'
 import { getQuickLinks, saveQuickLinks, getQuickLinksMode, saveQuickLinksMode, getQuickLinksEditMode, saveQuickLinksEditMode } from '../store/storage'
 import { t } from '../i18n'
-import { escHtml as escapeHtml } from '../utils/escHtml'
+import { escHtml as escapeHtml, sanitizeHref } from '../utils/escHtml'
 import { getRemixClassForStyle } from '../utils/icon'
 import { QuickLinkModal } from './QuickLinkModal'
 import Sortable from 'sortablejs'
@@ -11,6 +11,7 @@ let quickLinkModal: QuickLinkModal | null = null
 let lastOpenLinkIn: OpenLinkIn | undefined
 let lastSettings: AppSettings | undefined
 let _docClickHandler: ((e: Event) => void) | null = null
+let _sortableInstance: Sortable | null = null
 
 function getModal(): QuickLinkModal {
   if (!quickLinkModal) quickLinkModal = new QuickLinkModal()
@@ -57,7 +58,7 @@ export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?
       <span class="quick-link-cell" data-id="${link.id}">
         ${editMode ? `<button type="button" class="quick-link-remove" data-id="${link.id}" aria-label="${t('delete')}" title="${t('delete')}"><i class="remix-icon ri-close-line"></i></button>
         <span class="quick-link-drag-handle" data-id="${link.id}" title="${t('quickLinkDrag')}" aria-label="${t('quickLinkDrag')}"><i class="remix-icon ri-draggable-2-line"></i></span>` : ''}
-        <a href="${link.url}" class="quick-link" data-id="${link.id}" title="${link.name}" ${openLinkIn === 'newTab' ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+        <a href="${sanitizeHref(link.url)}" class="quick-link" data-id="${link.id}" title="${escapeHtml(link.name)}" ${openLinkIn === 'newTab' ? 'target="_blank" rel="noopener noreferrer"' : ''}>
           <i class="remix-icon ${iconClass}"></i>
           <span>${escapeHtml(link.name)}</span>
         </a>
@@ -88,6 +89,11 @@ export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?
       </div>
     `
 
+    if (_sortableInstance) {
+      _sortableInstance.destroy()
+      _sortableInstance = null
+    }
+
     if (editMode) {
       container.querySelector('#addQuickLinkBtn')?.addEventListener('click', (e) => {
         e.preventDefault()
@@ -107,7 +113,7 @@ export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?
       })
       const sortableEl = container.querySelector('#quickLinksSortable') as HTMLElement
       if (sortableEl) {
-        Sortable.create(sortableEl, {
+        _sortableInstance = Sortable.create(sortableEl, {
           draggable: '.quick-link-cell',
           filter: '.quick-link-add',
           preventOnFilter: true,

@@ -43,7 +43,6 @@ export type ClockFormat = 'auto' | '12h' | '24h'
 
 export interface AppSettings {
   searchEngine: string
-  faviconProxy: string
   /** Card favicon source (user can switch) */
   faviconSource: FaviconSource
   theme: 'dark' | 'light'

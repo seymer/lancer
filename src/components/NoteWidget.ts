@@ -50,7 +50,7 @@ export class NoteWidget {
       item.innerHTML = `
         <div class="note-checkbox${note.done ? ' done' : ''}" data-idx="${i}"></div>
         <span class="note-text${note.done ? ' done' : ''}">${escHtml(note.text)}</span>
-        <span class="note-del" data-idx="${i}" role="button"><i class="ri-close-line" aria-hidden="true"></i></span>
+        <span class="note-del" data-idx="${i}" role="button" tabindex="0"><i class="ri-close-line" aria-hidden="true"></i></span>
       `
       item.querySelector('.note-checkbox')!.addEventListener('click', () => this.toggle(i))
       item.querySelector('.note-del')!.addEventListener('click', () => this.delete(i))
