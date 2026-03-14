@@ -5,10 +5,8 @@ import { getQuickLinksMode, saveQuickLinksMode } from '../store/storage'
 export interface SettingsPanelCallbacks {
   onExport: () => void
   onImport: () => void
-  /** 加载示例数据（会覆盖当前数据） */
-  onLoadSample?: () => void
   onSettingsChange: (settings: AppSettings) => void
-  /** 快捷入口显示方式变更后刷新顶部快捷入口栏 */
+  /** Refresh top quick links bar when display mode changes */
   onRefreshQuickLinks?: () => void
 }
 
@@ -78,6 +76,7 @@ export class SettingsPanel {
             <option value="zh-CN" ${lang === 'zh-CN' ? 'selected' : ''}>简体中文</option>
             <option value="zh-TW" ${lang === 'zh-TW' ? 'selected' : ''}>繁體中文</option>
             <option value="en" ${lang === 'en' ? 'selected' : ''}>English</option>
+            <option value="ja" ${lang === 'ja' ? 'selected' : ''}>日本語</option>
           </select>
         </div>
         <div class="settings-row">
@@ -107,20 +106,19 @@ export class SettingsPanel {
         </div>
         <div class="settings-row">
           <span class="settings-row-label">${t('clockFormat')}</span>
-          <div class="card-size-opts">
-            <button type="button" class="card-size-btn ${this.settings.clockFormat === 'auto' ? 'active' : ''}" data-clock-format="auto">${t('clockFormatAuto')}</button>
-            <button type="button" class="card-size-btn ${this.settings.clockFormat === '12h' ? 'active' : ''}" data-clock-format="12h">${t('clockFormat12h')}</button>
-            <button type="button" class="card-size-btn ${this.settings.clockFormat === '24h' ? 'active' : ''}" data-clock-format="24h">${t('clockFormat24h')}</button>
-          </div>
+          <select class="form-input" id="clockFormatSelect" style="padding:6px 10px;font-size:12px">
+            <option value="auto" ${this.settings.clockFormat === 'auto' ? 'selected' : ''}>${t('clockFormatAuto')}</option>
+            <option value="12h" ${this.settings.clockFormat === '12h' ? 'selected' : ''}>${t('clockFormat12h')}</option>
+            <option value="24h" ${this.settings.clockFormat === '24h' ? 'selected' : ''}>${t('clockFormat24h')}</option>
+          </select>
         </div>
       </div>
 
       <div class="settings-section">
         <div class="settings-section-title">// ${t('dataMgmt')}</div>
         <div class="action-row">
-          <button class="action-btn" id="exportBtn"><i class="ri-upload-2-line" aria-hidden="true"></i> ${t('exportJson')}</button>
-          <button class="action-btn" id="importBtn"><i class="ri-download-2-line" aria-hidden="true"></i> ${t('importJson')}</button>
-          <button class="action-btn" id="loadSampleBtn"><i class="ri-file-list-3-line" aria-hidden="true"></i> ${t('loadSample')}</button>
+          <button class="action-btn" id="exportBtn"><i class="ri-upload-2-line" aria-hidden="true"></i> ${t('exportData')}</button>
+          <button class="action-btn" id="importBtn"><i class="ri-download-2-line" aria-hidden="true"></i> ${t('importDataBtn')}</button>
         </div>
       </div>
 
@@ -141,10 +139,6 @@ export class SettingsPanel {
     panel.querySelector('#settingsCloseBtn')!.addEventListener('click', () => this.toggle())
     panel.querySelector('#exportBtn')!.addEventListener('click', () => this.cbs.onExport())
     panel.querySelector('#importBtn')!.addEventListener('click', () => this.cbs.onImport())
-    const loadSampleBtn = panel.querySelector('#loadSampleBtn')
-    if (loadSampleBtn && this.cbs.onLoadSample) {
-      loadSampleBtn.addEventListener('click', () => this.cbs.onLoadSample!())
-    }
 
     panel.querySelector('#themeToggle')!.addEventListener('click', (e) => {
       const el = e.currentTarget as HTMLElement
@@ -196,13 +190,9 @@ export class SettingsPanel {
       this.settings.clockVisible = el.classList.contains('on')
       this.cbs.onSettingsChange(this.settings)
     })
-    panel.querySelectorAll<HTMLButtonElement>('.card-size-btn[data-clock-format]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        panel.querySelectorAll('.card-size-btn[data-clock-format]').forEach(b => b.classList.remove('active'))
-        btn.classList.add('active')
-        this.settings.clockFormat = (btn.dataset.clockFormat as ClockFormat)
-        this.cbs.onSettingsChange(this.settings)
-      })
+    panel.querySelector('#clockFormatSelect')!.addEventListener('change', (e) => {
+      this.settings.clockFormat = (e.target as HTMLSelectElement).value as ClockFormat
+      this.cbs.onSettingsChange(this.settings)
     })
 
     panel.querySelector('#languageSelect')!.addEventListener('change', (e) => {

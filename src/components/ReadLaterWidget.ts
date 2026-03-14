@@ -19,12 +19,13 @@ export class ReadLaterWidget {
   private data: ReadLaterData = { ungrouped: [], groups: [] }
   private options: ReadLaterWidgetOptions
   private selectOverlay: HTMLElement | null = null
+  private selectOverlayCleanup: (() => void) | null = null
   private addAllOverlay: HTMLElement | null = null
   private regroupOverlay: HTMLElement | null = null
   private groupCollapsed = new Map<string, boolean>()
-  /** 当前处于选择模式的组 id */
+  /** Group id currently in selection mode */
   private selectionModeGroupId: string | null = null
-  /** 当前选中的条目 id */
+  /** Selected item ids */
   private selectedItemIds = new Set<string>()
 
   constructor(options: ReadLaterWidgetOptions) {
@@ -43,15 +44,13 @@ export class ReadLaterWidget {
       </div>
       <div class="widget-actions-row">
         <button type="button" class="widget-action" id="rlAddAll">${t('readLaterAddAll')}</button>
-        <button type="button" class="widget-action" id="rlRestoreAll">${t('readLaterRestoreAll')}</button>
-        <button type="button" class="widget-action" id="rlRestoreAllAndClear">${t('readLaterRestoreAllAndClear')}</button>
         <button type="button" class="widget-action" id="rlSelectSome">${t('readLaterSelectSome')}</button>
+        <button type="button" class="widget-action" id="rlRestoreAll">${t('readLaterRestoreAll')}</button>
       </div>
       <div class="read-later-list" id="rlList"></div>
     `
     el.querySelector('#rlAddAll')!.addEventListener('click', () => this.openAddAllOverlay())
-    el.querySelector('#rlRestoreAll')!.addEventListener('click', () => this.restoreAll(false))
-    el.querySelector('#rlRestoreAllAndClear')!.addEventListener('click', () => this.restoreAll(true))
+    el.querySelector('#rlRestoreAll')!.addEventListener('click', () => this.restoreAll())
     el.querySelector('#rlSelectSome')!.addEventListener('click', () => this.openSelectTabs())
     el.querySelector('#rlClearAll')!.addEventListener('click', () => this.clearAll())
     return el
@@ -88,7 +87,7 @@ export class ReadLaterWidget {
       return
     }
 
-    // 未分组
+    // Ungrouped
     if (this.data.ungrouped.length > 0) {
       const section = document.createElement('div')
       section.className = 'read-later-section'
@@ -105,7 +104,7 @@ export class ReadLaterWidget {
       list.appendChild(section)
     }
 
-    // 分组
+    // Groups
     this.data.groups.forEach((group, gIdx) => {
       const section = document.createElement('div')
       section.className = 'read-later-section read-later-group'
@@ -326,6 +325,7 @@ export class ReadLaterWidget {
       li.querySelector('.read-later-link')!.addEventListener('click', (e) => {
         e.preventDefault()
         this.openUrl(item.url)
+        onDelete(item.id)
       })
       li.querySelector('.read-later-item-del')!.addEventListener('click', (e) => {
         e.stopPropagation()
@@ -335,22 +335,19 @@ export class ReadLaterWidget {
     return li
   }
 
-  private async restoreAll(andClear: boolean): Promise<void> {
+  private async restoreAll(): Promise<void> {
     const urls: string[] = [
       ...this.data.ungrouped.map((x) => x.url),
       ...this.data.groups.flatMap((g) => g.items.map((x) => x.url)),
     ]
     if (urls.length === 0) return
-    const threshold = 20
-    if (urls.length > threshold) {
-      const ok = await this.options.confirm({
-        title: t('readLaterRestoreAll'),
-        message: t('readLaterConfirmRestoreMany', { count: String(urls.length) }),
-        confirmText: t('ok'),
-        cancelText: t('cancel'),
-      })
-      if (!ok) return
-    }
+    const ok = await this.options.confirm({
+      title: t('readLaterRestoreAll'),
+      message: t('readLaterConfirmRestoreAll'),
+      confirmText: t('ok'),
+      cancelText: t('cancel'),
+    })
+    if (!ok) return
     if (typeof chrome !== 'undefined' && chrome.tabs) {
       for (const url of urls) {
         await chrome.tabs.create({ url })
@@ -360,13 +357,9 @@ export class ReadLaterWidget {
         window.open(url, '_blank', 'noopener,noreferrer')
       }
     }
-    if (andClear) {
-      this.data = { ungrouped: [], groups: [] }
-      await this.persist()
-      this.options.onToast?.(`${t('readLaterRestoreAllAndClear')} ✓`)
-    } else {
-      this.options.onToast?.(`${t('readLaterRestoreAll')} ✓`)
-    }
+    this.data = { ungrouped: [], groups: [] }
+    await this.persist()
+    this.options.onToast?.(`${t('readLaterRestoreAll')} ✓`)
   }
 
   private async restoreGroup(groupId: string, removeAfter: boolean): Promise<void> {
@@ -453,7 +446,7 @@ export class ReadLaterWidget {
         ])
         toAdd = tabs.filter((t) => !existingUrls.has(t.url))
       }
-      // 对当前将加入的 tab 按 URL 去重，组内只保留每个链接一条
+      // Dedupe by URL within the batch
       const seenUrl = new Set<string>()
       const groupItems = toAdd
         .filter((t) => {
@@ -464,7 +457,7 @@ export class ReadLaterWidget {
         .map((t) => ({ id: genId(), url: t.url, title: t.title || t.url }))
       if (groupItems.length === 0) {
         this.closeAddAllOverlay()
-        this.options.onToast?.(t('readLaterAddAll') + '：' + t('readLaterAddAllNoNew'))
+        this.options.onToast?.(t('readLaterAddAll') + ': ' + t('readLaterAddAllNoNew'))
         return
       }
       const group: ReadLaterGroup = {
@@ -475,7 +468,7 @@ export class ReadLaterWidget {
       }
       this.data.groups.push(group)
       this.persist()
-      // 关闭所有 URL 属于本次加入集合的标签页（含同 URL 的多个 tab）
+      // Close tabs whose URLs were added
       const idsToClose = tabs
         .filter((t) => seenUrl.has(t.url))
         .map((t) => t.id)
@@ -527,16 +520,72 @@ export class ReadLaterWidget {
           <label class="read-later-select-label">${t('readLaterGroupName')}</label>
           <input type="text" class="form-input read-later-select-input" id="rlSelectGroupName" placeholder="${t('readLaterGroupNamePlaceholder')}" autocomplete="off">
         </div>
+        <div class="read-later-select-toolbar">
+          <button type="button" class="read-later-select-toolbtn" id="rlSelectAllBtn" title="${t('readLaterSelectAll')} (⌘A)">${t('readLaterSelectAll')}</button>
+          <button type="button" class="read-later-select-toolbtn" id="rlSelectNoneBtn" title="${t('readLaterSelectNone')} (⌘⇧A)">${t('readLaterSelectNone')}</button>
+          <button type="button" class="read-later-select-toolbtn" id="rlSelectInvertBtn" title="${t('readLaterSelectInvert')} (⌘⇧I)">${t('readLaterSelectInvert')}</button>
+        </div>
         <div class="read-later-select-list">${list}</div>
         <div class="read-later-select-footer">
           <button type="button" class="widget-action" id="rlSelectAdd">${t('readLaterSelectTabsAdd')}</button>
         </div>
       </div>
     `
+    const getCheckboxes = () => overlay.querySelectorAll<HTMLInputElement>('.read-later-select-cb')
+    let lastClickedIndex = -1
+
+    const selectAll = () => getCheckboxes().forEach((cb) => { cb.checked = true })
+    const selectNone = () => getCheckboxes().forEach((cb) => { cb.checked = false })
+    const selectInvert = () => getCheckboxes().forEach((cb) => { cb.checked = !cb.checked })
+
+    overlay.querySelector('#rlSelectAllBtn')!.addEventListener('click', selectAll)
+    overlay.querySelector('#rlSelectNoneBtn')!.addEventListener('click', selectNone)
+    overlay.querySelector('#rlSelectInvertBtn')!.addEventListener('click', selectInvert)
+
+    const handleKeydown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        this.closeSelectOverlay()
+        e.preventDefault()
+        return
+      }
+      const mod = e.metaKey || e.ctrlKey
+      if (!mod) return
+      const inInput = document.activeElement && ['INPUT', 'TEXTAREA'].includes((document.activeElement as HTMLElement).tagName)
+      if (e.key === 'a' && !e.shiftKey) {
+        if (!inInput) { selectAll(); e.preventDefault() }
+      } else if (e.key === 'A' && e.shiftKey) {
+        selectNone()
+        e.preventDefault()
+      } else if (e.key === 'I' && e.shiftKey) {
+        selectInvert()
+        e.preventDefault()
+      }
+    }
+    document.addEventListener('keydown', handleKeydown)
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay) this.closeSelectOverlay()
     })
+    this.selectOverlayCleanup = () => document.removeEventListener('keydown', handleKeydown)
     overlay.querySelector('#rlSelectClose')!.addEventListener('click', () => this.closeSelectOverlay())
+
+    getCheckboxes().forEach((cb) => {
+      const row = cb.closest('.read-later-select-row')
+      if (!row) return
+      row.addEventListener('click', (e) => {
+        const idx = Number((cb as HTMLInputElement).dataset.i)
+        if ((e as MouseEvent).shiftKey) {
+          e.preventDefault()
+          const targetState = !cb.checked
+          const lo = Math.min(lastClickedIndex >= 0 ? lastClickedIndex : idx, idx)
+          const hi = Math.max(lastClickedIndex >= 0 ? lastClickedIndex : idx, idx)
+          getCheckboxes().forEach((c, i) => {
+            if (i >= lo && i <= hi) (c as HTMLInputElement).checked = targetState
+          })
+        }
+        lastClickedIndex = idx
+      })
+    })
+
     overlay.querySelector('#rlSelectAdd')!.addEventListener('click', () => {
       const checked = overlay.querySelectorAll<HTMLInputElement>('.read-later-select-cb:checked')
       const selected = Array.from(checked)
@@ -565,6 +614,8 @@ export class ReadLaterWidget {
   }
 
   private closeSelectOverlay(): void {
+    this.selectOverlayCleanup?.()
+    this.selectOverlayCleanup = null
     this.selectOverlay?.remove()
     this.selectOverlay = null
   }

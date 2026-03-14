@@ -1,4 +1,4 @@
-import { loadData, saveData, loadNotes, getDefaultData } from '../../store/storage'
+import { loadData, saveData, loadNotes } from '../../store/storage'
 import { initLocale, t, getLocale } from '../../i18n'
 import { formatCalendarMini } from '../../utils/time'
 import { ClockWidget } from '../../components/ClockWidget'
@@ -28,9 +28,9 @@ let settingsPanel: SettingsPanel
 let quotesModal: QuotesModal
 
 async function init(): Promise<void> {
-  appData = await loadData()
+  const [loadedData, notes] = await Promise.all([loadData(), loadNotes()])
+  appData = loadedData
   initLocale(appData.settings.language ?? 'auto')
-  const notes = await loadNotes()
   updateUILocale()
   updateDateMini()
   setInterval(updateDateMini, 60000)
@@ -57,6 +57,7 @@ async function init(): Promise<void> {
   function mountSidebarWidgets(): void {
     sidebar.innerHTML = ''
     new ClockWidget(() => appData.settings).mount(sidebar)
+    new NoteWidget(notes).mount(sidebar)
     new BookmarkPickWidget().mount(sidebar)
     new DailyWisdomWidget({ onManage: () => quotesModal.open(getQuotes()) }).mount(sidebar)
     new ReadLaterWidget({
@@ -64,7 +65,6 @@ async function init(): Promise<void> {
       confirm: (opts) => confirmModal.open(opts),
       onToast: showToast,
     }).mount(sidebar)
-    new NoteWidget(notes).mount(sidebar)
   }
   mountSidebarWidgets()
 
@@ -72,50 +72,59 @@ async function init(): Promise<void> {
   settingsPanel = new SettingsPanel(appData.settings, {
     onExport: exportData,
     onImport: importData,
-    onLoadSample: async () => {
-      await saveData(getDefaultData())
-      appData = await loadData()
-      renderGroups()
-      applyTheme()
-      settingsPanel.toggle()
-    },
     onRefreshQuickLinks: () => {
       const el = document.getElementById('quickLinks')
       if (el) renderQuickLinks(el, { openLinkIn: appData.settings.openLinkIn, settings: appData.settings })
     },
     onSettingsChange: async (settings) => {
       const langChanged = settings.language !== appData.settings.language
-      appData.settings = settings
+      const prev = appData.settings
+      appData.settings = { ...settings }
       await saveData(appData)
       if (langChanged) {
         initLocale(settings.language ?? 'auto')
+        try { sessionStorage.setItem('lancerReopenSettings', '1') } catch { /* ignore */ }
         location.reload()
         return
       }
-      applyTheme()
-      renderGroups()
-      const quickLinksEl = document.getElementById('quickLinks')
-      if (quickLinksEl) renderQuickLinks(quickLinksEl, { openLinkIn: settings.openLinkIn, settings })
+      const appearanceChanged = prev.theme !== settings.theme || prev.gridBg !== settings.gridBg ||
+        prev.cardSize !== settings.cardSize || prev.iconStyle !== settings.iconStyle
+      if (appearanceChanged) {
+        applyTheme()
+        renderGroups()
+      }
+      if (prev.openLinkIn !== settings.openLinkIn) {
+        const quickLinksEl = document.getElementById('quickLinks')
+        if (quickLinksEl) renderQuickLinks(quickLinksEl, { openLinkIn: settings.openLinkIn, settings })
+      }
     }
   })
 
-  // Search bar
+  // Search bar (debounced to avoid re-render on every keystroke)
   const searchInput = document.getElementById('searchInput') as HTMLInputElement
-  new SearchBar({
-    onQuery: (q) => renderSearchResults(q),
-    onClear: () => renderGroups(),
-  })
-  // Wire the existing DOM input to SearchBar logic
-  searchInput.addEventListener('input', () => {
+  let searchDebounce: ReturnType<typeof setTimeout> | null = null
+  const SEARCH_DEBOUNCE_MS = 150
+  function onSearchInput(): void {
     const q = searchInput.value.trim()
-    q ? renderSearchResults(q) : renderGroups()
-  })
+    if (searchDebounce) clearTimeout(searchDebounce)
+    searchDebounce = setTimeout(() => {
+      searchDebounce = null
+      q ? renderSearchResults(q) : renderGroups()
+    }, SEARCH_DEBOUNCE_MS)
+  }
+  new SearchBar({ onQuery: (q) => renderSearchResults(q), onClear: () => renderGroups() })
+  searchInput.addEventListener('input', onSearchInput)
   searchInput.addEventListener('keydown', e => {
     if (e.key === 'Enter' && searchInput.value.trim()) {
       const q = encodeURIComponent(searchInput.value.trim())
       window.location.href = appData.settings.searchEngine + q
     }
-    if (e.key === 'Escape') { searchInput.value = ''; renderGroups() }
+    if (e.key === 'Escape') {
+      searchInput.value = ''
+      if (searchDebounce) clearTimeout(searchDebounce)
+      searchDebounce = null
+      renderGroups()
+    }
   })
 
   // Global keyboard shortcuts
@@ -138,6 +147,11 @@ async function init(): Promise<void> {
 
   applyTheme()
   renderGroups()
+
+  if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('lancerReopenSettings')) {
+    try { sessionStorage.removeItem('lancerReopenSettings') } catch { /* ignore */ }
+    settingsPanel.toggle()
+  }
 }
 
 function updateUILocale(): void {
@@ -165,13 +179,11 @@ function updateDateMini(): void {
 function renderGroups(): void {
   const area = document.getElementById('groupsArea')!
   area.innerHTML = ''
+  const fragment = document.createDocumentFragment()
   appData.groups.forEach(group => {
     const block = createGroupBlock(group, appData.settings, {
       onAddCard: (groupId) => openAddCardModal(groupId),
-      onToggleCollapse: async (groupId) => {
-        const g = appData.groups.find(x => x.id === groupId)
-        if (g) { g.collapsed = !g.collapsed; await saveData(appData); renderGroups() }
-      },
+      onToggleCollapse: (groupId) => toggleGroupCollapse(groupId),
       onRenameGroup: (groupId) => renameGroup(groupId),
       onDeleteGroup: (groupId) => deleteGroup(groupId),
       onCardDrop: (fromGroupId, itemId, toGroupId, toIndex) => handleCardDrop(fromGroupId, itemId, toGroupId, toIndex),
@@ -193,8 +205,23 @@ function renderGroups(): void {
         showToast(t('toastDeleted', { name: item.name }))
       },
     })
-    area.appendChild(block)
+    fragment.appendChild(block)
   })
+  area.appendChild(fragment)
+}
+
+/** Toggle one group's collapse in-place (no full re-render). */
+function toggleGroupCollapse(groupId: string): void {
+  const g = appData.groups.find(x => x.id === groupId)
+  if (!g) return
+  g.collapsed = !g.collapsed
+  saveData(appData)
+  const block = document.querySelector(`[data-group-id="${groupId}"]`)
+  if (!block) return
+  const collapseBtn = block.querySelector('.group-collapse-btn')
+  const grid = block.querySelector('.cards-grid')
+  if (collapseBtn) collapseBtn.classList.toggle('collapsed', g.collapsed)
+  if (grid) grid.classList.toggle('collapsed', g.collapsed)
 }
 
 function renderSearchResults(q: string): void {

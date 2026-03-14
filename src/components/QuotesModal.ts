@@ -237,7 +237,7 @@ export class QuotesModal {
         if (this.options.confirm) {
           this.options.confirm({
             title: t('quotesImport'),
-            message: `${parsed.length} 条。${t('quotesImportMerge')} = 确定，${t('quotesImportReplace')} = 取消`,
+            message: `${parsed.length} items. ${t('quotesImportMerge')} = OK, ${t('quotesImportReplace')} = Cancel`,
             confirmText: t('quotesImportMerge'),
             cancelText: t('quotesImportReplace'),
           }).then(ok => {

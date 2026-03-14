@@ -94,7 +94,7 @@ function chromeSet(key: string, value: string): Promise<void> {
   return Promise.resolve()
 }
 
-/** 获取内置示例数据（用于「加载示例数据」） */
+/** Return built-in sample data (used when no saved data) */
 export function getDefaultData(): AppData {
   return structuredClone(DEFAULT_DATA)
 }
@@ -105,10 +105,11 @@ export async function loadData(): Promise<AppData> {
   try {
     const parsed = JSON.parse(raw) as Partial<AppData>
     // Merge settings with defaults to handle new keys added in future versions
+    const settings = { ...DEFAULT_SETTINGS, ...parsed.settings }
     return {
       ...DEFAULT_DATA,
       ...parsed,
-      settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
+      settings,
     }
   } catch {
     return structuredClone(DEFAULT_DATA)

@@ -17,7 +17,7 @@ export function createNavCard(
   card.className = 'nav-card'
   card.dataset.id = item.id
   if (opts?.groupId) card.dataset.groupId = opts.groupId
-  card.setAttribute('aria-label', `拖拽以排序：${item.name}`)
+  card.setAttribute('aria-label', `Drag to reorder: ${item.name}`)
 
   const iconEl = document.createElement('div')
   iconEl.className = 'card-icon'
@@ -31,13 +31,13 @@ export function createNavCard(
   const info = document.createElement('div')
   info.className = 'card-info'
   
-  // 小尺寸：仅图标+名称
+  // Small: icon + name only
   const nameEl = `<div class="card-name">${escHtml(item.name)}</div>`
   
-  // 中尺寸：图标+名称+描述
+  // Medium: + description
   const descEl = `<div class="card-desc">${escHtml(item.desc || '')}</div>`
   
-  // 大尺寸：图标+名称+描述+域名
+  // Large: + domain
   let domain = ''
   try {
     domain = new URL(item.url).hostname.replace(/^www\./, '')

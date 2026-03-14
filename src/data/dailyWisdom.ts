@@ -1,5 +1,5 @@
 /**
- * 每日一句（哲理）与历史上的今天 - 内置数据，按日期种子选取
+ * Quote of the day & on-this-day; built-in data, selected by date seed.
  */
 
 const QUOTES_KEY = 'lancer_quotes'
@@ -50,7 +50,7 @@ export function saveQuotes(quotes: { text: string; author?: string }[]): void {
 
 export const QUOTES = DEFAULT_QUOTES
 
-/** 历史上的今天：{ 月, 日, 描述 } */
+/** On-this-day: { month, day, text } */
 export const ON_THIS_DAY: readonly { m: number; d: number; text: string }[] = [
   { m: 1, d: 1, text: '1912年 中华民国成立，孙中山就任临时大总统。' },
   { m: 1, d: 4, text: '1643年 牛顿诞辰。' },

@@ -11,7 +11,7 @@ export interface ModalResult {
   url: string
   desc: string
   icon: NavItem['icon']
-  /** 当 icon.type === 'auto' 时由用户选择的图标源 */
+  /** Favicon source when icon.type === 'auto' */
   faviconSource?: FaviconSource
 }
 
@@ -19,9 +19,9 @@ export class AddCardModal {
   private el: HTMLElement
   private resolve: ((r: ModalResult | null) => void) | null = null
   private selectedRemixIcon = DEFAULT_REMIX_ICON
-  /** 当前图标模式：从 Remix 选 logo，或按链接自动获取 */
+  /** Icon mode: pick from Remix or auto from link */
   private iconMode: IconMode = 'remix'
-  /** 当 iconMode === 'auto' 时用户选择的图标源 */
+  /** Favicon source when iconMode === 'auto' */
   private selectedFaviconSource: FaviconSource
   private getSettings: () => AppSettings
 
@@ -94,19 +94,21 @@ export class AddCardModal {
     overlay.querySelector('#modalCancelBtn')!.addEventListener('click', () => this.close(null))
     overlay.querySelector('#modalSaveBtn')!.addEventListener('click', () => this.save())
 
-    // Remix icon grid：只显示当前样式（line 或 fill）的 150 个 Logo
+    // Default: show Logos; when searching, filter from full list
     const grid = overlay.querySelector('#remixIconGrid')!
-    const optionsForStyle = this.getIconOptionsForCurrentStyle()
     const countEl = overlay.querySelector('#iconCountLabel') as HTMLElement | null
-    if (countEl) countEl.textContent = `(${optionsForStyle.length})`
-    this.renderIconGrid(grid, optionsForStyle)
+    this.renderIconGridWithOptions(grid, countEl)
 
     overlay.querySelector('#iconSearchInput')!.addEventListener('input', () => {
-      const q = (overlay.querySelector('#iconSearchInput') as HTMLInputElement).value
+      const q = (overlay.querySelector('#iconSearchInput') as HTMLInputElement).value.trim()
+      const countEl2 = overlay.querySelector('#iconCountLabel') as HTMLElement | null
       const style: IconStyle = this.getSettings().iconStyle ?? 'line'
       const suffix = style === 'fill' ? '-fill' : '-line'
+      if (!q) {
+        this.renderIconGridWithOptions(grid, countEl2)
+        return
+      }
       const filtered = filterIconsBySearch(q).filter(opt => opt.value.endsWith(suffix))
-      const countEl2 = overlay.querySelector('#iconCountLabel') as HTMLElement | null
       if (countEl2) countEl2.textContent = `(${filtered.length})`
       this.renderIconGrid(grid, filtered)
     })
@@ -119,7 +121,7 @@ export class AddCardModal {
         if (matched) {
           this.updatePreview(getRemixClassForStyle(matched, style))
         } else {
-          // 无匹配时强制显示首字母，不用上一次选中的图标
+          // No match: show initial letter, ignore last selected icon
           this.selectedRemixIcon = DEFAULT_REMIX_ICON
           this.updatePreview(getRemixClassForStyle(DEFAULT_REMIX_ICON, style))
         }
@@ -156,9 +158,9 @@ export class AddCardModal {
         const url = (overlay.querySelector<HTMLInputElement>('#cardUrlInput')?.value || '').trim()
         if (url) {
           const faviconUrl = getFaviconUrl(url, this.selectedFaviconSource)
-          console.log('[Lancer] 图标源:', this.selectedFaviconSource, '链接:', url, '→ favicon:', faviconUrl ?? '(无)')
+          console.log('[Lancer] favicon source:', this.selectedFaviconSource, 'url:', url, '→ favicon:', faviconUrl ?? '(none)')
         } else {
-          console.log('[Lancer] 图标源:', this.selectedFaviconSource, '链接: (未填写)')
+          console.log('[Lancer] favicon source:', this.selectedFaviconSource, 'url: (empty)')
         }
         this.updatePreview()
         this.updateFaviconPreview(overlay)
@@ -172,7 +174,7 @@ export class AddCardModal {
     return overlay
   }
 
-  /** 在「按链接自动获取」时只显示首字母，不显示 favicon 图（避免默认 Chrome/通用图标）；只有完全匹配时在实际卡片上才显示图标 */
+  /** When auto-from-link: show initial letter only here (avoid default Chrome icon); real card shows icon only when matched */
   private updateFaviconPreview(container: ParentNode): void {
     const box = container.querySelector<HTMLElement>('#faviconPreviewBox')
     if (!box) return
@@ -185,6 +187,20 @@ export class AddCardModal {
     container.querySelectorAll<HTMLButtonElement>('.favicon-source-opts .card-size-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.faviconSource === this.selectedFaviconSource)
     })
+  }
+
+  /** Get Logos options for current style (default grid) */
+  private getLogosOptionsForStyle(): readonly { value: string; keywords: string[] }[] {
+    const style: IconStyle = this.getSettings().iconStyle ?? 'line'
+    const suffix = style === 'fill' ? '-fill' : '-line'
+    return REMIX_ICON_OPTIONS.filter(opt => opt.value.endsWith(suffix))
+  }
+
+  /** Show Logos grid by default and update count label */
+  private renderIconGridWithOptions(grid: Element, countEl: HTMLElement | null): void {
+    const options = this.getLogosOptionsForStyle()
+    if (countEl) countEl.textContent = `(${options.length})`
+    this.renderIconGrid(grid, options)
   }
 
   private renderIconGrid(
@@ -215,13 +231,6 @@ export class AddCardModal {
 
   private getSelectedRemixIcon(): string {
     return this.selectedRemixIcon
-  }
-
-  /** 按当前设置的图标样式（线框/填充）只取 line 或 fill 的 150 个选项 */
-  private getIconOptionsForCurrentStyle(): readonly { value: string; keywords: string[] }[] {
-    const style: IconStyle = this.getSettings().iconStyle ?? 'line'
-    const suffix = style === 'fill' ? '-fill' : '-line'
-    return REMIX_ICON_OPTIONS.filter(opt => opt.value.endsWith(suffix))
   }
 
   private updatePreview(iconClass?: string): void {
@@ -276,10 +285,8 @@ export class AddCardModal {
       remixSection.style.display = ''
       faviconSection.style.display = 'none'
       const grid = this.el.querySelector('#remixIconGrid')!
-      const optionsForStyle = this.getIconOptionsForCurrentStyle()
       const countEl = this.el.querySelector('#iconCountLabel') as HTMLElement | null
-      if (countEl) countEl.textContent = `(${optionsForStyle.length})`
-      this.renderIconGrid(grid, optionsForStyle)
+      this.renderIconGridWithOptions(grid, countEl)
     } else {
       remixSection.style.display = 'none'
       faviconSection.style.display = 'block'

@@ -27,7 +27,7 @@ export class QuickLinkModal {
           <input class="form-input" id="quickLinkUrl" placeholder="${t('urlPlaceholder')}" autocomplete="off" type="url">
         </div>
         <div class="form-row">
-          <label class="form-label" for="quickLinkIcon">图标</label>
+          <label class="form-label" for="quickLinkIcon">${t('iconLabel')}</label>
           <input class="form-input" id="quickLinkIcon" placeholder="${t('quickLinkIconPlaceholder')}" autocomplete="off">
         </div>
         <div class="modal-footer">

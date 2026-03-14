@@ -1,5 +1,6 @@
 import type { IconConfig, FaviconSource } from '../types'
 import { LOGO_BASES } from './icon-logos'
+import FULL_BASES from './icon-remix-full.json'
 
 const PALETTE = [
   '#4f9cf9', '#7c6af7', '#3ecf8e',
@@ -22,7 +23,7 @@ function isIntranetHost(hostname: string): boolean {
 }
 
 /**
- * 根据用户选择的图标源，返回卡片「自动图标」的 URL。
+ * Return favicon URL for card auto icon based on user-selected source.
  */
 export function getFaviconUrl(
   url: string,
@@ -51,7 +52,7 @@ export function getFaviconUrl(
 }
 
 /**
- * 返回用于 <img src> 的 favicon URL。
+ * Return favicon URL for <img src>.
  */
 export function getFaviconUrlForDisplay(url: string, source: FaviconSource): string | null {
   return getFaviconUrl(url, source)
@@ -65,13 +66,19 @@ export function textIcon(name: string): IconConfig {
   return { type: 'text', value, color: randomColor() }
 }
 
-/** Remix Icon Logos：150 个 base × (line + fill) = 300 个选项 */
+/** Remix Icon Logos only (for brand colors etc.) */
 export const REMIX_ICON_OPTIONS: readonly { value: string; keywords: string[] }[] = LOGO_BASES.flatMap((base) => [
   { value: `ri-${base}-line`, keywords: [base] },
   { value: `ri-${base}-fill`, keywords: [base] },
 ])
 
-/** Remix Logo 图标 → 品牌主色（150 个 base 均有对应色，深色主题下过暗的会由 renderIconEl 提亮） */
+/** Full Remix Icon list (from remixicon package), for search */
+const REMIX_ICON_OPTIONS_FULL: readonly { value: string; keywords: string[] }[] = (FULL_BASES as string[]).flatMap((base) => [
+  { value: `ri-${base}-line`, keywords: [base] },
+  { value: `ri-${base}-fill`, keywords: [base] },
+])
+
+/** Remix Logo icon → brand color (dark theme: renderIconEl brightens if too dark) */
 const REMIX_LOGO_BRAND_COLORS: Record<string, string> = {
   youtube: '#FF0000',
   google: '#4285F4',
@@ -147,7 +154,7 @@ const REMIX_LOGO_BRAND_COLORS: Record<string, string> = {
   playstation: '#003791',
   switch: '#E60012',
   vimeo: '#1AB7EA',
-  // 新增 76 个 base 的品牌色或通用色
+  // Brand or generic colors for additional bases
   'alibaba-cloud': '#FF6A00',
   anthropic: '#D97757',
   bard: '#4285F4',
@@ -222,25 +229,25 @@ const REMIX_LOGO_BRAND_COLORS: Record<string, string> = {
   inbox: '#EA4335',
 }
 
-/** 获取 Logo 的渐变 CSS，若无则返回 null（已统一为纯品牌色，不再使用多色渐变） */
+/** Get Logo gradient CSS, or null (now solid brand color only) */
 export function getGradientForRemixIcon(_value: string): string | null {
   return null
 }
 
-/** 从 Remix 图标类名解析出 base 名（如 ri-youtube-line → youtube） */
+/** Parse base name from Remix class (e.g. ri-youtube-line → youtube) */
 function remixIconToBase(value: string): string {
   return value
     .replace(/^ri-/, '')
     .replace(/-line$|-fill$|-box$|-circle$|-2$|-pay$|-channels$/, '')
 }
 
-/** 获取 Logo 的品牌色，若无则返回 null */
+/** Get Logo brand color, or null */
 export function getBrandColorForRemixIcon(value: string): string | null {
   const base = remixIconToBase(value)
   return REMIX_LOGO_BRAND_COLORS[base] ?? null
 }
 
-/** 名称/关键词 → Remix Logo 图标（用户输入名称时自动匹配） */
+/** Name/keyword → Remix Logo icon (match when user types name) */
 export const NAME_TO_REMIX_ICON: Record<string, string> = {
   youtube: 'ri-youtube-line',
   google: 'ri-google-line',
@@ -329,7 +336,7 @@ export const NAME_TO_REMIX_ICON: Record<string, string> = {
 
 export const DEFAULT_REMIX_ICON = 'ri-chrome-line'
 
-/** 根据名称匹配图标，与搜索框 filterIconsBySearch 使用同一套规则，保证「输入名称的预览」和「搜索框输入同一词」结果一致 */
+/** Match icon by name; same rules as filterIconsBySearch so preview and search stay in sync */
 export function matchIconFromName(name: string): string | null {
   const q = name.trim().toLowerCase()
   if (!q) return null
@@ -337,34 +344,34 @@ export function matchIconFromName(name: string): string | null {
   return filtered.length > 0 ? filtered[0].value : null
 }
 
-/** 根据搜索词过滤图标选项（用于图标选择器搜索框） */
+/** Filter icon options by search term (icon picker), from full Remix Icon list */
 export function filterIconsBySearch(search: string): readonly { value: string; keywords: string[] }[] {
   const q = search.trim().toLowerCase()
   if (!q) return REMIX_ICON_OPTIONS
-  return REMIX_ICON_OPTIONS.filter(
+  return REMIX_ICON_OPTIONS_FULL.filter(
     opt => opt.value.replace(/^ri-/, '').replace(/-line$|-fill$|-box$|-circle$|-2$|-pay$|-channels$/, '').includes(q) ||
            opt.keywords.some(kw => kw.toLowerCase().includes(q))
   )
 }
 
 export interface RenderIconOptions {
-  /** 不设置背景色（仅显示图标） */
+  /** No background (icon only) */
   noBackground?: boolean
-  /** 仅渲染 Remix 图标（非 remix 时用首字母等，不再用默认 Chrome 图标） */
+  /** Render Remix icon only (else fallback to initial, not default Chrome icon) */
   remixOnly?: boolean
-  /** Remix 图标样式：line 线框 / fill 填充 */
+  /** Remix style: line / fill */
   iconStyle?: 'line' | 'fill'
-  /** 当不显示图标（如默认 Chrome）时显示的首字母 */
+  /** Fallback letter when no icon (e.g. default Chrome) */
   fallbackLetter?: string
 }
 
-/** 是否为默认的 Chrome 图标（仅完全匹配时显示图标，否则用首字母） */
+/** Whether default Chrome favicon (show icon only when exact match, else initial) */
 export function isDefaultChromeIcon(remixClass: string): boolean {
   const n = remixClass.replace(/-line$|-fill$/, '')
   return n === 'ri-chrome' || remixClass === 'ri-chrome-line' || remixClass === 'ri-chrome-fill'
 }
 
-/** 根据全局样式设置得到实际使用的 Remix 类名 */
+/** Resolve Remix class name from global icon style setting */
 export function getRemixClassForStyle(value: string, style: 'line' | 'fill'): string {
   if (style === 'fill') return value.replace(/-line$/, '-fill')
   return value.replace(/-fill$/, '-line')
@@ -397,8 +404,8 @@ export function renderIconEl(
         : (getBrandColorForRemixIcon(effectiveIcon.value) ?? effectiveIcon.color)
       : effectiveIcon.color
 
-  // Dark theme: 部分品牌色本身非常暗（GitHub / Notion / MDN 等），
-  // 直接用在深色背景上会几乎看不见，这里做一次智能提亮。
+  // Dark theme: some brand colors are very dark (GitHub, Notion, MDN, etc.),
+  // brighten when used on dark background.
   if (effectiveIcon.type === 'remix') {
     const theme = (document.documentElement.dataset.theme || 'dark') as 'light' | 'dark'
     if (theme === 'dark') {
@@ -419,7 +426,7 @@ export function renderIconEl(
         return luminance < 0.18
       }
       if (darkBrands.includes(base) && isVeryDark(displayColor)) {
-        // 使用偏暖的高亮灰，保证在深色卡片上有足够对比度
+        // Slightly warm highlight gray for contrast on dark cards
         displayColor = '#f5f5f5'
       }
     }

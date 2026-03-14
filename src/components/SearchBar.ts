@@ -11,7 +11,7 @@ export class SearchBar {
   constructor(cbs: SearchBarCallbacks) {
     this.input = document.createElement('input')
     this.input.className = 'search-input'
-    this.input.placeholder = '搜索导航...'
+    this.input.placeholder = 'Search...'
     this.input.autocomplete = 'off'
     this.input.spellcheck = false
 
@@ -47,7 +47,7 @@ export class SearchBar {
         if (
           item.name.toLowerCase().includes(lower) ||
           item.url.toLowerCase().includes(lower) ||
-          item.desc.toLowerCase().includes(lower)
+          (item.desc ?? '').toLowerCase().includes(lower)
         ) {
           results.push({ groupName: g.name, item })
         }
