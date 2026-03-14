@@ -1014,7 +1014,11 @@ body.quick-links-hidden .main { padding-top: 68px !important; }
   border-color: var(--red);
   color: #fff;
 }
-.btn-primary.btn-danger:hover { opacity: .88; }
+.btn-primary.btn-danger:hover {
+  opacity: .88;
+  background: var(--red);
+  border-color: var(--red);
+}
 
 .confirm-modal .confirm-modal-title { font-family: var(--font-display); font-size: 16px; font-weight: 700; margin-bottom: 12px; }
 .confirm-modal .confirm-modal-msg { font-size: 13px; color: var(--text2); line-height: 1.6; margin-bottom: 20px; }
