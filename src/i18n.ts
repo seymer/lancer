@@ -469,7 +469,7 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     openLinkCurrentTab: 'Current tab',
     clockTitle: 'Clock',
     clockFormat: 'Clock format',
-    clockFormatAuto: 'Auto',
+    clockFormatAuto: 'Automatic',
     clockFormat12h: '12-hour',
     clockFormat24h: '24-hour',
     clockWeekdayLabel: 'Day',

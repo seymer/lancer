@@ -1,4 +1,5 @@
 import { loadData, saveData, getPresetGroups } from '../../store/storage'
+import { escHtml } from '../../utils/escHtml'
 import { initLocale, t, getLocale, resolveLocale } from '../../i18n'
 import { formatCalendarMini } from '../../utils/time'
 import { filterNavItems } from '../../components/SearchBar'
@@ -247,7 +248,7 @@ function renderSearchResults(q: string): void {
   if (results.length === 0) {
     const empty = document.createElement('div')
     empty.className = 'empty-state'
-    empty.innerHTML = `<p>${t('searchEmpty', { query: q })}</p><p class="empty-hint">${t('searchEmptyHint')}</p>`
+    empty.innerHTML = `<p>${t('searchEmpty', { query: escHtml(q) })}</p><p class="empty-hint">${t('searchEmptyHint')}</p>`
     area.appendChild(empty)
     return
   }
