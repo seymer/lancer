@@ -7,7 +7,8 @@ import { DailyWisdomWidget } from '../../components/DailyWisdomWidget'
 import { ReadLaterWidget } from '../../components/ReadLaterWidget'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { QuotesModal } from '../../components/QuotesModal'
-import { getQuotes, DEFAULT_QUOTES, saveQuotes } from '../../data/dailyWisdom'
+import { getLocale } from '../../i18n'
+import { getQuotes, getDefaultQuotesByLocale, saveQuotes } from '../../data/dailyWisdom'
 import Sortable from 'sortablejs'
 
 const ALL_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater']
@@ -56,6 +57,9 @@ export function mountSidebarWidgets(): void {
   const hidden = new Set<SidebarWidgetId>(getHiddenWidgetIds(appData))
   const normalized = [...inOrder, ...missing].filter(id => !hidden.has(id))
 
+  const mainEl = document.querySelector('.main')
+  if (mainEl) mainEl.classList.toggle('sidebar-empty', normalized.length === 0)
+
   for (const id of normalized) {
     const wrap = document.createElement('div')
     wrap.className = 'sidebar-widget-wrap'
@@ -96,7 +100,7 @@ export async function initSidebar(el: HTMLElement, d: SidebarDeps): Promise<Quot
       saveQuotes(quotes)
       mountSidebarWidgets()
     },
-    getDefaultQuotes: () => [...DEFAULT_QUOTES],
+    getDefaultQuotes: () => getDefaultQuotesByLocale(getLocale()),
     confirm: (opts) => deps.confirmModal.open(opts),
   })
 

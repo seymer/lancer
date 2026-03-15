@@ -1,4 +1,4 @@
-import { t } from '../i18n'
+import { t, getLocale } from '../i18n'
 import { escHtml as escapeHtml } from '../utils/escHtml'
 import { getQuoteOfDay, getOnThisDay } from '../data/dailyWisdom'
 
@@ -16,8 +16,9 @@ export class DailyWisdomWidget {
   }
 
   private build(): HTMLElement {
-    const quote = getQuoteOfDay()
-    const onThisDay = getOnThisDay()
+    const locale = getLocale()
+    const quote = getQuoteOfDay(locale)
+    const onThisDay = getOnThisDay(locale)
 
     const el = document.createElement('div')
     el.className = 'widget-daily-wisdom'

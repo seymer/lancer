@@ -302,6 +302,8 @@ body.quick-links-hidden .main { padding-top: 68px !important; }
   flex-direction: column;
   gap: 12px;
 }
+.main.sidebar-empty { grid-template-columns: 1fr; }
+.main.sidebar-empty .sidebar { display: none; }
 @media (max-width: 900px) {
   .main { grid-template-columns: 1fr; }
   .sidebar { order: -1; }
