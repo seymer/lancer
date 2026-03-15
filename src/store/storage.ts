@@ -189,6 +189,11 @@ function getDefaultData(locale: LocaleCode): AppData {
   }
 }
 
+/** Preset (read-only): default nav groups for a locale. Used for first-load and "restore from preset". */
+export function getPresetGroups(locale: LocaleCode): NavGroup[] {
+  return getDefaultData(locale).groups
+}
+
 // chrome.storage.local wrapper — falls back to localStorage in dev
 function chromeGet(key: string): Promise<string | null> {
   if (typeof chrome !== 'undefined' && chrome.storage) {

@@ -1239,6 +1239,13 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; }
 .card-size-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(79,156,249,.08); }
 
 .action-row { display: flex; gap: 8px; }
+.action-row--data { flex-wrap: nowrap; }
+.action-row--data .action-btn {
+  flex: 1 1 0; min-width: 0;
+  padding: 6px 6px; font-size: 12px;
+}
+.action-row--data .action-btn .remix-icon,
+.action-row--data .action-btn > i[class^="ri-"] { font-size: 12px; margin-right: 4px; flex-shrink: 0; }
 .action-btn {
   flex: 1; padding: 8px; background: var(--bg3);
   border: 1px solid var(--border); border-radius: 8px;

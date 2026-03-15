@@ -5,6 +5,8 @@ import { getQuickLinksMode, saveQuickLinksMode } from '../store/storage'
 export interface SettingsPanelCallbacks {
   onExport: () => void
   onImport: () => void
+  /** Restore navigation from current-language preset (with preview + confirm in main) */
+  onRestorePreset?: () => void
   onSettingsChange: (settings: AppSettings) => void
   /** Refresh top quick links bar when display mode changes */
   onRefreshQuickLinks?: () => void
@@ -165,9 +167,10 @@ export class SettingsPanel {
 
       <div class="settings-section">
         <div class="settings-section-title">// ${t('dataMgmt')}</div>
-        <div class="action-row">
-          <button class="action-btn" id="exportBtn"><i class="ri-upload-2-line" aria-hidden="true"></i> ${t('exportData')}</button>
-          <button class="action-btn" id="importBtn"><i class="ri-download-2-line" aria-hidden="true"></i> ${t('importDataBtn')}</button>
+        <div class="action-row action-row--data">
+          <button class="action-btn" id="exportBtn"><i class="ri-upload-2-line" aria-hidden="true"></i>${t('dataExport')}</button>
+          <button class="action-btn" id="importBtn"><i class="ri-download-2-line" aria-hidden="true"></i>${t('dataImport')}</button>
+          <button class="action-btn" id="restorePresetBtn"><i class="ri-restart-line" aria-hidden="true"></i>${t('dataPreset')}</button>
         </div>
       </div>
 
@@ -188,6 +191,7 @@ export class SettingsPanel {
     panel.querySelector('#settingsCloseBtn')!.addEventListener('click', () => this.toggle())
     panel.querySelector('#exportBtn')!.addEventListener('click', () => this.cbs.onExport())
     panel.querySelector('#importBtn')!.addEventListener('click', () => this.cbs.onImport())
+    panel.querySelector('#restorePresetBtn')!.addEventListener('click', () => this.cbs.onRestorePreset?.())
 
     panel.querySelector('#themeToggle')!.addEventListener('click', (e) => {
       const el = e.currentTarget as HTMLElement

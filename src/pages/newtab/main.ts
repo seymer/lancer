@@ -1,5 +1,5 @@
-import { loadData, saveData } from '../../store/storage'
-import { initLocale, t, getLocale } from '../../i18n'
+import { loadData, saveData, getPresetGroups } from '../../store/storage'
+import { initLocale, t, getLocale, resolveLocale } from '../../i18n'
 import { formatCalendarMini } from '../../utils/time'
 import { filterNavItems } from '../../components/SearchBar'
 import { createGroupBlock } from '../../components/GroupBlock'
@@ -47,6 +47,7 @@ async function init(): Promise<void> {
   settingsPanel = new SettingsPanel(appData.settings, {
     onExport: () => exportData(dataIODeps()),
     onImport: () => importData(dataIODeps()),
+    onRestorePreset: () => restoreFromPreset(),
     onRefreshQuickLinks: renderQuickLinksBar,
     onSettingsChange: handleSettingsChange,
   })
@@ -92,6 +93,28 @@ async function handleSettingsChange(settings: typeof appData.settings): Promise<
     mountSidebarWidgets()
   }
   settingsPanel.refresh(settings)
+}
+
+async function restoreFromPreset(): Promise<void> {
+  const locale = resolveLocale(appData.settings.language ?? 'auto')
+  const presetGroups = getPresetGroups(locale)
+  const previewLines = presetGroups
+    .map(g => t('restorePresetGroupLine', { name: g.name, count: String(g.items.length) }))
+    .join('\n')
+  const message = `${t('restorePresetConfirmIntro')}\n\n${previewLines}\n\n${t('restorePresetConfirmQuestion')}`
+  const ok = await confirmModal.open({
+    title: t('restorePreset'),
+    message,
+    confirmText: t('ok'),
+    cancelText: t('cancel'),
+    danger: true,
+  })
+  if (!ok) return
+  appData.groups = presetGroups
+  await saveData(appData)
+  renderGroups()
+  showToast(t('restorePresetToast'))
+  settingsPanel.toggle()
 }
 
 // ── Search ────────────────────────────────────────────────────────
