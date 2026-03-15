@@ -8,6 +8,101 @@ export interface NavCardCallbacks {
   onDelete: (item: NavItem) => void
 }
 
+let activeMenu: HTMLElement | null = null
+let cleanupActiveMenu: (() => void) | null = null
+
+function closeActiveMenu(): void {
+  if (activeMenu) {
+    activeMenu.remove()
+    activeMenu = null
+  }
+  if (cleanupActiveMenu) {
+    cleanupActiveMenu()
+    cleanupActiveMenu = null
+  }
+}
+
+function openCardMenu(
+  _card: HTMLElement,
+  item: NavItem,
+  cbs: NavCardCallbacks,
+  anchorX: number,
+  anchorY: number,
+): void {
+  closeActiveMenu()
+
+  const menu = document.createElement('div')
+  menu.className = 'card-context-menu'
+  menu.setAttribute('role', 'menu')
+  menu.innerHTML = `
+    <button type="button" class="card-context-item" data-action="edit" role="menuitem" tabindex="0">
+      <i class="ri-edit-line" aria-hidden="true"></i> ${escHtml(t('editNav'))}
+    </button>
+    <button type="button" class="card-context-item card-context-item--danger" data-action="delete" role="menuitem" tabindex="-1">
+      <i class="ri-delete-bin-line" aria-hidden="true"></i> ${escHtml(t('delete'))}
+    </button>
+  `
+
+  document.body.appendChild(menu)
+  activeMenu = menu
+
+  const rect = menu.getBoundingClientRect()
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  let x = anchorX
+  let y = anchorY
+  if (x + rect.width > vw - 8) x = vw - rect.width - 8
+  if (y + rect.height > vh - 8) y = vh - rect.height - 8
+  if (x < 8) x = 8
+  if (y < 8) y = 8
+  menu.style.left = `${x}px`
+  menu.style.top = `${y}px`
+
+  const items = menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')
+
+  requestAnimationFrame(() => {
+    menu.classList.add('visible')
+    items[0]?.focus()
+  })
+
+  menu.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-action]')
+    if (!btn) return
+    e.stopPropagation()
+    closeActiveMenu()
+    if (btn.dataset.action === 'edit') cbs.onEdit(item)
+    else if (btn.dataset.action === 'delete') cbs.onDelete(item)
+  })
+
+  const onDismiss = (e: Event) => {
+    if (menu.contains(e.target as Node)) return
+    closeActiveMenu()
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') { closeActiveMenu(); return }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      const arr = Array.from(items)
+      const cur = arr.indexOf(document.activeElement as HTMLButtonElement)
+      const next = e.key === 'ArrowDown'
+        ? (cur + 1) % arr.length
+        : (cur - 1 + arr.length) % arr.length
+      arr[next]?.focus()
+    }
+  }
+  const onScroll = () => closeActiveMenu()
+
+  document.addEventListener('pointerdown', onDismiss, true)
+  document.addEventListener('keydown', onKey)
+  document.addEventListener('scroll', onScroll, true)
+
+  cleanupActiveMenu = () => {
+    document.removeEventListener('pointerdown', onDismiss, true)
+    document.removeEventListener('keydown', onKey)
+    document.removeEventListener('scroll', onScroll, true)
+  }
+}
+
 export function createNavCard(
   item: NavItem,
   settings: AppSettings,
@@ -30,49 +125,39 @@ export function createNavCard(
 
   const info = document.createElement('div')
   info.className = 'card-info'
-  
-  // Small: icon + name only
+
   const nameEl = `<div class="card-name">${escHtml(item.name)}</div>`
-  
-  // Medium: + description
   const descEl = `<div class="card-desc">${escHtml(item.desc || '')}</div>`
-  
-  // Large: + domain
   let domain = ''
-  try {
-    domain = new URL(item.url).hostname.replace(/^www\./, '')
-  } catch {}
+  try { domain = new URL(item.url).hostname.replace(/^www\./, '') } catch {}
   const domainEl = `<div class="card-domain">${escHtml(domain)}</div>`
-  
+
   info.innerHTML = nameEl + descEl + domainEl
 
   card.appendChild(iconEl)
   card.appendChild(info)
 
-  const editBtn = document.createElement('button')
-  editBtn.className = 'card-btn card-edit card-edit-left'
-  editBtn.innerHTML = '<i class="remix-icon ri-edit-line" aria-hidden="true"></i>'
-  editBtn.title = t('editNav')
-  editBtn.addEventListener('click', (e) => {
+  const moreBtn = document.createElement('button')
+  moreBtn.className = 'card-more-btn'
+  moreBtn.innerHTML = '<i class="ri-more-fill" aria-hidden="true"></i>'
+  moreBtn.title = t('editNav')
+  moreBtn.addEventListener('click', (e) => {
     e.stopPropagation()
     e.preventDefault()
-    cbs.onEdit(item)
+    const r = moreBtn.getBoundingClientRect()
+    openCardMenu(card, item, cbs, r.left, r.bottom + 4)
   })
-  card.appendChild(editBtn)
-  
-  const delBtn = document.createElement('button')
-  delBtn.className = 'card-btn card-del card-del-right'
-  delBtn.innerHTML = '<i class="remix-icon ri-close-line" aria-hidden="true"></i>'
-  delBtn.title = t('delete')
-  delBtn.addEventListener('click', (e) => {
-    e.stopPropagation()
+  card.appendChild(moreBtn)
+
+  card.addEventListener('contextmenu', (e) => {
     e.preventDefault()
-    cbs.onDelete(item)
+    e.stopPropagation()
+    openCardMenu(card, item, cbs, e.clientX, e.clientY)
   })
-  card.appendChild(delBtn)
 
   const openLinkIn = settings.openLinkIn ?? 'newTab'
   card.addEventListener('click', () => {
+    if (activeMenu) return
     if (openLinkIn === 'newTab') {
       window.open(item.url, '_blank', 'noopener,noreferrer')
     } else {

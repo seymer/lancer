@@ -25,6 +25,7 @@ export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?
   const mode = getQuickLinksMode()
 
   if (mode === 'hidden') {
+    if (_sortableInstance) { _sortableInstance.destroy(); _sortableInstance = null }
     container.innerHTML = ''
     container.classList.add('quick-links-hidden')
     document.body.classList.add('quick-links-hidden')
@@ -35,6 +36,7 @@ export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?
   function render(): void {
     const modeNow = getQuickLinksMode()
     if (modeNow === 'hidden') {
+      if (_sortableInstance) { _sortableInstance.destroy(); _sortableInstance = null }
       container.innerHTML = ''
       container.classList.add('quick-links-hidden')
       document.body.classList.add('quick-links-hidden')
@@ -115,13 +117,17 @@ export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?
       if (sortableEl) {
         _sortableInstance = Sortable.create(sortableEl, {
           draggable: '.quick-link-cell',
+          group: { name: 'quick-links', pull: false, put: false },
+          forceFallback: true,
           filter: '.quick-link-add',
           preventOnFilter: true,
           animation: 150,
           ghostClass: 'sortable-ghost',
           chosenClass: 'sortable-chosen',
           dragClass: 'sortable-drag',
+          onStart() { document.documentElement.classList.add('is-dragging') },
           onEnd(_evt: Sortable.SortableEvent) {
+            document.documentElement.classList.remove('is-dragging')
             const list = getQuickLinks()
             const cells = sortableEl.querySelectorAll('.quick-link-cell')
             const orderedIds = Array.from(cells).map((el) => (el as HTMLElement).dataset.id).filter(Boolean) as string[]

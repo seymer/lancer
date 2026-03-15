@@ -1,0 +1,33 @@
+---
+description: Settings panel and sidebar widget architecture
+globs: "src/components/SettingsPanel.ts,src/pages/newtab/main.ts"
+alwaysApply: false
+---
+
+# Settings & Sidebar Widgets
+
+## Widget System
+
+5 sidebar widgets: `clock`, `note`, `bookmarkPick`, `dailyWisdom`, `readLater`.
+
+- Defined as `SidebarWidgetId` type union in `src/types/index.ts`
+- Order stored in `appData.settings.sidebarOrder`
+- Visibility toggled in Settings panel via `appData.settings.sidebarHidden` (array of hidden IDs)
+- `clockVisible` is a separate legacy boolean that also controls clock visibility
+- `mountSidebarWidgets()` in main.ts handles rendering, ordering, and Sortable.js drag setup
+
+## Settings Panel
+
+`SettingsPanel` builds its UI in `build()` with innerHTML, then attaches event listeners.
+
+- `renderWidgetToggles()` renders the widget show/hide toggle list
+- `refresh(settings)` is called from main.ts after external changes (e.g., widget hide from another source)
+- `onSettingsChange` callback triggers re-render of affected components in main.ts
+
+## Adding a New Setting
+
+1. Add property to `AppSettings` in `src/types/index.ts`
+2. Add default value to `DEFAULT_SETTINGS` in `src/store/storage.ts`
+3. Add i18n key to all 4 locales in `src/i18n.ts`
+4. Add UI control in `SettingsPanel.build()` and event listener
+5. Handle the setting in `onSettingsChange` in `main.ts`

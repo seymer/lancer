@@ -1,4 +1,4 @@
-import type { AppSettings, CardSize, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat } from '../types'
+import type { AppSettings, CardSize, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId } from '../types'
 import { t } from '../i18n'
 import { getQuickLinksMode, saveQuickLinksMode } from '../store/storage'
 
@@ -16,6 +16,7 @@ export class SettingsPanel {
   private cbs: SettingsPanelCallbacks
 
   private overlay: HTMLElement
+  private static readonly SIDEBAR_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater']
 
   constructor(settings: AppSettings, cbs: SettingsPanelCallbacks) {
     this.settings = { ...settings }
@@ -23,7 +24,54 @@ export class SettingsPanel {
     const { overlay, panel } = this.build()
     this.overlay = overlay
     this.el = panel
+    this.renderWidgetToggles()
     document.body.appendChild(overlay)
+  }
+
+  private isWidgetVisible(id: SidebarWidgetId): boolean {
+    if (id === 'clock') return this.settings.clockVisible
+    return !(this.settings.sidebarHidden ?? []).includes(id)
+  }
+
+  private setWidgetVisible(id: SidebarWidgetId, visible: boolean): void {
+    if (id === 'clock') {
+      this.settings.clockVisible = visible
+    } else if (visible) {
+      this.settings.sidebarHidden = (this.settings.sidebarHidden ?? []).filter(item => item !== id)
+    } else if (!(this.settings.sidebarHidden ?? []).includes(id)) {
+      this.settings.sidebarHidden = [...(this.settings.sidebarHidden ?? []), id]
+    }
+  }
+
+  private getSidebarWidgetLabel(id: SidebarWidgetId): string {
+    switch (id) {
+      case 'clock': return t('clockTitle')
+      case 'note': return t('noteTitle')
+      case 'bookmarkPick': return t('bookmarkPickTitle')
+      case 'dailyWisdom': return t('dailyWisdomTitle')
+      case 'readLater': return t('readLaterTitle')
+    }
+  }
+
+  private renderWidgetToggles(): void {
+    const container = this.el.querySelector<HTMLElement>('#widgetTogglesContainer')
+    if (!container) return
+    container.innerHTML = SettingsPanel.SIDEBAR_WIDGET_IDS.map(id => `
+      <div class="settings-row" data-widget-toggle="${id}">
+        <span class="settings-row-label">${this.getSidebarWidgetLabel(id)}</span>
+        <div class="toggle ${this.isWidgetVisible(id) ? 'on' : ''}"></div>
+      </div>
+    `).join('')
+
+    container.querySelectorAll<HTMLElement>('[data-widget-toggle]').forEach(row => {
+      const toggle = row.querySelector('.toggle')!
+      toggle.addEventListener('click', () => {
+        const id = row.dataset.widgetToggle as SidebarWidgetId
+        toggle.classList.toggle('on')
+        this.setWidgetVisible(id, toggle.classList.contains('on'))
+        this.cbs.onSettingsChange(this.settings)
+      })
+    })
   }
 
   private build(): { overlay: HTMLElement; panel: HTMLElement } {
@@ -101,10 +149,6 @@ export class SettingsPanel {
           </div>
         </div>
         <div class="settings-row">
-          <span class="settings-row-label">${t('showClock')}</span>
-          <div class="toggle ${this.settings.clockVisible ? 'on' : ''}" id="clockVisibleToggle"></div>
-        </div>
-        <div class="settings-row">
           <span class="settings-row-label">${t('clockFormat')}</span>
           <select class="form-input" id="clockFormatSelect" style="padding:6px 10px;font-size:12px">
             <option value="auto" ${this.settings.clockFormat === 'auto' ? 'selected' : ''}>${t('clockFormatAuto')}</option>
@@ -112,6 +156,11 @@ export class SettingsPanel {
             <option value="24h" ${this.settings.clockFormat === '24h' ? 'selected' : ''}>${t('clockFormat24h')}</option>
           </select>
         </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">// ${t('sidebarWidgets')}</div>
+        <div id="widgetTogglesContainer"></div>
       </div>
 
       <div class="settings-section">
@@ -184,12 +233,6 @@ export class SettingsPanel {
         this.cbs.onSettingsChange(this.settings)
       })
     })
-    panel.querySelector('#clockVisibleToggle')!.addEventListener('click', (e) => {
-      const el = e.currentTarget as HTMLElement
-      el.classList.toggle('on')
-      this.settings.clockVisible = el.classList.contains('on')
-      this.cbs.onSettingsChange(this.settings)
-    })
     panel.querySelector('#clockFormatSelect')!.addEventListener('change', (e) => {
       this.settings.clockFormat = (e.target as HTMLSelectElement).value as ClockFormat
       this.cbs.onSettingsChange(this.settings)
@@ -225,5 +268,10 @@ export class SettingsPanel {
 
   mount(_parent: HTMLElement): void {
     // Already appended to body in constructor
+  }
+
+  refresh(settings: AppSettings): void {
+    this.settings = { ...settings }
+    this.renderWidgetToggles()
   }
 }

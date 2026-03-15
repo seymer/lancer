@@ -1,0 +1,28 @@
+---
+description: CSS structure and conventions
+globs: src/pages/newtab/style.css
+alwaysApply: false
+---
+
+# CSS Conventions
+
+All styles live in one file: `src/pages/newtab/style.css` (~1200 lines).
+
+## Theme System
+
+CSS variables defined on `:root` (light) and `.dark` (dark). Key variables:
+- `--bg`, `--bg2`, `--bg3` — background layers
+- `--text`, `--text2`, `--text3` — text hierarchy
+- `--border`, `--border-h` — borders (normal, hover)
+- `--accent`, `--red`, `--green` — semantic colors
+
+## Conventions
+
+1. **No CSS modules or scoping** — all selectors are global. Use component-specific prefixes (`.nav-card-*`, `.widget-*`, `.settings-*`).
+2. **Card sizes** are controlled by `[data-card-size="s|m|l"]` on a parent container. Override styles with these attribute selectors.
+3. **Responsive**: Widget layout uses `flex-wrap`. Settings panel label uses `text-overflow: ellipsis` for long translations (Japanese).
+4. **Buttons**: `.action-btn` for settings-style buttons, `.btn-primary` for prominent actions, `.btn-danger` for destructive actions. `.toggle` for on/off switches.
+
+## Common Pitfall
+
+When removing features, grep for class names in both `.ts` and `.css` files to find dead CSS. This project has accumulated dead selectors from past iterations.

@@ -1,0 +1,40 @@
+---
+description: TypeScript and DOM patterns used in this project
+globs: "**/*.ts"
+alwaysApply: false
+---
+
+# TypeScript Patterns
+
+## No Framework
+
+All components use imperative DOM APIs. No React, no lit-html.
+
+```typescript
+// Component pattern: class with build() + mount()
+class MyWidget {
+  private el: HTMLElement
+  build(): HTMLElement { /* createElement, innerHTML */ }
+  mount(parent: HTMLElement): void { parent.appendChild(this.el) }
+}
+
+// Or factory function pattern:
+function createNavCard(item, settings, cbs): HTMLElement { ... }
+```
+
+## Security
+
+- **Always use `escHtml()` from `src/utils/escHtml.ts`** when injecting user content into innerHTML.
+- **Always use `sanitizeHref()` for URLs** in href attributes.
+- Never use `innerHTML` with raw user input.
+
+## Sortable.js
+
+All drag-and-drop uses Sortable.js. Key settings used across the project:
+- `forceFallback: true` — required for custom CSS cursors during drag
+- `group: { name: '...', pull: false, put: false }` — isolate drag zones
+- `onStart`/`onEnd` toggle `html.is-dragging` class for global cursor
+
+## Unused Imports
+
+tsconfig has `noUnusedLocals: true` and `noUnusedParameters: true`. Prefix intentionally unused params with `_`.

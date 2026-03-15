@@ -1,11 +1,6 @@
-import { loadData, saveData, loadNotes } from '../../store/storage'
+import { loadData, saveData } from '../../store/storage'
 import { initLocale, t, getLocale } from '../../i18n'
 import { formatCalendarMini } from '../../utils/time'
-import { ClockWidget } from '../../components/ClockWidget'
-import { BookmarkPickWidget } from '../../components/BookmarkPickWidget'
-import { DailyWisdomWidget } from '../../components/DailyWisdomWidget'
-import { NoteWidget } from '../../components/NoteWidget'
-import { ReadLaterWidget } from '../../components/ReadLaterWidget'
 import { filterNavItems } from '../../components/SearchBar'
 import { createGroupBlock } from '../../components/GroupBlock'
 import { createNavCard } from '../../components/NavCard'
@@ -14,9 +9,9 @@ import { ConfirmModal } from '../../components/ConfirmModal'
 import { GroupModal } from '../../components/GroupModal'
 import { ImportModeModal } from '../../components/ImportModeModal'
 import { SettingsPanel } from '../../components/SettingsPanel'
-import { QuotesModal } from '../../components/QuotesModal'
 import { renderQuickLinks } from '../../components/QuickLinks'
-import { getQuotes, saveQuotes, DEFAULT_QUOTES } from '../../data/dailyWisdom'
+import { initSidebar, mountSidebarWidgets } from './sidebar'
+import { exportData, importData } from './data-io'
 import type { AppData, NavItem, NavGroup } from '../../types'
 
 let appData: AppData
@@ -25,108 +20,110 @@ let confirmModal: ConfirmModal
 let groupModal: GroupModal
 let importModeModal: ImportModeModal
 let settingsPanel: SettingsPanel
-let quotesModal: QuotesModal
+
+// ── Boot ──────────────────────────────────────────────────────────
 
 async function init(): Promise<void> {
-  const [loadedData, notes] = await Promise.all([loadData(), loadNotes()])
+  const loadedData = await loadData()
   appData = loadedData
   initLocale(appData.settings.language ?? 'auto')
   updateUILocale()
   updateDateMini()
   setInterval(updateDateMini, 60000)
 
-  // Quick Links
-  renderQuickLinks(document.getElementById('quickLinks')!, { openLinkIn: appData.settings.openLinkIn, settings: appData.settings })
+  renderQuickLinksBar()
 
-  // Modals (create before widgets so DailyWisdom can open Quotes modal)
   modal = new AddCardModal(() => appData.settings)
   confirmModal = new ConfirmModal()
   groupModal = new GroupModal()
   importModeModal = new ImportModeModal()
-  quotesModal = new QuotesModal({
-    onSave: (quotes) => {
-      saveQuotes(quotes)
-      mountSidebarWidgets()
-    },
-    getDefaultQuotes: () => [...DEFAULT_QUOTES],
-    confirm: (opts) => confirmModal.open(opts),
+
+  await initSidebar(document.getElementById('sidebar')!, {
+    getAppData: () => appData,
+    confirmModal,
+    showToast,
   })
 
-  // Sidebar widgets
-  const sidebar = document.getElementById('sidebar')!
-  function mountSidebarWidgets(): void {
-    sidebar.innerHTML = ''
-    new ClockWidget(() => appData.settings).mount(sidebar)
-    new NoteWidget(notes).mount(sidebar)
-    new BookmarkPickWidget().mount(sidebar)
-    new DailyWisdomWidget({ onManage: () => quotesModal.open(getQuotes()) }).mount(sidebar)
-    new ReadLaterWidget({
-      getOpenLinkIn: () => appData.settings.openLinkIn,
-      confirm: (opts) => confirmModal.open(opts),
-      onToast: showToast,
-    }).mount(sidebar)
-  }
-  mountSidebarWidgets()
-
-  // Settings panel
   settingsPanel = new SettingsPanel(appData.settings, {
-    onExport: exportData,
-    onImport: importData,
-    onRefreshQuickLinks: () => {
-      const el = document.getElementById('quickLinks')
-      if (el) renderQuickLinks(el, { openLinkIn: appData.settings.openLinkIn, settings: appData.settings })
-    },
-    onSettingsChange: async (settings) => {
-      const langChanged = settings.language !== appData.settings.language
-      const prev = appData.settings
-      appData.settings = { ...settings }
-      await saveData(appData)
-      if (langChanged) {
-        initLocale(settings.language ?? 'auto')
-        try { sessionStorage.setItem('lancerReopenSettings', '1') } catch { /* ignore */ }
-        location.reload()
-        return
-      }
-      const appearanceChanged = prev.theme !== settings.theme || prev.gridBg !== settings.gridBg ||
-        prev.cardSize !== settings.cardSize || prev.iconStyle !== settings.iconStyle
-      if (appearanceChanged) {
-        applyTheme()
-        renderGroups()
-      }
-      if (prev.openLinkIn !== settings.openLinkIn) {
-        const quickLinksEl = document.getElementById('quickLinks')
-        if (quickLinksEl) renderQuickLinks(quickLinksEl, { openLinkIn: settings.openLinkIn, settings })
-      }
-    }
+    onExport: () => exportData(dataIODeps()),
+    onImport: () => importData(dataIODeps()),
+    onRefreshQuickLinks: renderQuickLinksBar,
+    onSettingsChange: handleSettingsChange,
   })
 
-  // Search bar (debounced to avoid re-render on every keystroke)
-  const searchInput = document.getElementById('searchInput') as HTMLInputElement
-  let searchDebounce: ReturnType<typeof setTimeout> | null = null
-  const SEARCH_DEBOUNCE_MS = 150
-  function onSearchInput(): void {
-    const q = searchInput.value.trim()
-    if (searchDebounce) clearTimeout(searchDebounce)
-    searchDebounce = setTimeout(() => {
-      searchDebounce = null
-      q ? renderSearchResults(q) : renderGroups()
-    }, SEARCH_DEBOUNCE_MS)
+  initSearch()
+  initKeyboardShortcuts()
+
+  document.getElementById('settingsBtn')!.addEventListener('click', () => settingsPanel.toggle())
+  document.getElementById('addGroupBtn')!.addEventListener('click', () => addGroup())
+
+  applyTheme()
+  renderGroups()
+
+  if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('lancerReopenSettings')) {
+    try { sessionStorage.removeItem('lancerReopenSettings') } catch { /* ignore */ }
+    settingsPanel.toggle()
   }
-  searchInput.addEventListener('input', onSearchInput)
+}
+
+init().catch(console.error)
+
+// ── Settings ──────────────────────────────────────────────────────
+
+async function handleSettingsChange(settings: typeof appData.settings): Promise<void> {
+  const langChanged = settings.language !== appData.settings.language
+  const prev = appData.settings
+  appData.settings = { ...settings }
+  await saveData(appData)
+
+  if (langChanged) {
+    initLocale(settings.language ?? 'auto')
+    try { sessionStorage.setItem('lancerReopenSettings', '1') } catch { /* ignore */ }
+    location.reload()
+    return
+  }
+
+  const appearanceChanged = prev.theme !== settings.theme || prev.gridBg !== settings.gridBg ||
+    prev.cardSize !== settings.cardSize || prev.iconStyle !== settings.iconStyle
+  if (appearanceChanged) { applyTheme(); renderGroups() }
+  if (prev.openLinkIn !== settings.openLinkIn) renderQuickLinksBar()
+  if (prev.clockVisible !== settings.clockVisible ||
+      JSON.stringify(prev.sidebarHidden ?? []) !== JSON.stringify(settings.sidebarHidden ?? [])) {
+    mountSidebarWidgets()
+  }
+  settingsPanel.refresh(settings)
+}
+
+// ── Search ────────────────────────────────────────────────────────
+
+function initSearch(): void {
+  const searchInput = document.getElementById('searchInput') as HTMLInputElement
+  let debounce: ReturnType<typeof setTimeout> | null = null
+
+  searchInput.addEventListener('input', () => {
+    const q = searchInput.value.trim()
+    if (debounce) clearTimeout(debounce)
+    debounce = setTimeout(() => { debounce = null; q ? renderSearchResults(q) : renderGroups() }, 150)
+  })
+
   searchInput.addEventListener('keydown', e => {
     if (e.key === 'Enter' && searchInput.value.trim()) {
-      const q = encodeURIComponent(searchInput.value.trim())
-      window.location.href = appData.settings.searchEngine + q
+      window.location.href = appData.settings.searchEngine + encodeURIComponent(searchInput.value.trim())
     }
     if (e.key === 'Escape') {
       searchInput.value = ''
-      if (searchDebounce) clearTimeout(searchDebounce)
-      searchDebounce = null
+      if (debounce) clearTimeout(debounce)
+      debounce = null
       renderGroups()
     }
   })
+}
 
-  // Global keyboard shortcuts
+// ── Keyboard ──────────────────────────────────────────────────────
+
+function initKeyboardShortcuts(): void {
+  const searchInput = document.getElementById('searchInput') as HTMLInputElement
+
   document.addEventListener('keydown', e => {
     const tag = (document.activeElement as HTMLElement).tagName
     if (tag === 'INPUT' || tag === 'TEXTAREA') return
@@ -136,7 +133,6 @@ async function init(): Promise<void> {
     }
   })
 
-  // Allow Enter/Space to activate role="button" elements
   document.addEventListener('keydown', e => {
     const el = e.target as HTMLElement
     if (el.getAttribute('role') === 'button' && (e.key === 'Enter' || e.key === ' ')) {
@@ -145,7 +141,6 @@ async function init(): Promise<void> {
     }
   })
 
-  // Focus trap for open modal overlays
   document.addEventListener('keydown', e => {
     if (e.key !== 'Tab') return
     const overlay = document.querySelector('.modal-overlay.visible') as HTMLElement | null
@@ -162,81 +157,45 @@ async function init(): Promise<void> {
       if (document.activeElement === last) { e.preventDefault(); first.focus() }
     }
   })
-
-  // Settings btn
-  document.getElementById('settingsBtn')!.addEventListener('click', () => {
-    settingsPanel.toggle()
-  })
-
-  // New group btn
-  document.getElementById('addGroupBtn')!.addEventListener('click', () => addGroup())
-
-  applyTheme()
-  renderGroups()
-
-  if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('lancerReopenSettings')) {
-    try { sessionStorage.removeItem('lancerReopenSettings') } catch { /* ignore */ }
-    settingsPanel.toggle()
-  }
 }
 
-function updateUILocale(): void {
-  const searchInput = document.getElementById('searchInput') as HTMLInputElement
-  if (searchInput) searchInput.placeholder = t('searchPlaceholder')
-  const addGroupBtn = document.getElementById('addGroupBtn')
-  if (addGroupBtn) addGroupBtn.innerHTML = `<i class="ri-add-line" aria-hidden="true"></i> ${t('newGroup')}`
-  const settingsBtn = document.getElementById('settingsBtn')
-  if (settingsBtn) settingsBtn.setAttribute('title', t('settings'))
-}
+// ── Render ─────────────────────────────────────────────────────────
 
-function updateDateMini(): void {
-  const wrap = document.getElementById('dateMini')
-  const textEl = document.getElementById('dateMiniText')
-  if (!wrap || !textEl) return
-  const now = new Date()
-  const lang = getLocale()
-  const str = formatCalendarMini(now, lang)
-  textEl.textContent = str
-  wrap.setAttribute('title', str)
+function cardDeleteCallback(item: NavItem): Promise<void> {
+  return (async () => {
+    const ok = await confirmModal.open({
+      title: t('delete'),
+      message: t('deleteCardConfirm', { name: item.name }),
+      confirmText: t('delete'),
+      cancelText: t('cancel'),
+      danger: true,
+    })
+    if (!ok) return
+    appData.groups.forEach(g => { g.items = g.items.filter(x => x.id !== item.id) })
+    await saveData(appData)
+    renderGroups()
+    showToast(t('toastDeleted', { name: item.name }))
+  })()
 }
-
-// ── Render ──────────────────────────────────────────────────────
 
 function renderGroups(): void {
   const area = document.getElementById('groupsArea')!
   area.innerHTML = ''
   const fragment = document.createDocumentFragment()
   appData.groups.forEach(group => {
-    const block = createGroupBlock(group, appData.settings, {
+    fragment.appendChild(createGroupBlock(group, appData.settings, {
       onAddCard: (groupId) => openAddCardModal(groupId),
       onToggleCollapse: (groupId) => toggleGroupCollapse(groupId),
       onRenameGroup: (groupId) => renameGroup(groupId),
       onDeleteGroup: (groupId) => deleteGroup(groupId),
-      onCardDrop: (fromGroupId, itemId, toGroupId, toIndex) => handleCardDrop(fromGroupId, itemId, toGroupId, toIndex),
+      onCardDrop: (from, itemId, to, idx) => handleCardDrop(from, itemId, to, idx),
       onEdit: (item) => openEditCardModal(item),
-      onDelete: async (item) => {
-        const ok = await confirmModal.open({
-          title: t('delete'),
-          message: t('deleteCardConfirm', { name: item.name }),
-          confirmText: t('delete'),
-          cancelText: t('cancel'),
-          danger: true,
-        })
-        if (!ok) return
-        appData.groups.forEach(g => {
-          g.items = g.items.filter(x => x.id !== item.id)
-        })
-        await saveData(appData)
-        renderGroups()
-        showToast(t('toastDeleted', { name: item.name }))
-      },
-    })
-    fragment.appendChild(block)
+      onDelete: cardDeleteCallback,
+    }))
   })
   area.appendChild(fragment)
 }
 
-/** Toggle one group's collapse in-place (no full re-render). */
 function toggleGroupCollapse(groupId: string): void {
   const g = appData.groups.find(x => x.id === groupId)
   if (!g) return
@@ -244,16 +203,13 @@ function toggleGroupCollapse(groupId: string): void {
   saveData(appData)
   const block = document.querySelector(`[data-group-id="${groupId}"]`)
   if (!block) return
-  const collapseBtn = block.querySelector('.group-collapse-btn')
-  const grid = block.querySelector('.cards-grid')
-  if (collapseBtn) collapseBtn.classList.toggle('collapsed', g.collapsed)
-  if (grid) grid.classList.toggle('collapsed', g.collapsed)
+  block.querySelector('.group-collapse-btn')?.classList.toggle('collapsed', g.collapsed)
+  block.querySelector('.cards-grid')?.classList.toggle('collapsed', g.collapsed)
 }
 
 function renderSearchResults(q: string): void {
   const area = document.getElementById('groupsArea')!
   area.innerHTML = ''
-
   const results = filterNavItems(appData, q)
 
   const head = document.createElement('div')
@@ -277,26 +233,14 @@ function renderSearchResults(q: string): void {
   grid.className = 'cards-grid'
   results.forEach(({ item }) => {
     grid.appendChild(createNavCard(item, appData.settings, {
-      onEdit: (i: NavItem) => openEditCardModal(i),
-      onDelete: async (i: NavItem) => {
-        const ok = await confirmModal.open({
-          title: t('delete'),
-          message: t('deleteCardConfirmShort', { name: i.name }),
-          confirmText: t('delete'),
-          cancelText: t('cancel'),
-          danger: true,
-        })
-        if (!ok) return
-        appData.groups.forEach(g => { g.items = g.items.filter(x => x.id !== i.id) })
-        await saveData(appData)
-        renderGroups()
-      },
+      onEdit: (i) => openEditCardModal(i),
+      onDelete: cardDeleteCallback,
     }))
   })
   area.appendChild(grid)
 }
 
-// ── Modal helpers ────────────────────────────────────────────────
+// ── Card modals ───────────────────────────────────────────────────
 
 async function openAddCardModal(groupId: string): Promise<void> {
   const result = await modal.open('add')
@@ -322,28 +266,20 @@ async function openEditCardModal(item: NavItem): Promise<void> {
   if (!result) return
   appData.groups.forEach(g => {
     const idx = g.items.findIndex(x => x.id === item.id)
-    if (idx !== -1) {
-      g.items[idx] = { ...g.items[idx], ...result }
-    }
+    if (idx !== -1) g.items[idx] = { ...g.items[idx], ...result }
   })
   await saveData(appData)
   renderGroups()
   showToast(t('toastCardUpdated', { name: result.name }))
 }
 
-// ── Group management ─────────────────────────────────────────────
+// ── Group management ──────────────────────────────────────────────
 
 async function addGroup(): Promise<void> {
   const name = await groupModal.open('add')
   if (!name) return
   const maxOrder = Math.max(0, ...appData.groups.map(g => g.order))
-  const newGroup: NavGroup = {
-    id: `g_${Date.now()}`,
-    name,
-    collapsed: false,
-    order: maxOrder + 1,
-    items: [],
-  }
+  const newGroup: NavGroup = { id: `g_${Date.now()}`, name, collapsed: false, order: maxOrder + 1, items: [] }
   appData.groups.push(newGroup)
   appData.groups.sort((a, b) => a.order - b.order)
   await saveData(appData)
@@ -388,98 +324,41 @@ async function handleCardDrop(fromGroupId: string, itemId: string, toGroupId: st
   const idx = fromGroup.items.findIndex(x => x.id === itemId)
   if (idx === -1) return
   const [item] = fromGroup.items.splice(idx, 1)
-  const insertIdx = Math.min(toIndex, toGroup.items.length)
-  toGroup.items.splice(insertIdx, 0, item)
+  toGroup.items.splice(Math.min(toIndex, toGroup.items.length), 0, item)
   await saveData(appData)
 }
 
-// ── Import / Export ──────────────────────────────────────────────
+// ── Utilities ─────────────────────────────────────────────────────
 
-async function exportData(): Promise<void> {
-  const json = JSON.stringify(appData, null, 2)
-  const blob = new Blob([json], { type: 'application/json' })
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = `lancer-backup-${new Date().toISOString().slice(0, 10)}.json`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-  showToast(t('toastExported'))
+function renderQuickLinksBar(): void {
+  const el = document.getElementById('quickLinks')
+  if (el) renderQuickLinks(el, { openLinkIn: appData.settings.openLinkIn, settings: appData.settings })
 }
 
-async function importData(): Promise<void> {
-  const mode = await importModeModal.open()
-  if (mode === null) return
-
-  const input = document.createElement('input')
-  input.type = 'file'
-  input.accept = '.json'
-  input.addEventListener('change', async () => {
-    const file = input.files?.[0]
-    if (!file) return
-    const text = await file.text()
-    try {
-      const imported = JSON.parse(text) as Partial<AppData>
-      if (!imported.groups || !Array.isArray(imported.groups)) throw new Error('Invalid format')
-
-      if (mode === 'overwrite') {
-        appData = {
-          version: imported.version ?? appData.version,
-          settings: { ...appData.settings, ...imported.settings },
-          groups: imported.groups.map(g => ({
-            id: g.id ?? `g_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-            name: g.name ?? '',
-            collapsed: g.collapsed ?? false,
-            order: g.order ?? 0,
-            items: Array.isArray(g.items) ? g.items : [],
-          })),
-        }
-      } else {
-        // Merge: by group name, merge items (by id dedup)
-        const mergedGroups = [...appData.groups]
-        for (const g of imported.groups) {
-          const name = g.name ?? ''
-          const existing = mergedGroups.find(x => x.name === name)
-          const items = Array.isArray(g.items) ? g.items : []
-          if (existing) {
-            const existingIds = new Set(existing.items.map(x => x.id))
-            for (const it of items) {
-              if (!existingIds.has(it.id)) {
-                existing.items.push(it)
-                existingIds.add(it.id)
-              }
-            }
-          } else {
-            mergedGroups.push({
-              id: g.id ?? `g_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-              name,
-              collapsed: g.collapsed ?? false,
-              order: g.order ?? mergedGroups.length,
-              items: [...items],
-            })
-          }
-        }
-        appData = { ...appData, groups: mergedGroups, settings: { ...appData.settings, ...imported.settings } }
-      }
-      await saveData(appData)
-      renderGroups()
-      applyTheme()
-      showToast(t('toastImported'))
-    } catch {
-      showToast(t('toastImportFailed'))
-    }
-  })
-  input.click()
+function updateUILocale(): void {
+  const searchInput = document.getElementById('searchInput') as HTMLInputElement
+  if (searchInput) searchInput.placeholder = t('searchPlaceholder')
+  const addGroupBtn = document.getElementById('addGroupBtn')
+  if (addGroupBtn) addGroupBtn.innerHTML = `<i class="ri-add-line" aria-hidden="true"></i> ${t('newGroup')}`
+  const settingsBtn = document.getElementById('settingsBtn')
+  if (settingsBtn) settingsBtn.setAttribute('title', t('settings'))
 }
 
-// ── Theme ────────────────────────────────────────────────────────
+function updateDateMini(): void {
+  const wrap = document.getElementById('dateMini')
+  const textEl = document.getElementById('dateMiniText')
+  if (!wrap || !textEl) return
+  const now = new Date()
+  const str = formatCalendarMini(now, getLocale())
+  textEl.textContent = str
+  wrap.setAttribute('title', str)
+}
 
 function applyTheme(): void {
   document.documentElement.dataset.theme = appData.settings.theme
   document.documentElement.dataset.gridBg = String(appData.settings.gridBg)
   document.documentElement.dataset.cardSize = appData.settings.cardSize
 }
-
-// ── Toast ────────────────────────────────────────────────────────
 
 let toastTimer: ReturnType<typeof setTimeout>
 function showToast(msg: string): void {
@@ -490,5 +369,12 @@ function showToast(msg: string): void {
   toastTimer = setTimeout(() => el.classList.remove('show'), 2200)
 }
 
-// ── Boot ─────────────────────────────────────────────────────────
-init().catch(console.error)
+function dataIODeps() {
+  return {
+    getAppData: () => appData,
+    setAppData: (d: AppData) => { appData = d },
+    importModeModal,
+    showToast,
+    onDataChanged: () => { renderGroups(); applyTheme() },
+  }
+}

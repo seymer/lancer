@@ -1,0 +1,105 @@
+import type { AppData, SidebarWidgetId } from '../../types'
+import { saveData, loadNotes } from '../../store/storage'
+import { ClockWidget } from '../../components/ClockWidget'
+import { NoteWidget } from '../../components/NoteWidget'
+import { BookmarkPickWidget } from '../../components/BookmarkPickWidget'
+import { DailyWisdomWidget } from '../../components/DailyWisdomWidget'
+import { ReadLaterWidget } from '../../components/ReadLaterWidget'
+import { ConfirmModal } from '../../components/ConfirmModal'
+import { QuotesModal } from '../../components/QuotesModal'
+import { getQuotes, DEFAULT_QUOTES, saveQuotes } from '../../data/dailyWisdom'
+import Sortable from 'sortablejs'
+
+const ALL_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater']
+
+export interface SidebarDeps {
+  getAppData: () => AppData
+  confirmModal: ConfirmModal
+  showToast: (msg: string) => void
+}
+
+let sidebarSortable: Sortable | null = null
+let sidebarEl: HTMLElement
+let deps: SidebarDeps
+let quotesModal: QuotesModal
+let notes: import('../../types').NoteItem[]
+
+export function getHiddenWidgetIds(appData: AppData): SidebarWidgetId[] {
+  const hidden = new Set<SidebarWidgetId>(appData.settings.sidebarHidden ?? [])
+  if (!appData.settings.clockVisible) hidden.add('clock')
+  return ALL_IDS.filter(id => hidden.has(id))
+}
+
+function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void } {
+  const appData = deps.getAppData()
+  switch (id) {
+    case 'clock': return new ClockWidget(() => appData.settings)
+    case 'note': return new NoteWidget(notes)
+    case 'bookmarkPick': return new BookmarkPickWidget()
+    case 'dailyWisdom': return new DailyWisdomWidget({ onManage: () => quotesModal.open(getQuotes()) })
+    case 'readLater': return new ReadLaterWidget({
+      getOpenLinkIn: () => deps.getAppData().settings.openLinkIn,
+      confirm: (opts) => deps.confirmModal.open(opts),
+      onToast: deps.showToast,
+    })
+  }
+}
+
+export function mountSidebarWidgets(): void {
+  const appData = deps.getAppData()
+  if (sidebarSortable) { sidebarSortable.destroy(); sidebarSortable = null }
+  sidebarEl.innerHTML = ''
+
+  const saved = appData.settings.sidebarOrder ?? ALL_IDS
+  const inOrder = saved.filter(id => ALL_IDS.includes(id))
+  const missing = ALL_IDS.filter(id => !inOrder.includes(id))
+  const hidden = new Set<SidebarWidgetId>(getHiddenWidgetIds(appData))
+  const normalized = [...inOrder, ...missing].filter(id => !hidden.has(id))
+
+  for (const id of normalized) {
+    const wrap = document.createElement('div')
+    wrap.className = 'sidebar-widget-wrap'
+    wrap.dataset.widgetId = id
+    createWidget(id).mount(wrap)
+    sidebarEl.appendChild(wrap)
+  }
+
+  sidebarSortable = Sortable.create(sidebarEl, {
+    draggable: '.sidebar-widget-wrap',
+    group: { name: 'sidebar-widgets', pull: false, put: false },
+    forceFallback: true,
+    animation: 200,
+    filter: 'input, textarea, button, a, select, [contenteditable], .toggle, .note-checkbox, .note-item, .note-del, [role="button"]',
+    preventOnFilter: false,
+    ghostClass: 'sidebar-sortable-ghost',
+    chosenClass: 'sidebar-sortable-chosen',
+    dragClass: 'sidebar-sortable-drag',
+    onStart() { document.documentElement.classList.add('is-dragging') },
+    onEnd() {
+      document.documentElement.classList.remove('is-dragging')
+      const wraps = sidebarEl.querySelectorAll<HTMLElement>('.sidebar-widget-wrap')
+      const newOrder = Array.from(wraps).map(el => el.dataset.widgetId as SidebarWidgetId)
+      const appData = deps.getAppData()
+      appData.settings.sidebarOrder = newOrder
+      saveData(appData)
+    },
+  })
+}
+
+export async function initSidebar(el: HTMLElement, d: SidebarDeps): Promise<QuotesModal> {
+  sidebarEl = el
+  deps = d
+  notes = await loadNotes()
+
+  quotesModal = new QuotesModal({
+    onSave: (quotes) => {
+      saveQuotes(quotes)
+      mountSidebarWidgets()
+    },
+    getDefaultQuotes: () => [...DEFAULT_QUOTES],
+    confirm: (opts) => deps.confirmModal.open(opts),
+  })
+
+  mountSidebarWidgets()
+  return quotesModal
+}

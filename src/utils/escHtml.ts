@@ -8,11 +8,10 @@ export function escHtml(str: string): string {
     .replace(/'/g, '&#39;')
 }
 
-/** Sanitize URL for use in href: only allow http(s) and relative paths */
+/** Sanitize URL for use in href: only allow http(s) and same-origin paths */
 export function sanitizeHref(url: string): string {
   const trimmed = url.trim()
-  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/') || trimmed.startsWith('#')) {
-    return escHtml(trimmed)
-  }
+  if (/^https?:\/\//i.test(trimmed)) return escHtml(trimmed)
+  if ((trimmed.startsWith('/') && !trimmed.startsWith('//')) || trimmed.startsWith('#')) return escHtml(trimmed)
   return '#'
 }

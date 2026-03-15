@@ -41,6 +41,9 @@ export type FaviconSource =
 /** Clock format: auto (en-US) / 12h / 24h */
 export type ClockFormat = 'auto' | '12h' | '24h'
 
+/** Sidebar widget identifiers for ordering */
+export type SidebarWidgetId = 'clock' | 'note' | 'bookmarkPick' | 'dailyWisdom' | 'readLater'
+
 export interface AppSettings {
   searchEngine: string
   /** Card favicon source (user can switch) */
@@ -57,6 +60,10 @@ export interface AppSettings {
   clockVisible: boolean
   /** Clock time format */
   clockFormat: ClockFormat
+  /** Sidebar widget display order */
+  sidebarOrder: SidebarWidgetId[]
+  /** Hidden sidebar widgets (except clock visibility, which also respects clockVisible) */
+  sidebarHidden: SidebarWidgetId[]
 }
 
 export interface AppData {

@@ -1,0 +1,18 @@
+---
+description: i18n conventions — how to safely edit translations
+globs: src/i18n.ts
+alwaysApply: false
+---
+
+# i18n Conventions
+
+`src/i18n.ts` contains all 4 locales in one file. Keys repeat across locale blocks.
+
+## Rules
+
+1. **Always edit all 4 locales** when adding/removing/changing a key: zh-CN, zh-TW, en, ja
+2. **StrReplace is fragile** — keys like `delete: '删除'` exist in multiple blocks. Always include 3+ surrounding lines of context to ensure uniqueness.
+3. **Use `t('keyName')` to reference translations** — never hardcode UI strings.
+4. **When removing a key**, grep for usage first (`t('keyName')` in .ts files). Only remove from i18n.ts if zero references remain.
+5. **zh-TW uses traditional Chinese** conventions (新增 not 添加, 元件 not 组件).
+6. **Japanese translations** should be concise — long labels can break flex layouts (see settings-row-label truncation).

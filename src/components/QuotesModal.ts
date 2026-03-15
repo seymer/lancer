@@ -184,11 +184,14 @@ export class QuotesModal {
     if (this.sortable) this.sortable.destroy()
     this.sortable = Sortable.create(list, {
       handle: '.quote-drag-handle',
+      forceFallback: true,
       animation: 150,
       ghostClass: 'sortable-ghost',
       chosenClass: 'sortable-chosen',
       dragClass: 'sortable-drag',
+      onStart: () => { document.documentElement.classList.add('is-dragging') },
       onEnd: (evt) => {
+        document.documentElement.classList.remove('is-dragging')
         if (evt.oldIndex == null || evt.newIndex == null) return
         const [item] = this.quotes.splice(evt.oldIndex, 1)
         this.quotes.splice(evt.newIndex, 0, item)

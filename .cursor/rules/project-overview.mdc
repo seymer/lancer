@@ -1,0 +1,43 @@
+---
+description: Lancer project architecture and file map — read this first for any task
+alwaysApply: true
+---
+
+# Lancer — Chrome New Tab Extension
+
+Chrome/Edge new tab page extension. Vanilla TypeScript + Vite + CRXJS (Manifest V3). No framework. All DOM manipulation is imperative.
+
+## File Map
+
+```
+src/
+  pages/newtab/
+    main.ts          # Entry point: init, event wiring, groups/cards rendering, group CRUD
+    sidebar.ts       # Sidebar widget mounting, ordering, Sortable.js setup
+    data-io.ts       # Import/export JSON data
+    style.css        # ALL styles (1200+ lines, sectioned with ═══ markers)
+    index.html
+  pages/popup/       # Extension popup (add to read-later)
+  components/        # UI components (classes or factory functions, each owns its DOM)
+    NavCard.ts       # Nav card with ⋯ context menu (edit/delete)
+    GroupBlock.ts    # Card group with Sortable.js drag
+    SettingsPanel.ts # Settings slide-out panel
+    QuickLinks.ts    # Top quick-links bar
+    ReadLaterWidget.ts  # Sidebar read-later (largest component, ~650 lines)
+    AddCardModal.ts  # Add/edit card modal
+    ClockWidget.ts, NoteWidget.ts, BookmarkPickWidget.ts, DailyWisdomWidget.ts
+  i18n.ts            # All 4 locales in one file: zh-CN, zh-TW, en, ja
+  types/index.ts     # All TypeScript types
+  store/storage.ts   # chrome.storage.local persistence (fallback to localStorage in dev)
+  utils/             # escHtml, icon rendering, time helpers
+```
+
+## Key Commands
+
+- `npx tsc --noEmit` — typecheck (takes ~30-50s)
+- `npm run build` — full build (`tsc && vite build`)
+- `npm run dev` — dev server with HMR
+
+## Data Flow
+
+`chrome.storage.local` → `loadData()` → `appData` global in main.ts → components receive data via constructor/mount args → mutations go through `saveData(appData)` → re-render affected components.

@@ -73,11 +73,14 @@ export function createGroupBlock(
     Sortable.create(grid, {
       draggable: '.nav-card',
       group: { name: 'nav-cards', pull: true, put: true },
+      forceFallback: true,
       animation: 200,
       ghostClass: 'sortable-ghost',
       chosenClass: 'sortable-chosen',
       dragClass: 'sortable-drag',
+      onStart() { document.documentElement.classList.add('is-dragging') },
       onEnd(evt: Sortable.SortableEvent) {
+        document.documentElement.classList.remove('is-dragging')
         const fromGroupId = (evt.from as HTMLElement).dataset.groupId
         const toGroupId = (evt.to as HTMLElement).dataset.groupId
         const itemId = (evt.item as HTMLElement).dataset.id

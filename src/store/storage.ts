@@ -1,4 +1,4 @@
-import type { AppData, NoteItem, QuickLink, QuickLinksMode, ReadLaterData } from '../types'
+import type { AppData, NoteItem, QuickLink, QuickLinksMode, ReadLaterData, SidebarWidgetId } from '../types'
 
 const DATA_KEY = 'lancer_data'
 const NOTES_KEY = 'lancer_notes'
@@ -16,6 +16,8 @@ const DEFAULT_SETTINGS = {
   openLinkIn: 'newTab' as const,
   clockVisible: true,
   clockFormat: 'auto' as const,
+  sidebarOrder: ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater'] as SidebarWidgetId[],
+  sidebarHidden: [] as SidebarWidgetId[],
 }
 
 export function genId(): string {

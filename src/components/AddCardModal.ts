@@ -174,7 +174,7 @@ export class AddCardModal {
     if (!box) return
     const nameInput = container.querySelector<HTMLInputElement>('#cardNameInput')
     const letter = (nameInput?.value || '?').trim().charAt(0).toUpperCase() || '?'
-    box.innerHTML = `<span class="icon-preview-fallback">${letter}</span>`
+    box.innerHTML = `<span class="icon-preview-fallback">${escHtml(letter)}</span>`
   }
 
   private syncFaviconSourceButtons(container: ParentNode): void {
@@ -244,7 +244,7 @@ export class AddCardModal {
     const style = this.getSettings().iconStyle ?? 'line'
     const cls = getRemixClassForStyle(this.selectedRemixIcon, style)
     if (isDefaultChromeIcon(cls)) {
-      preview.innerHTML = `<span class="icon-preview-fallback">${letter}</span>`
+      preview.innerHTML = `<span class="icon-preview-fallback">${escHtml(letter)}</span>`
       return
     }
     preview.innerHTML = `<i class="remix-icon ${cls}" aria-hidden="true"></i>`
