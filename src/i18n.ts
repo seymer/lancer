@@ -693,7 +693,8 @@ const messages: Record<LocaleCode, Record<string, string>> = {
 
 let currentLocale: LocaleCode = 'zh-CN'
 
-function detectBrowserLocale(): LocaleCode {
+/** Detect locale from browser (for initial default data when user has no saved data). */
+export function detectBrowserLocale(): LocaleCode {
   const lang = navigator.language || (navigator as { userLanguage?: string }).userLanguage || ''
   const lower = lang.toLowerCase()
   if (lower.startsWith('zh-tw') || lower.startsWith('zh-hk') || lower === 'zh-hant') return 'zh-TW'

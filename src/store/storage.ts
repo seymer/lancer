@@ -1,4 +1,6 @@
-import type { AppData, NoteItem, QuickLink, QuickLinksMode, ReadLaterData, SidebarWidgetId } from '../types'
+import type { AppData, NavGroup, NoteItem, QuickLink, QuickLinksMode, ReadLaterData, SidebarWidgetId } from '../types'
+import type { LocaleCode } from '../i18n'
+import { detectBrowserLocale } from '../i18n'
 
 const DATA_KEY = 'lancer_data'
 const NOTES_KEY = 'lancer_notes'
@@ -24,53 +26,167 @@ export function genId(): string {
   return 'i_' + Math.random().toString(36).slice(2, 10)
 }
 
-const DEFAULT_DATA: AppData = {
-  version: '1.0.0',
-  settings: DEFAULT_SETTINGS,
-  groups: [
+type ItemTemplate = { name: string; url: string; desc: string; icon: string; color: string }
+type GroupTemplate = { name: string; items: ItemTemplate[] }
+
+const ts = () => Date.now()
+
+function buildGroup(id: string, order: number, t: GroupTemplate): NavGroup {
+  return {
+    id,
+    name: t.name,
+    collapsed: false,
+    order,
+    items: t.items.map((it, i) => ({
+      id: genId(),
+      name: it.name,
+      url: it.url,
+      desc: it.desc,
+      icon: { type: 'remix' as const, value: it.icon, color: it.color },
+      createdAt: ts() + i,
+    })),
+  }
+}
+
+const DEFAULT_GROUPS_BY_LOCALE: Record<LocaleCode, GroupTemplate[]> = {
+  'zh-CN': [
     {
-      id: 'g_default',
       name: '我的导航',
-      collapsed: false,
-      order: 0,
       items: [
-        { id: genId(), name: 'Google', url: 'https://www.google.com', desc: '搜索', icon: { type: 'remix', value: 'ri-google-line', color: '#4f9cf9' }, createdAt: 1700000000000 },
-        { id: genId(), name: 'GitHub', url: 'https://github.com', desc: '代码托管', icon: { type: 'remix', value: 'ri-github-line', color: '#7c6af7' }, createdAt: 1700000001000 },
-        { id: genId(), name: 'YouTube', url: 'https://www.youtube.com', desc: '视频', icon: { type: 'remix', value: 'ri-youtube-line', color: '#f56565' }, createdAt: 1700000001100 },
-        { id: genId(), name: '百度', url: 'https://www.baidu.com', desc: '搜索', icon: { type: 'remix', value: 'ri-baidu-line', color: '#3385ff' }, createdAt: 1700000001200 },
-        { id: genId(), name: 'MDN', url: 'https://developer.mozilla.org', desc: 'Web 文档', icon: { type: 'remix', value: 'ri-markdown-line', color: '#3ecf8e' }, createdAt: 1700000002000 },
-        { id: genId(), name: 'Stack Overflow', url: 'https://stackoverflow.com', desc: '技术问答', icon: { type: 'remix', value: 'ri-codepen-line', color: '#f5a623' }, createdAt: 1700000003000 },
-        { id: genId(), name: 'Notion', url: 'https://www.notion.so', desc: '笔记与协作', icon: { type: 'remix', value: 'ri-notion-line', color: '#000' }, createdAt: 1700000003100 },
-        { id: genId(), name: 'Figma', url: 'https://www.figma.com', desc: '设计', icon: { type: 'remix', value: 'ri-figma-line', color: '#a259ff' }, createdAt: 1700000003200 },
+        { name: 'Google', url: 'https://www.google.com', desc: '搜索', icon: 'ri-google-line', color: '#4f9cf9' },
+        { name: '百度', url: 'https://www.baidu.com', desc: '搜索', icon: 'ri-baidu-line', color: '#3385ff' },
+        { name: 'GitHub', url: 'https://github.com', desc: '代码托管', icon: 'ri-github-line', color: '#7c6af7' },
+        { name: '哔哩哔哩', url: 'https://www.bilibili.com', desc: '视频', icon: 'ri-bilibili-line', color: '#00a1d6' },
+        { name: '微博', url: 'https://weibo.com', desc: '社交', icon: 'ri-weibo-line', color: '#e6162d' },
+        { name: 'MDN', url: 'https://developer.mozilla.org', desc: 'Web 文档', icon: 'ri-markdown-line', color: '#3ecf8e' },
+        { name: 'Notion', url: 'https://www.notion.so', desc: '笔记与协作', icon: 'ri-notion-line', color: '#000' },
       ],
     },
     {
-      id: 'g_dev',
       name: '开发 / 内网',
-      collapsed: false,
-      order: 1,
       items: [
-        { id: genId(), name: '内网 Wiki', url: 'http://wiki.local', desc: '团队文档', icon: { type: 'remix', value: 'ri-notion-line', color: '#0052cc' }, createdAt: 1700000004000 },
-        { id: genId(), name: 'Jenkins', url: 'http://jenkins.local', desc: 'CI/CD', icon: { type: 'remix', value: 'ri-github-line', color: '#e24329' }, createdAt: 1700000005000 },
-        { id: genId(), name: 'GitLab', url: 'https://gitlab.com', desc: '私有仓库', icon: { type: 'remix', value: 'ri-gitlab-line', color: '#f56565' }, createdAt: 1700000006000 },
-        { id: genId(), name: 'Node.js', url: 'https://nodejs.org', desc: '运行时', icon: { type: 'remix', value: 'ri-nodejs-line', color: '#339933' }, createdAt: 1700000006100 },
-        { id: genId(), name: 'Vue', url: 'https://vuejs.org', desc: '前端框架', icon: { type: 'remix', value: 'ri-html5-line', color: '#42b883' }, createdAt: 1700000006200 },
+        { name: '内网 Wiki', url: 'http://wiki.local', desc: '团队文档', icon: 'ri-notion-line', color: '#0052cc' },
+        { name: 'Jenkins', url: 'http://jenkins.local', desc: 'CI/CD', icon: 'ri-github-line', color: '#e24329' },
+        { name: 'GitLab', url: 'https://gitlab.com', desc: '私有仓库', icon: 'ri-gitlab-line', color: '#f56565' },
+        { name: 'Node.js', url: 'https://nodejs.org', desc: '运行时', icon: 'ri-nodejs-line', color: '#339933' },
+        { name: 'Vue', url: 'https://vuejs.org', desc: '前端框架', icon: 'ri-html5-line', color: '#42b883' },
       ],
     },
     {
-      id: 'g_social',
       name: '社交 / 娱乐',
-      collapsed: false,
-      order: 2,
       items: [
-        { id: genId(), name: '哔哩哔哩', url: 'https://www.bilibili.com', desc: '视频', icon: { type: 'remix', value: 'ri-bilibili-line', color: '#00a1d6' }, createdAt: 1700000007000 },
-        { id: genId(), name: '微博', url: 'https://weibo.com', desc: '社交', icon: { type: 'remix', value: 'ri-weibo-line', color: '#e6162d' }, createdAt: 1700000007100 },
-        { id: genId(), name: 'Twitter', url: 'https://twitter.com', desc: '社交', icon: { type: 'remix', value: 'ri-twitter-x-line', color: '#0f1419' }, createdAt: 1700000007200 },
-        { id: genId(), name: 'Telegram', url: 'https://t.me', desc: '即时通讯', icon: { type: 'remix', value: 'ri-telegram-line', color: '#0088cc' }, createdAt: 1700000007300 },
-        { id: genId(), name: 'Spotify', url: 'https://open.spotify.com', desc: '音乐', icon: { type: 'remix', value: 'ri-spotify-line', color: '#1db954' }, createdAt: 1700000007400 },
+        { name: '哔哩哔哩', url: 'https://www.bilibili.com', desc: '视频', icon: 'ri-bilibili-line', color: '#00a1d6' },
+        { name: '微博', url: 'https://weibo.com', desc: '社交', icon: 'ri-weibo-line', color: '#e6162d' },
+        { name: 'Twitter', url: 'https://twitter.com', desc: '社交', icon: 'ri-twitter-x-line', color: '#0f1419' },
+        { name: 'Telegram', url: 'https://t.me', desc: '即时通讯', icon: 'ri-telegram-line', color: '#0088cc' },
+        { name: 'Spotify', url: 'https://open.spotify.com', desc: '音乐', icon: 'ri-spotify-line', color: '#1db954' },
       ],
     },
-  ]
+  ],
+  'zh-TW': [
+    {
+      name: '我的導航',
+      items: [
+        { name: 'Google', url: 'https://www.google.com', desc: '搜尋', icon: 'ri-google-line', color: '#4f9cf9' },
+        { name: 'GitHub', url: 'https://github.com', desc: '程式碼託管', icon: 'ri-github-line', color: '#7c6af7' },
+        { name: 'YouTube', url: 'https://www.youtube.com', desc: '影片', icon: 'ri-youtube-line', color: '#f56565' },
+        { name: 'PTT', url: 'https://www.ptt.cc', desc: '論壇', icon: 'ri-chat-3-line', color: '#333' },
+        { name: 'MDN', url: 'https://developer.mozilla.org', desc: 'Web 文件', icon: 'ri-markdown-line', color: '#3ecf8e' },
+        { name: 'Notion', url: 'https://www.notion.so', desc: '筆記與協作', icon: 'ri-notion-line', color: '#000' },
+      ],
+    },
+    {
+      name: '開發 / 內網',
+      items: [
+        { name: '內網 Wiki', url: 'http://wiki.local', desc: '團隊文件', icon: 'ri-notion-line', color: '#0052cc' },
+        { name: 'GitLab', url: 'https://gitlab.com', desc: '私有倉庫', icon: 'ri-gitlab-line', color: '#f56565' },
+        { name: 'Node.js', url: 'https://nodejs.org', desc: '執行環境', icon: 'ri-nodejs-line', color: '#339933' },
+        { name: 'Vue', url: 'https://vuejs.org', desc: '前端框架', icon: 'ri-html5-line', color: '#42b883' },
+      ],
+    },
+    {
+      name: '社交 / 娛樂',
+      items: [
+        { name: 'Twitter', url: 'https://twitter.com', desc: '社群', icon: 'ri-twitter-x-line', color: '#0f1419' },
+        { name: 'Telegram', url: 'https://t.me', desc: '即時通訊', icon: 'ri-telegram-line', color: '#0088cc' },
+        { name: 'Spotify', url: 'https://open.spotify.com', desc: '音樂', icon: 'ri-spotify-line', color: '#1db954' },
+      ],
+    },
+  ],
+  'en': [
+    {
+      name: 'My Links',
+      items: [
+        { name: 'Google', url: 'https://www.google.com', desc: 'Search', icon: 'ri-google-line', color: '#4f9cf9' },
+        { name: 'GitHub', url: 'https://github.com', desc: 'Code hosting', icon: 'ri-github-line', color: '#7c6af7' },
+        { name: 'YouTube', url: 'https://www.youtube.com', desc: 'Video', icon: 'ri-youtube-line', color: '#f56565' },
+        { name: 'Reddit', url: 'https://www.reddit.com', desc: 'Community', icon: 'ri-reddit-line', color: '#ff4500' },
+        { name: 'Gmail', url: 'https://mail.google.com', desc: 'Email', icon: 'ri-mail-line', color: '#ea4335' },
+        { name: 'MDN', url: 'https://developer.mozilla.org', desc: 'Web docs', icon: 'ri-markdown-line', color: '#3ecf8e' },
+        { name: 'Stack Overflow', url: 'https://stackoverflow.com', desc: 'Q&A', icon: 'ri-codepen-line', color: '#f5a623' },
+        { name: 'Notion', url: 'https://www.notion.so', desc: 'Notes & wiki', icon: 'ri-notion-line', color: '#000' },
+      ],
+    },
+    {
+      name: 'Development',
+      items: [
+        { name: 'GitHub', url: 'https://github.com', desc: 'Repositories', icon: 'ri-github-line', color: '#7c6af7' },
+        { name: 'GitLab', url: 'https://gitlab.com', desc: 'CI / repos', icon: 'ri-gitlab-line', color: '#f56565' },
+        { name: 'MDN', url: 'https://developer.mozilla.org', desc: 'Web docs', icon: 'ri-markdown-line', color: '#3ecf8e' },
+        { name: 'Node.js', url: 'https://nodejs.org', desc: 'Runtime', icon: 'ri-nodejs-line', color: '#339933' },
+        { name: 'npm', url: 'https://www.npmjs.com', desc: 'Packages', icon: 'ri-npmjs-line', color: '#cb3837' },
+      ],
+    },
+    {
+      name: 'Social & Media',
+      items: [
+        { name: 'Reddit', url: 'https://www.reddit.com', desc: 'Community', icon: 'ri-reddit-line', color: '#ff4500' },
+        { name: 'Twitter', url: 'https://twitter.com', desc: 'Social', icon: 'ri-twitter-x-line', color: '#0f1419' },
+        { name: 'YouTube', url: 'https://www.youtube.com', desc: 'Video', icon: 'ri-youtube-line', color: '#f56565' },
+        { name: 'Spotify', url: 'https://open.spotify.com', desc: 'Music', icon: 'ri-spotify-line', color: '#1db954' },
+      ],
+    },
+  ],
+  'ja': [
+    {
+      name: 'マイリンク',
+      items: [
+        { name: 'Google', url: 'https://www.google.com', desc: '検索', icon: 'ri-google-line', color: '#4f9cf9' },
+        { name: 'Yahoo! JAPAN', url: 'https://www.yahoo.co.jp', desc: '検索・ポータル', icon: 'ri-window-line', color: '#ff0033' },
+        { name: 'GitHub', url: 'https://github.com', desc: 'コードホスティング', icon: 'ri-github-line', color: '#7c6af7' },
+        { name: 'YouTube', url: 'https://www.youtube.com', desc: '動画', icon: 'ri-youtube-line', color: '#f56565' },
+        { name: 'MDN', url: 'https://developer.mozilla.org', desc: 'Web ドキュメント', icon: 'ri-markdown-line', color: '#3ecf8e' },
+        { name: 'Notion', url: 'https://www.notion.so', desc: 'ノート・Wiki', icon: 'ri-notion-line', color: '#000' },
+      ],
+    },
+    {
+      name: '開発',
+      items: [
+        { name: 'GitHub', url: 'https://github.com', desc: 'リポジトリ', icon: 'ri-github-line', color: '#7c6af7' },
+        { name: 'GitLab', url: 'https://gitlab.com', desc: 'CI / リポジトリ', icon: 'ri-gitlab-line', color: '#f56565' },
+        { name: 'Node.js', url: 'https://nodejs.org', desc: 'ランタイム', icon: 'ri-nodejs-line', color: '#339933' },
+        { name: 'Vue', url: 'https://vuejs.org', desc: 'フロントエンド', icon: 'ri-html5-line', color: '#42b883' },
+      ],
+    },
+    {
+      name: 'SNS・メディア',
+      items: [
+        { name: 'Twitter', url: 'https://twitter.com', desc: 'SNS', icon: 'ri-twitter-x-line', color: '#0f1419' },
+        { name: 'YouTube', url: 'https://www.youtube.com', desc: '動画', icon: 'ri-youtube-line', color: '#f56565' },
+        { name: 'Spotify', url: 'https://open.spotify.com', desc: '音楽', icon: 'ri-spotify-line', color: '#1db954' },
+      ],
+    },
+  ],
+}
+
+function getDefaultData(locale: LocaleCode): AppData {
+  const templates = DEFAULT_GROUPS_BY_LOCALE[locale] ?? DEFAULT_GROUPS_BY_LOCALE['en']
+  const groups: NavGroup[] = templates.map((t, i) => buildGroup('g_' + i, i, t))
+  return {
+    version: '1.0.0',
+    settings: { ...DEFAULT_SETTINGS },
+    groups,
+  }
 }
 
 // chrome.storage.local wrapper — falls back to localStorage in dev
@@ -97,18 +213,17 @@ function chromeSet(key: string, value: string): Promise<void> {
 
 export async function loadData(): Promise<AppData> {
   const raw = await chromeGet(DATA_KEY)
-  if (!raw) return structuredClone(DEFAULT_DATA)
+  if (!raw) return getDefaultData(detectBrowserLocale())
   try {
     const parsed = JSON.parse(raw) as Partial<AppData>
-    // Merge settings with defaults to handle new keys added in future versions
     const settings = { ...DEFAULT_SETTINGS, ...parsed.settings }
     return {
-      ...DEFAULT_DATA,
+      ...getDefaultData('zh-CN'),
       ...parsed,
       settings,
     }
   } catch {
-    return structuredClone(DEFAULT_DATA)
+    return getDefaultData(detectBrowserLocale())
   }
 }
 
