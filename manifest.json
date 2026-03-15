@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Lancer",
   "version": "1.0.0",
-  "description": "内网导航页 — 打开即用，零后端依赖",
+  "description": "Custom New Tab: Quick Links, Search, and Notes – All Data Stored Locally",
   "chrome_url_overrides": {
     "newtab": "src/pages/newtab/index.html"
   },

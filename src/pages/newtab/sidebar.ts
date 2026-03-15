@@ -8,7 +8,7 @@ import { ReadLaterWidget } from '../../components/ReadLaterWidget'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { QuotesModal } from '../../components/QuotesModal'
 import { getLocale } from '../../i18n'
-import { getQuotes, getDefaultQuotesByLocale, saveQuotes } from '../../data/dailyWisdom'
+import { getQuotesForEditing, getDefaultQuotesByLocale, saveQuotes } from '../../data/dailyWisdom'
 import Sortable from 'sortablejs'
 
 const ALL_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater']
@@ -37,7 +37,7 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void }
     case 'clock': return new ClockWidget(() => appData.settings)
     case 'note': return new NoteWidget(notes)
     case 'bookmarkPick': return new BookmarkPickWidget()
-    case 'dailyWisdom': return new DailyWisdomWidget({ onManage: () => quotesModal.open(getQuotes()) })
+    case 'dailyWisdom': return new DailyWisdomWidget({ onManage: () => quotesModal.open(getQuotesForEditing(getLocale())) })
     case 'readLater': return new ReadLaterWidget({
       getOpenLinkIn: () => deps.getAppData().settings.openLinkIn,
       confirm: (opts) => deps.confirmModal.open(opts),

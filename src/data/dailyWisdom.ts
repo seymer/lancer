@@ -67,13 +67,24 @@ export function getDefaultQuotesByLocale(locale: LocaleCode): Quote[] {
   return [...(DEFAULT_QUOTES_BY_LOCALE[locale] ?? DEFAULT_QUOTES_BY_LOCALE['zh-CN'])]
 }
 
-export function getQuotes(): { text: string; author?: string }[] {
+export function getQuotes(): Quote[] {
   const raw = localStorage.getItem(QUOTES_KEY)
   if (!raw) return [...DEFAULT_QUOTES]
   try {
     return JSON.parse(raw)
   } catch {
     return [...DEFAULT_QUOTES]
+  }
+}
+
+/** Returns quotes to show in the manage modal: saved list if any, else locale-specific defaults. */
+export function getQuotesForEditing(locale: LocaleCode): Quote[] {
+  const raw = localStorage.getItem(QUOTES_KEY)
+  if (!raw) return getDefaultQuotesByLocale(locale)
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return getDefaultQuotesByLocale(locale)
   }
 }
 
