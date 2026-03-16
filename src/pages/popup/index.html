@@ -3,33 +3,77 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>待读列表</title>
-  <style>
-    body {
-      width: 200px;
-      padding: 12px;
-      font-family: "Noto Sans SC", sans-serif;
-      font-size: 14px;
-    }
-    .btn {
-      display: block;
-      width: 100%;
-      padding: 10px 12px;
-      margin-bottom: 8px;
-      border: none;
-      border-radius: 8px;
-      background: #2a2a2a;
-      color: #eee;
-      cursor: pointer;
-      text-align: center;
-    }
-    .btn:last-child { margin-bottom: 0; }
-    .btn:hover { background: #3a3a3a; }
-  </style>
+  <title>Lancer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&family=Syne:wght@700;800&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@4.9.1/fonts/remixicon.css" rel="stylesheet">
+  <link rel="stylesheet" href="./popup.css">
 </head>
 <body>
-  <button type="button" class="btn" id="btnCurrent">当前加入</button>
-  <button type="button" class="btn" id="btnAll">全部加入</button>
+  <!-- Main view -->
+  <div class="popup-main" id="viewMain">
+    <header class="popup-header">
+      <div class="popup-brand">
+        <div class="popup-logo-dot"></div>
+        <span class="popup-logo-text">LANCER</span>
+      </div>
+    </header>
+
+    <div class="popup-tab-card" id="tabCard">
+      <img class="popup-tab-favicon" id="tabFavicon" width="16" height="16" alt="">
+      <div class="popup-tab-meta">
+        <div class="popup-tab-title" id="tabTitle"></div>
+        <div class="popup-tab-url" id="tabUrl"></div>
+      </div>
+    </div>
+
+    <div class="popup-actions">
+      <button type="button" class="popup-btn popup-btn--primary" id="btnCurrent">
+        <i class="ri-bookmark-line"></i>
+        <span id="lblCurrent"></span>
+      </button>
+      <div class="popup-actions-row">
+        <button type="button" class="popup-btn popup-btn--secondary" id="btnSelect">
+          <i class="ri-checkbox-multiple-line"></i>
+          <span id="lblSelect"></span>
+        </button>
+        <button type="button" class="popup-btn popup-btn--secondary" id="btnAll">
+          <i class="ri-stack-line"></i>
+          <span id="lblAll"></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="popup-toast" id="toast"></div>
+  </div>
+
+  <!-- Select tabs view -->
+  <div class="popup-select hidden" id="viewSelect">
+    <header class="popup-select-head">
+      <button type="button" class="popup-select-back" id="btnBack">
+        <i class="ri-arrow-left-s-line"></i>
+      </button>
+      <span class="popup-select-title" id="lblSelectTitle"></span>
+      <div class="popup-select-toolbar">
+        <button type="button" class="popup-select-tool" id="btnSelAll" title=""></button>
+        <button type="button" class="popup-select-tool" id="btnSelInvert" title=""></button>
+      </div>
+    </header>
+
+    <div class="popup-select-group-name">
+      <input class="popup-select-input" id="groupNameInput" type="text" autocomplete="off" spellcheck="false">
+    </div>
+
+    <ul class="popup-select-list" id="tabList"></ul>
+
+    <footer class="popup-select-footer">
+      <button type="button" class="popup-btn popup-btn--primary popup-btn--sm" id="btnSaveSelected">
+        <i class="ri-check-line"></i>
+        <span id="lblSaveSelected"></span>
+      </button>
+    </footer>
+  </div>
+
   <script type="module" src="./popup.ts"></script>
 </body>
 </html>
