@@ -191,6 +191,15 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     readLaterMoveSelected: '收集',
     readLaterRegroupTitle: '重新分组',
     readLaterNewGroupName: '新组名',
+    // Popup
+    popupSaveCurrent: '保存当前标签页',
+    popupSaveAll: '保存全部标签页',
+    popupSelectTabs: '选择标签页',
+    popupSaved: '已保存！',
+    popupNoValidTab: '当前页面无法保存',
+    popupTabCount: '{count} 个标签页',
+    popupSaveSelected: '保存所选 ({count})',
+    popupNoneSelected: '未选择标签页',
   },
   // zh-TW: same key structure as zh-CN
   'zh-TW': {
@@ -368,6 +377,15 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     readLaterMoveSelected: '收集',
     readLaterRegroupTitle: '重新分組',
     readLaterNewGroupName: '新組名',
+    // Popup
+    popupSaveCurrent: '儲存目前分頁',
+    popupSaveAll: '儲存全部分頁',
+    popupSelectTabs: '選擇分頁',
+    popupSaved: '已儲存！',
+    popupNoValidTab: '目前頁面無法儲存',
+    popupTabCount: '{count} 個分頁',
+    popupSaveSelected: '儲存所選 ({count})',
+    popupNoneSelected: '未選擇分頁',
   },
   en: {
     confirm: 'Confirm',
@@ -544,6 +562,15 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     readLaterMoveSelected: 'Collect',
     readLaterRegroupTitle: 'Regroup',
     readLaterNewGroupName: 'New group name',
+    // Popup
+    popupSaveCurrent: 'Save current tab',
+    popupSaveAll: 'Save all tabs',
+    popupSelectTabs: 'Select tabs',
+    popupSaved: 'Saved!',
+    popupNoValidTab: 'Cannot save this page',
+    popupTabCount: '{count} tabs',
+    popupSaveSelected: 'Save selected ({count})',
+    popupNoneSelected: 'No tabs selected',
   },
   ja: {
     confirm: '確認',
@@ -720,6 +747,15 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     readLaterMoveSelected: 'まとめる',
     readLaterRegroupTitle: '再グループ化',
     readLaterNewGroupName: '新規グループ名',
+    // Popup
+    popupSaveCurrent: '現在のタブを保存',
+    popupSaveAll: 'すべてのタブを保存',
+    popupSelectTabs: 'タブを選択',
+    popupSaved: '保存しました！',
+    popupNoValidTab: 'このページは保存できません',
+    popupTabCount: '{count} タブ',
+    popupSaveSelected: '選択を保存 ({count})',
+    popupNoneSelected: 'タブ未選択',
   },
 }
 
