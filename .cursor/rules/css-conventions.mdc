@@ -6,7 +6,22 @@ alwaysApply: false
 
 # CSS Conventions
 
-All styles live in one file: `src/pages/newtab/style.css` (~1200 lines).
+All styles live in one file: `src/pages/newtab/style.css` (~1281 lines).
+
+## Section Index (use line offsets to read only the section you need)
+
+| Section | Lines | Key selectors |
+|---------|-------|---------------|
+| Variables & Reset | 1–92 | `:root`, `.dark`, `*` |
+| Topbar | 93–164 | `.topbar`, `.logo`, `.search-*` |
+| Quick Links | 165–286 | `.quick-links-*` |
+| Main Layout | 287–311 | `.main`, `.content`, `.sidebar` |
+| Groups & Cards Grid | 312–379 | `.section-head`, `.group-*`, `.cards-grid` |
+| Nav Cards | 380–541 | `.nav-card`, `.card-*`, `[data-card-size]` |
+| Sidebar & Widgets | 542–855 | `.sidebar`, `.widget-*`, `.note-*`, `.read-later-*` |
+| Modals | 856–1171 | `.modal-*`, `.form-*`, `.icon-picker-*` |
+| Settings Panel | 1172–1255 | `.settings-*` |
+| Utilities | 1256–1281 | `.empty-state`, `.toast`, scrollbar, animations |
 
 ## Theme System
 
