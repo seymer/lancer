@@ -1,6 +1,7 @@
-import type { ReadLaterGroup, ReadLaterItem } from '../../types'
+import type { FaviconSource, ReadLaterGroup, ReadLaterItem } from '../../types'
 import { genId, getReadLaterData, saveReadLaterData, loadData } from '../../store/storage'
 import { initLocale, t } from '../../i18n'
+import { getFaviconUrl } from '../../utils/icon'
 
 /* ── DOM refs ── */
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -32,15 +33,17 @@ const btnSaveSelected = $<HTMLButtonElement>('btnSaveSelected')
 const lblSaveSelected = $<HTMLSpanElement>('lblSaveSelected')
 
 /* ── State ── */
-interface TabInfo { id: number; url: string; title: string; favIconUrl?: string }
+interface TabInfo { id: number; url: string; title: string }
 let allTabs: TabInfo[] = []
 let selectedIds = new Set<number>()
+let faviconSource: FaviconSource = 'google_s2'
 
 /* ── Init ── */
 async function init() {
   const data = await loadData()
   initLocale(data.settings.language ?? 'auto')
   document.documentElement.dataset.theme = data.settings.theme ?? 'dark'
+  faviconSource = data.settings.faviconSource ?? 'google_s2'
 
   applyLabels()
   await showCurrentTab()
@@ -82,8 +85,9 @@ async function showCurrentTab() {
       }
     }
 
-    if (tab.favIconUrl) {
-      tabFavicon.src = tab.favIconUrl
+    const proxyIcon = tab.url ? getFaviconUrl(tab.url, faviconSource) : null
+    if (proxyIcon) {
+      tabFavicon.src = proxyIcon
     } else {
       tabFavicon.style.display = 'none'
     }
@@ -167,7 +171,7 @@ async function openSelectView() {
   const tabs = await chrome.tabs.query({ currentWindow: true })
   allTabs = tabs
     .filter(t => t.id != null && t.url && !t.url.startsWith('chrome://') && !t.url.startsWith('chrome-extension://'))
-    .map(t => ({ id: t.id!, url: t.url!, title: t.title || t.url!, favIconUrl: t.favIconUrl }))
+    .map(t => ({ id: t.id!, url: t.url!, title: t.title || t.url! }))
 
   selectedIds = new Set(allTabs.map(t => t.id))
   renderTabList()
@@ -185,10 +189,11 @@ function renderTabList() {
     li.className = 'popup-select-row' + (selectedIds.has(tab.id) ? ' is-checked' : '')
     li.dataset.tabId = String(tab.id)
 
+    const rowIcon = getFaviconUrl(tab.url, faviconSource) || ''
     li.innerHTML = `
       <span class="popup-select-cb"><i class="ri-check-line"></i></span>
       <img class="popup-select-row-favicon" width="14" height="14"
-           src="${tab.favIconUrl || ''}"
+           src="${escAttr(rowIcon)}"
            onerror="this.style.display='none'" alt="">
       <span class="popup-select-row-title" title="${escAttr(tab.title)}">${escHtml(tab.title)}</span>
     `
