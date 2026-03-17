@@ -408,6 +408,6 @@ function dataIODeps() {
     setAppData: (d: AppData) => { appData = d },
     importModeModal,
     showToast,
-    onDataChanged: () => { renderGroups(); applyTheme() },
+    onDataChanged: () => { renderGroups(); applyTheme(); settingsPanel.refresh(appData.settings) },
   }
 }

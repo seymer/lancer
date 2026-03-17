@@ -119,6 +119,13 @@ export class NoteWidget {
     saveNotes(this.notes)
   }
 
+  destroy(): void {
+    if (this.sortable) {
+      this.sortable.destroy()
+      this.sortable = null
+    }
+  }
+
   mount(parent: HTMLElement): void {
     parent.appendChild(this.el)
   }
