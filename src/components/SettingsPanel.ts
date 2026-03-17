@@ -91,7 +91,7 @@ export class SettingsPanel {
     panel.innerHTML = `
       <div class="settings-title">
         ${t('settings')}
-        <span class="settings-close" id="settingsCloseBtn"><i class="ri-close-line" aria-hidden="true"></i></span>
+        <button type="button" class="settings-close" id="settingsCloseBtn" aria-label="${t('close')}"><i class="ri-close-line" aria-hidden="true"></i></button>
       </div>
 
       <div class="settings-section">

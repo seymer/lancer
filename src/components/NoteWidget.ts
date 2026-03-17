@@ -25,7 +25,12 @@ export class NoteWidget {
       </div>
       <div class="note-items" id="noteItemsContainer"></div>
       <div class="note-input-wrap">
-        <input class="note-input" id="noteInputField" placeholder="${t('notePlaceholder')}">
+        <input
+          class="note-input"
+          id="noteInputField"
+          placeholder="${t('notePlaceholder')}"
+          aria-label="${t('noteTitle')}"
+        >
         <button class="note-submit" id="noteSubmitBtn" type="button"><i class="ri-add-line" aria-hidden="true"></i></button>
       </div>
     `
