@@ -88,9 +88,10 @@ export function mountSidebarWidgets(): void {
     onEnd() {
       document.documentElement.classList.remove('is-dragging')
       const wraps = sidebarEl.querySelectorAll<HTMLElement>('.sidebar-widget-wrap')
-      const newOrder = Array.from(wraps).map(el => el.dataset.widgetId as SidebarWidgetId)
+      const visibleOrder = Array.from(wraps).map(el => el.dataset.widgetId as SidebarWidgetId)
       const appData = deps.getAppData()
-      appData.settings.sidebarOrder = newOrder
+      const hidden = appData.settings.sidebarOrder.filter(id => !visibleOrder.includes(id))
+      appData.settings.sidebarOrder = [...visibleOrder, ...hidden]
       saveData(appData).catch(() => { /* storage write failed silently */ })
     },
   })

@@ -105,6 +105,11 @@ export class AddCardModal {
     overlay.querySelector('#modalCancelBtn')!.addEventListener('click', () => this.close(null))
     overlay.querySelector('#modalSaveBtn')!.addEventListener('click', () => this.save())
 
+    overlay.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.close(null)
+      if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) this.save()
+    })
+
     // Default: show Logos; when searching, filter from full list
     const grid = overlay.querySelector('#remixIconGrid')!
     const countEl = overlay.querySelector('#iconCountLabel') as HTMLElement | null
