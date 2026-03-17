@@ -24,13 +24,15 @@ function isIntranetHost(hostname: string): boolean {
 
 /**
  * Return favicon URL for card auto icon based on user-selected source.
+ * If `domainOverride` is provided, use it instead of extracting from the URL.
  */
 export function getFaviconUrl(
   url: string,
   source: FaviconSource,
+  domainOverride?: string,
 ): string | null {
   try {
-    const { hostname } = new URL(url)
+    const hostname = domainOverride?.trim() || new URL(url).hostname
     const intranet = isIntranetHost(hostname)
     switch (source) {
       case 'iconhorse':
@@ -59,8 +61,8 @@ export function getFaviconUrl(
 /**
  * Return favicon URL for <img src>.
  */
-export function getFaviconUrlForDisplay(url: string, source: FaviconSource): string | null {
-  return getFaviconUrl(url, source)
+export function getFaviconUrlForDisplay(url: string, source: FaviconSource, domainOverride?: string): string | null {
+  return getFaviconUrl(url, source, domainOverride)
 }
 
 /**
@@ -376,6 +378,8 @@ export interface RenderIconOptions {
   iconStyle?: 'line' | 'fill'
   /** Fallback letter when no icon (e.g. default Chrome) */
   fallbackLetter?: string
+  /** Override domain for favicon fetch (e.g. public domain for intranet service) */
+  faviconDomain?: string
 }
 
 /** Whether default Chrome favicon (show icon only when exact match, else initial) */
@@ -402,6 +406,7 @@ export function renderIconEl(
 ): void {
   const noBg = opts?.noBackground
   const fallbackLetter = opts?.fallbackLetter ?? '?'
+  const domainOverride = opts?.faviconDomain
 
   let displayColor =
     icon.type === 'remix'
@@ -444,8 +449,8 @@ export function renderIconEl(
     const className = getRemixClassForStyle(icon.value, style)
     if (isDefaultChromeIcon(className)) {
       const faviconUrl =
-        url && url.trim()
-          ? getFaviconUrlForDisplay(url.trim(), faviconSource)
+        (domainOverride || (url && url.trim()))
+          ? getFaviconUrlForDisplay(url.trim(), faviconSource, domainOverride)
           : null
       if (faviconUrl) {
         const img = document.createElement('img')
@@ -479,8 +484,8 @@ export function renderIconEl(
 
   if (icon.type === 'auto') {
     const faviconUrl =
-      url && url.trim()
-        ? getFaviconUrlForDisplay(url.trim(), faviconSource)
+      (domainOverride || (url && url.trim()))
+        ? getFaviconUrlForDisplay(url.trim(), faviconSource, domainOverride)
         : null
     if (faviconUrl) {
       const img = document.createElement('img')

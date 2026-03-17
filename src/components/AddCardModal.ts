@@ -14,6 +14,8 @@ export interface ModalResult {
   icon: NavItem['icon']
   /** Favicon source when icon.type === 'auto' */
   faviconSource?: FaviconSource
+  /** Override domain for favicon (e.g. public domain for intranet service) */
+  faviconDomain?: string
 }
 
 export class AddCardModal {
@@ -24,6 +26,8 @@ export class AddCardModal {
   private iconMode: IconMode = 'remix'
   /** Favicon source when iconMode === 'auto' */
   private selectedFaviconSource: FaviconSource
+  /** Whether user has manually edited the favicon domain input */
+  private faviconDomainManuallySet = false
   private getSettings: () => AppSettings
 
   constructor(getSettings: () => AppSettings) {
@@ -75,6 +79,10 @@ export class AddCardModal {
               <option value="favicon_is">${t('faviconSourceFaviconIs')}</option>
               <option value="favicon_im">${t('faviconSourceFaviconIm')}</option>
             </select>
+            <div class="favicon-domain-row" style="margin-top:8px">
+              <span class="form-label-inline">${t('faviconDomainLabel')}</span>
+              <input class="form-input" id="faviconDomainInput" placeholder="${t('faviconDomainPlaceholder')}" autocomplete="off" style="padding:6px 10px;font-size:12px">
+            </div>
             <div class="favicon-preview-row" id="faviconPreviewRow">
               <span class="form-label-inline">${t('preview')}</span>
               <div class="favicon-preview-box" id="faviconPreviewBox"><span class="icon-preview-fallback">—</span></div>
@@ -147,6 +155,7 @@ export class AddCardModal {
           remixSection.style.display = 'none'
           faviconSection.style.display = 'block'
           this.syncFaviconSourceSelect(overlay)
+          if (!this.faviconDomainManuallySet) this.syncDomainFromUrl(overlay)
           this.updatePreview()
           this.updateFaviconPreview(overlay)
         }
@@ -159,11 +168,39 @@ export class AddCardModal {
       this.updateFaviconPreview(overlay)
     })
 
+    overlay.querySelector('#faviconDomainInput')!.addEventListener('input', () => {
+      const val = (overlay.querySelector('#faviconDomainInput') as HTMLInputElement).value.trim()
+      this.faviconDomainManuallySet = val.length > 0
+      this.updateFaviconPreview(overlay)
+    })
+
     overlay.querySelector('#cardUrlInput')!.addEventListener('input', () => {
-      if (this.iconMode === 'auto') this.updateFaviconPreview(this.el)
+      if (this.iconMode === 'auto') {
+        if (!this.faviconDomainManuallySet) {
+          this.syncDomainFromUrl(overlay)
+        }
+        this.updateFaviconPreview(this.el)
+      }
     })
 
     return overlay
+  }
+
+  private syncDomainFromUrl(container: ParentNode): void {
+    const urlInput = container.querySelector<HTMLInputElement>('#cardUrlInput')
+    const domainInput = container.querySelector<HTMLInputElement>('#faviconDomainInput')
+    if (!urlInput || !domainInput) return
+    try {
+      domainInput.value = new URL(urlInput.value.trim()).hostname
+    } catch {
+      domainInput.value = ''
+    }
+  }
+
+  private getFaviconDomainValue(container: ParentNode): string | undefined {
+    const domainInput = container.querySelector<HTMLInputElement>('#faviconDomainInput')
+    const val = domainInput?.value.trim()
+    return val || undefined
   }
 
   private updateFaviconPreview(container: ParentNode): void {
@@ -173,7 +210,8 @@ export class AddCardModal {
     const urlInput = container.querySelector<HTMLInputElement>('#cardUrlInput')
     const letter = (nameInput?.value || '?').trim().charAt(0).toUpperCase() || '?'
     const url = urlInput?.value.trim() ?? ''
-    const faviconUrl = url ? getFaviconUrl(url, this.selectedFaviconSource) : null
+    const domainOverride = this.getFaviconDomainValue(container)
+    const faviconUrl = (domainOverride || url) ? getFaviconUrl(url || 'https://placeholder', this.selectedFaviconSource, domainOverride) : null
     if (faviconUrl) {
       const img = document.createElement('img')
       img.src = faviconUrl
@@ -279,6 +317,9 @@ export class AddCardModal {
     const isAuto = prefill?.icon?.type === 'auto'
     this.iconMode = isAuto ? 'auto' : 'remix'
     this.selectedFaviconSource = (prefill?.faviconSource ?? this.getSettings().faviconSource)
+    this.faviconDomainManuallySet = !!prefill?.faviconDomain
+    const domainInput = this.el.querySelector<HTMLInputElement>('#faviconDomainInput')!
+    domainInput.value = prefill?.faviconDomain ?? ''
     const style: IconStyle = this.getSettings().iconStyle ?? 'line'
     const iconClass = prefill?.icon?.type === 'remix' ? prefill.icon.value : DEFAULT_REMIX_ICON
     this.selectedRemixIcon = getRemixClassForStyle(iconClass, style)
@@ -298,6 +339,7 @@ export class AddCardModal {
       remixSection.style.display = 'none'
       faviconSection.style.display = 'block'
       this.syncFaviconSourceSelect(this.el)
+      if (!this.faviconDomainManuallySet) this.syncDomainFromUrl(this.el)
       this.updateFaviconPreview(this.el)
     }
     this.updatePreview()
@@ -319,10 +361,12 @@ export class AddCardModal {
 
     if (this.iconMode === 'auto') {
       const letter = name.charAt(0).toUpperCase() || '?'
+      const domainVal = this.getFaviconDomainValue(this.el)
       this.close({
         name, url, desc,
         icon: { type: 'auto', value: letter, color: randomColor() },
         faviconSource: this.selectedFaviconSource,
+        faviconDomain: domainVal,
       })
       return
     }
@@ -331,6 +375,7 @@ export class AddCardModal {
       name, url, desc,
       icon: { type: 'remix', value: iconClass, color: randomColor() },
       faviconSource: undefined,
+      faviconDomain: undefined,
     })
   }
 
