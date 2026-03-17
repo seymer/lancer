@@ -284,6 +284,7 @@ async function openAddCardModal(groupId: string): Promise<void> {
     desc: result.desc,
     icon: result.icon,
     faviconSource: result.faviconSource,
+    faviconDomain: result.faviconDomain,
     createdAt: Date.now(),
   })
   await saveData(appData)

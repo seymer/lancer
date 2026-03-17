@@ -121,6 +121,7 @@ export function createNavCard(
     noBackground: true,
     iconStyle: settings.iconStyle ?? 'line',
     fallbackLetter: item.name.trim().charAt(0).toUpperCase() || '?',
+    faviconDomain: item.faviconDomain,
   })
 
   const info = document.createElement('div')
