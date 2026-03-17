@@ -1,4 +1,4 @@
-import type { ReadLaterGroup, ReadLaterItem } from '../../types'
+import type { ReadLaterGroup, ReadLaterItem, ReadLaterData } from '../../types'
 import { genId, getReadLaterData, saveReadLaterData, loadData } from '../../store/storage'
 import { initLocale, t } from '../../i18n'
 import { escHtml, escAttr } from '../../utils/escHtml'
@@ -19,6 +19,7 @@ const tabCount      = $<HTMLSpanElement>('tabCount')
 const btnCurrent = $<HTMLButtonElement>('btnCurrent')
 const btnSelect  = $<HTMLButtonElement>('btnSelect')
 const btnAll     = $<HTMLButtonElement>('btnAll')
+const btnRestore = $<HTMLButtonElement>('btnRestore')
 const toast      = $<HTMLDivElement>('toast')
 
 const lblCurrent    = $<HTMLSpanElement>('lblCurrent')
@@ -27,7 +28,9 @@ const lblSelect     = $<HTMLSpanElement>('lblSelect')
 const lblSelectSub  = $<HTMLSpanElement>('lblSelectSub')
 const lblAll        = $<HTMLSpanElement>('lblAll')
 const lblAllSub     = $<HTMLSpanElement>('lblAllSub')
-const lblOpenNewtab = $<HTMLSpanElement>('lblOpenNewtab')
+const lblRestore    = $<HTMLSpanElement>('lblRestore')
+const lblRestoreSub = $<HTMLSpanElement>('lblRestoreSub')
+const restoreNote   = $<HTMLDivElement>('restoreNote')
 
 const btnBack        = $<HTMLButtonElement>('btnBack')
 const lblSelectTitle = $<HTMLSpanElement>('lblSelectTitle')
@@ -42,6 +45,15 @@ const lblSaveSelected = $<HTMLSpanElement>('lblSaveSelected')
 interface TabInfo { id: number; url: string; title: string; favIconUrl?: string }
 let allTabs: TabInfo[] = []
 let selectedIds = new Set<number>()
+
+/* ── Time ago ── */
+function timeAgo(ts: number): string {
+  const diff = Math.floor((Date.now() - ts) / 1000)
+  if (diff < 60) return t('popupTimeJustNow')
+  if (diff < 3600) return t('popupTimeMinutes', { n: Math.floor(diff / 60) })
+  if (diff < 86400) return t('popupTimeHours', { n: Math.floor(diff / 3600) })
+  return t('popupTimeDays', { n: Math.floor(diff / 86400) })
+}
 
 /* ── Init ── */
 const BLOCKED_SCHEMES = ['chrome://', 'chrome-extension://', 'edge://', 'edge-extension://', 'about:', 'brave://']
@@ -58,6 +70,7 @@ async function init() {
 
   await applyLabels()
   await showCurrentTab()
+  await showRestoreButton()
 }
 
 async function applyLabels() {
@@ -66,7 +79,7 @@ async function applyLabels() {
   lblSelect.textContent  = t('popupSelectTabs')
   lblSelectSub.textContent = t('popupSelectTabsSub')
   lblAll.textContent     = t('popupSaveAll')
-  lblOpenNewtab.textContent = t('popupOpenNewtab')
+  lblRestore.textContent = t('popupRestoreLast')
 
   lblSelectTitle.textContent = t('readLaterSelectTabsTitle')
   btnSelAll.textContent    = t('readLaterSelectAll')
@@ -139,6 +152,73 @@ function showFaviconFallback(url: string) {
   } catch {
     tabFaviconWrap.textContent = '?'
   }
+}
+
+/* ── Restore last saved ── */
+type LastSaved =
+  | { type: 'group'; group: ReadLaterGroup; addedAt: number }
+  | { type: 'ungrouped'; item: ReadLaterItem; addedAt: number }
+
+function findLastSaved(data: ReadLaterData): LastSaved | null {
+  let lastGroup: ReadLaterGroup | null = null
+  for (const g of data.groups) {
+    if (!lastGroup || g.addedAt > lastGroup.addedAt) lastGroup = g
+  }
+  let lastItem: ReadLaterItem | null = null
+  for (const item of data.ungrouped) {
+    if (!lastItem || item.addedAt > lastItem.addedAt) lastItem = item
+  }
+
+  if (!lastGroup && !lastItem) return null
+  if (lastGroup && !lastItem) return { type: 'group', group: lastGroup, addedAt: lastGroup.addedAt }
+  if (!lastGroup && lastItem) return { type: 'ungrouped', item: lastItem, addedAt: lastItem.addedAt }
+  if (lastGroup!.addedAt >= lastItem!.addedAt) return { type: 'group', group: lastGroup!, addedAt: lastGroup!.addedAt }
+  return { type: 'ungrouped', item: lastItem!, addedAt: lastItem!.addedAt }
+}
+
+async function showRestoreButton() {
+  const data = await getReadLaterData()
+  const last = findLastSaved(data)
+
+  if (!last) {
+    lblRestoreSub.textContent = t('popupRestoreNoData')
+    btnRestore.classList.add('is-disabled')
+    restoreNote.textContent = ''
+    return
+  }
+
+  const time = timeAgo(last.addedAt)
+  if (last.type === 'group') {
+    lblRestoreSub.textContent = t('popupRestoreLastSub', { count: last.group.items.length, time })
+  } else {
+    lblRestoreSub.textContent = t('popupRestoreLastSingle', { time })
+  }
+  restoreNote.textContent = t('popupRestoreNote')
+}
+
+async function restoreLast() {
+  if (btnRestore.classList.contains('is-disabled')) return
+
+  const data = await getReadLaterData()
+  const last = findLastSaved(data)
+  if (!last) return
+
+  if (last.type === 'group') {
+    for (const item of last.group.items) {
+      await chrome.tabs.create({ url: item.url, active: false })
+    }
+  } else {
+    await chrome.tabs.create({ url: last.item.url, active: false })
+  }
+
+  btnRestore.classList.add('is-success')
+  const icon = btnRestore.querySelector('i')!
+  icon.className = 'ri-check-line'
+  lblRestore.textContent = t('popupRestored')
+  lblRestoreSub.textContent = ''
+  restoreNote.textContent = ''
+
+  setTimeout(() => window.close(), 500)
 }
 
 /* ── Toast ── */
@@ -324,18 +404,11 @@ function goBack() {
   viewMain.classList.remove('hidden')
 }
 
-function openNewtab() {
-  if (typeof chrome !== 'undefined' && chrome.runtime) {
-    chrome.tabs.create({ url: chrome.runtime.getURL('src/pages/newtab/index.html') })
-  }
-  window.close()
-}
-
 /* ── Events ── */
 btnCurrent.addEventListener('click', saveCurrent)
 btnAll.addEventListener('click', saveAll)
 btnSelect.addEventListener('click', openSelectView)
-$<HTMLButtonElement>('btnOpenNewtab').addEventListener('click', openNewtab)
+btnRestore.addEventListener('click', restoreLast)
 btnBack.addEventListener('click', goBack)
 btnSelAll.addEventListener('click', selectAll)
 btnSelInvert.addEventListener('click', invertSelection)

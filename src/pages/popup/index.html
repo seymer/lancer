@@ -36,31 +36,34 @@
         </span>
       </button>
 
-      <button type="button" class="popup-action" id="btnAll">
-        <span class="popup-action-icon"><i class="ri-stack-line"></i></span>
-        <span class="popup-action-body">
-          <span class="popup-action-title" id="lblAll"></span>
-          <span class="popup-action-sub" id="lblAllSub"></span>
-        </span>
-      </button>
+      <div class="popup-row">
+        <button type="button" class="popup-action" id="btnAll">
+          <span class="popup-action-icon"><i class="ri-stack-line"></i></span>
+          <span class="popup-action-body">
+            <span class="popup-action-title" id="lblAll"></span>
+            <span class="popup-action-sub" id="lblAllSub"></span>
+          </span>
+        </button>
+        <button type="button" class="popup-action" id="btnSelect">
+          <span class="popup-action-icon"><i class="ri-checkbox-multiple-line"></i></span>
+          <span class="popup-action-body">
+            <span class="popup-action-title" id="lblSelect"></span>
+            <span class="popup-action-sub" id="lblSelectSub"></span>
+          </span>
+        </button>
+      </div>
 
       <div class="popup-divider"></div>
 
-      <button type="button" class="popup-action" id="btnSelect">
-        <span class="popup-action-icon"><i class="ri-checkbox-multiple-line"></i></span>
+      <button type="button" class="popup-action restore" id="btnRestore">
+        <span class="popup-action-icon"><i class="ri-history-line"></i></span>
         <span class="popup-action-body">
-          <span class="popup-action-title" id="lblSelect"></span>
-          <span class="popup-action-sub" id="lblSelectSub"></span>
+          <span class="popup-action-title" id="lblRestore"></span>
+          <span class="popup-action-sub" id="lblRestoreSub"></span>
         </span>
       </button>
+      <div class="popup-note" id="restoreNote"></div>
     </div>
-
-    <footer class="popup-footer">
-      <button type="button" class="popup-foot-btn" id="btnOpenNewtab">
-        <i class="ri-dashboard-line"></i>
-        <span id="lblOpenNewtab"></span>
-      </button>
-    </footer>
 
     <div class="popup-toast" id="toast" role="status" aria-live="polite"></div>
   </div>
