@@ -19,11 +19,14 @@ export interface SidebarDeps {
   showToast: (msg: string) => void
 }
 
+interface Destroyable { destroy?(): void }
+
 let sidebarSortable: Sortable | null = null
 let sidebarEl: HTMLElement
 let deps: SidebarDeps
 let quotesModal: QuotesModal
 let notes: import('../../types').NoteItem[]
+let activeWidgets: Destroyable[] = []
 
 export function getHiddenWidgetIds(appData: AppData): SidebarWidgetId[] {
   const hidden = new Set<SidebarWidgetId>(appData.settings.sidebarHidden ?? [])
@@ -31,7 +34,7 @@ export function getHiddenWidgetIds(appData: AppData): SidebarWidgetId[] {
   return ALL_IDS.filter(id => hidden.has(id))
 }
 
-function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void } {
+function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; destroy?(): void } {
   switch (id) {
     case 'clock': return new ClockWidget(() => deps.getAppData().settings)
     case 'note': return new NoteWidget(notes)
@@ -47,6 +50,8 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void }
 
 export function mountSidebarWidgets(): void {
   const appData = deps.getAppData()
+  for (const w of activeWidgets) w.destroy?.()
+  activeWidgets = []
   if (sidebarSortable) { sidebarSortable.destroy(); sidebarSortable = null }
   sidebarEl.innerHTML = ''
 
@@ -63,7 +68,9 @@ export function mountSidebarWidgets(): void {
     const wrap = document.createElement('div')
     wrap.className = 'sidebar-widget-wrap'
     wrap.dataset.widgetId = id
-    createWidget(id).mount(wrap)
+    const widget = createWidget(id)
+    widget.mount(wrap)
+    activeWidgets.push(widget)
     sidebarEl.appendChild(wrap)
   }
 

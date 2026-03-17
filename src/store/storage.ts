@@ -22,8 +22,8 @@ const DEFAULT_SETTINGS = {
   sidebarHidden: [] as SidebarWidgetId[],
 }
 
-export function genId(): string {
-  return 'i_' + Math.random().toString(36).slice(2, 10)
+export function genId(prefix = 'i'): string {
+  return prefix + '_' + Math.random().toString(36).slice(2, 10)
 }
 
 type ItemTemplate = { name: string; url: string; desc: string; icon: string; color: string }
@@ -324,10 +324,12 @@ export async function saveReadLaterData(data: ReadLaterData): Promise<void> {
   await chromeSet(READ_LATER_KEY, JSON.stringify(data))
 }
 
-/** Subscribe to read-later storage changes (e.g. from popup). Callback when another context writes. */
-export function subscribeReadLaterStorage(callback: () => void): void {
-  if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) return
-  chrome.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName === 'local' && changes[READ_LATER_KEY]) callback()
-  })
+/** Subscribe to read-later storage changes (e.g. from popup). Returns unsubscribe function. */
+export function subscribeReadLaterStorage(callback: () => void): () => void {
+  if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) return () => {}
+  const handler = (changes: Record<string, unknown>, areaName: string) => {
+    if (areaName === 'local' && (changes as Record<string, unknown>)[READ_LATER_KEY]) callback()
+  }
+  chrome.storage.onChanged.addListener(handler)
+  return () => chrome.storage.onChanged.removeListener(handler)
 }

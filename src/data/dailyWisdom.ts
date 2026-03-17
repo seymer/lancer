@@ -76,15 +76,7 @@ export function getQuotes(locale: LocaleCode = 'en'): Quote[] {
 }
 
 /** Returns quotes to show in the manage modal: saved list if any, else locale-specific defaults. */
-export function getQuotesForEditing(locale: LocaleCode): Quote[] {
-  const raw = localStorage.getItem(QUOTES_KEY)
-  if (!raw) return getDefaultQuotesByLocale(locale)
-  try {
-    return JSON.parse(raw)
-  } catch {
-    return getDefaultQuotesByLocale(locale)
-  }
-}
+export const getQuotesForEditing = getQuotes
 
 export function saveQuotes(quotes: { text: string; author?: string }[]): void {
   localStorage.setItem(QUOTES_KEY, JSON.stringify(quotes))

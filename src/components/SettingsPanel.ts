@@ -270,9 +270,6 @@ export class SettingsPanel {
     }
   }
 
-  mount(_parent: HTMLElement): void {
-    // Already appended to body in constructor
-  }
 
   refresh(settings: AppSettings): void {
     this.settings = { ...settings }

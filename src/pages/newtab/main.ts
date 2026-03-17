@@ -233,7 +233,7 @@ function toggleGroupCollapse(groupId: string): void {
   const block = document.querySelector(`[data-group-id="${groupId}"]`)
   if (!block) return
   block.querySelector('.group-collapse-btn')?.classList.toggle('collapsed', g.collapsed)
-  block.querySelector('.cards-grid')?.classList.toggle('collapsed', g.collapsed)
+  block.querySelector('.cards-grid-wrap')?.classList.toggle('collapsed', g.collapsed)
 }
 
 function renderSearchResults(q: string): void {
@@ -308,7 +308,7 @@ async function addGroup(): Promise<void> {
   const name = await groupModal.open('add')
   if (!name) return
   const maxOrder = Math.max(0, ...appData.groups.map(g => g.order))
-  const newGroup: NavGroup = { id: `g_${genId()}`, name, collapsed: false, order: maxOrder + 1, items: [] }
+  const newGroup: NavGroup = { id: genId('g'), name, collapsed: false, order: maxOrder + 1, items: [] }
   appData.groups.push(newGroup)
   appData.groups.sort((a, b) => a.order - b.order)
   await saveData(appData)
