@@ -223,7 +223,7 @@ export async function loadData(): Promise<AppData> {
     const parsed = JSON.parse(raw) as Partial<AppData>
     const settings = { ...DEFAULT_SETTINGS, ...parsed.settings }
     return {
-      ...getDefaultData('zh-CN'),
+      ...getDefaultData(detectBrowserLocale()),
       ...parsed,
       settings,
     }

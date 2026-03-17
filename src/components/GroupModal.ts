@@ -44,6 +44,7 @@ export class GroupModal {
     const input = this.el.querySelector<HTMLInputElement>('#groupNameInput')!
     title.textContent = mode === 'add' ? t('newGroup') : t('renameGroupTitle')
     input.value = currentName
+    this.resolve?.(null)
     this.el.classList.add('visible')
     setTimeout(() => {
       input.focus()

@@ -32,9 +32,8 @@ export function getHiddenWidgetIds(appData: AppData): SidebarWidgetId[] {
 }
 
 function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void } {
-  const appData = deps.getAppData()
   switch (id) {
-    case 'clock': return new ClockWidget(() => appData.settings)
+    case 'clock': return new ClockWidget(() => deps.getAppData().settings)
     case 'note': return new NoteWidget(notes)
     case 'bookmarkPick': return new BookmarkPickWidget()
     case 'dailyWisdom': return new DailyWisdomWidget({ onManage: () => quotesModal.open(getQuotesForEditing(getLocale())) })
@@ -85,7 +84,7 @@ export function mountSidebarWidgets(): void {
       const newOrder = Array.from(wraps).map(el => el.dataset.widgetId as SidebarWidgetId)
       const appData = deps.getAppData()
       appData.settings.sidebarOrder = newOrder
-      saveData(appData)
+      saveData(appData).catch(() => { /* storage write failed silently */ })
     },
   })
 }

@@ -61,19 +61,17 @@ const DEFAULT_QUOTES_BY_LOCALE: Record<LocaleCode, readonly Quote[]> = {
   ],
 }
 
-export const DEFAULT_QUOTES: readonly Quote[] = DEFAULT_QUOTES_BY_LOCALE['zh-CN']
-
 export function getDefaultQuotesByLocale(locale: LocaleCode): Quote[] {
-  return [...(DEFAULT_QUOTES_BY_LOCALE[locale] ?? DEFAULT_QUOTES_BY_LOCALE['zh-CN'])]
+  return [...(DEFAULT_QUOTES_BY_LOCALE[locale] ?? DEFAULT_QUOTES_BY_LOCALE['en'])]
 }
 
-export function getQuotes(): Quote[] {
+export function getQuotes(locale: LocaleCode = 'en'): Quote[] {
   const raw = localStorage.getItem(QUOTES_KEY)
-  if (!raw) return [...DEFAULT_QUOTES]
+  if (!raw) return getDefaultQuotesByLocale(locale)
   try {
     return JSON.parse(raw)
   } catch {
-    return [...DEFAULT_QUOTES]
+    return getDefaultQuotesByLocale(locale)
   }
 }
 
@@ -193,16 +191,16 @@ export function pickIndexByDate(length: number, seedPrefix = ''): number {
   return hash % length
 }
 
-export function getQuoteOfDay(locale: LocaleCode = 'zh-CN'): Quote {
-  const custom = getQuotes()
+export function getQuoteOfDay(locale: LocaleCode = 'en'): Quote {
+  const custom = getQuotes(locale)
   const isCustomized = localStorage.getItem(QUOTES_KEY) !== null
   const quotes = isCustomized ? custom : getDefaultQuotesByLocale(locale)
   const i = pickIndexByDate(quotes.length)
   return { ...quotes[i] }
 }
 
-export function getOnThisDay(locale: LocaleCode = 'zh-CN'): string | null {
-  const entries = ON_THIS_DAY_BY_LOCALE[locale] ?? ON_THIS_DAY_BY_LOCALE['zh-CN']
+export function getOnThisDay(locale: LocaleCode = 'en'): string | null {
+  const entries = ON_THIS_DAY_BY_LOCALE[locale] ?? ON_THIS_DAY_BY_LOCALE['en']
   const now = new Date()
   const m = now.getMonth() + 1
   const d = now.getDate()

@@ -1,7 +1,19 @@
-import type { AppData } from '../../types'
-import { saveData } from '../../store/storage'
+import type { AppData, NavItem } from '../../types'
+import { saveData, genId } from '../../store/storage'
 import { t } from '../../i18n'
 import { ImportModeModal } from '../../components/ImportModeModal'
+
+function sanitizeItem(raw: Partial<NavItem>): NavItem {
+  return {
+    id: raw.id && typeof raw.id === 'string' ? raw.id : genId(),
+    name: typeof raw.name === 'string' ? raw.name : '',
+    url: typeof raw.url === 'string' ? raw.url : '',
+    desc: typeof raw.desc === 'string' ? raw.desc : '',
+    icon: raw.icon && typeof raw.icon === 'object' ? raw.icon : { type: 'remix', value: 'ri-link-line', color: '#4f9cf9' },
+    createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : Date.now(),
+    faviconSource: raw.faviconSource,
+  }
+}
 
 export interface DataIODeps {
   getAppData: () => AppData
@@ -48,7 +60,7 @@ export async function importData(deps: DataIODeps): Promise<void> {
             name: g.name ?? '',
             collapsed: g.collapsed ?? false,
             order: g.order ?? 0,
-            items: Array.isArray(g.items) ? g.items : [],
+            items: Array.isArray(g.items) ? g.items.map(sanitizeItem) : [],
           })),
         }
       } else {
@@ -56,7 +68,7 @@ export async function importData(deps: DataIODeps): Promise<void> {
         for (const g of imported.groups) {
           const name = g.name ?? ''
           const existing = mergedGroups.find(x => x.name === name)
-          const items = Array.isArray(g.items) ? g.items : []
+          const items = Array.isArray(g.items) ? g.items.map(sanitizeItem) : []
           if (existing) {
             const existingIds = new Set(existing.items.map(x => x.id))
             for (const it of items) {
@@ -75,7 +87,7 @@ export async function importData(deps: DataIODeps): Promise<void> {
             })
           }
         }
-        newData = { ...appData, groups: mergedGroups, settings: { ...appData.settings, ...imported.settings } }
+        newData = { ...appData, groups: mergedGroups }
       }
 
       deps.setAppData(newData)

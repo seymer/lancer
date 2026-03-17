@@ -64,6 +64,8 @@ export class ReadLaterWidget {
   }
 
   private openUrl(url: string): void {
+    const safe = sanitizeHref(url)
+    if (safe === '#') return
     const mode = this.options.getOpenLinkIn()
     if (mode === 'newTab') window.open(url, '_blank', 'noopener,noreferrer')
     else window.location.href = url
