@@ -107,10 +107,13 @@ async function showCurrentTab() {
 }
 
 /* ── Toast ── */
+let toastTimer: ReturnType<typeof setTimeout> | undefined
 function showToast(msg: string, type: 'success' | 'error' = 'success') {
   toast.textContent = msg
   toast.className = 'popup-toast is-visible'
   toast.classList.add(type === 'success' ? 'is-success' : 'is-error')
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 4000)
 }
 
 /* ── Save current tab ── */

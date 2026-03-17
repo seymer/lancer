@@ -87,7 +87,7 @@ export async function importData(deps: DataIODeps): Promise<void> {
             })
           }
         }
-        newData = { ...appData, groups: mergedGroups, settings: { ...appData.settings, ...imported.settings } }
+        newData = { ...appData, groups: mergedGroups }
       }
 
       deps.setAppData(newData)
