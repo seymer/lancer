@@ -323,3 +323,11 @@ export async function getReadLaterData(): Promise<ReadLaterData> {
 export async function saveReadLaterData(data: ReadLaterData): Promise<void> {
   await chromeSet(READ_LATER_KEY, JSON.stringify(data))
 }
+
+/** Subscribe to read-later storage changes (e.g. from popup). Callback when another context writes. */
+export function subscribeReadLaterStorage(callback: () => void): void {
+  if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) return
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === 'local' && changes[READ_LATER_KEY]) callback()
+  })
+}

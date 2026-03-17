@@ -1,5 +1,5 @@
 import type { ReadLaterData, ReadLaterGroup, ReadLaterItem } from '../types'
-import { genId, getReadLaterData, saveReadLaterData } from '../store/storage'
+import { genId, getReadLaterData, saveReadLaterData, subscribeReadLaterStorage } from '../store/storage'
 import { t } from '../i18n'
 import { escHtml, sanitizeHref } from '../utils/escHtml'
 
@@ -32,6 +32,7 @@ export class ReadLaterWidget {
     this.options = options
     this.el = this.build()
     this.load()
+    subscribeReadLaterStorage(() => this.load())
   }
 
   private build(): HTMLElement {
