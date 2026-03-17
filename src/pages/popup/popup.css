@@ -69,13 +69,6 @@ body {
   height: 8px;
   border-radius: 50%;
   background: var(--green);
-  box-shadow: 0 0 8px rgba(62,207,142,.45);
-  animation: pulse 2.5s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { box-shadow: 0 0 8px rgba(62,207,142,.45); }
-  50% { box-shadow: 0 0 14px rgba(62,207,142,.7); }
 }
 
 .popup-logo-text {

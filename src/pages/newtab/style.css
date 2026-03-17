@@ -96,8 +96,6 @@ body {
 .topbar {
   position: fixed; top: 0; left: 0; right: 0; height: 52px;
   background: var(--topbar-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   border-bottom: 1px solid var(--border);
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 24px; z-index: 100;
@@ -112,10 +110,7 @@ body {
 .logo-dot {
   width: 7px; height: 7px; border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 10px var(--accent);
-  animation: blink 2s infinite;
 }
-@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
 
 .search-wrap {
   position: absolute; left: 50%; transform: translateX(-50%);
@@ -131,7 +126,7 @@ body {
 .search-input {
   width: 100%; background: var(--bg3); border: 1px solid var(--border);
   border-radius: 8px; padding: 7px 44px 7px 32px;
-  color: var(--text); font-size: 13px; outline: none;
+  color: var(--text); font-size: 13px;
   transition: border-color .2s, background .2s;
 }
 .search-input::placeholder { color: var(--text3); }
@@ -168,8 +163,6 @@ body {
 .quick-links-wrap {
   position: fixed; top: 52px; left: 0; right: 0;
   background: var(--topbar-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   padding: 4px 24px;
@@ -659,7 +652,7 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; }
   border-radius: 12px; padding: 16px; flex: 1;
 }
 .widget-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.widget-title { font-family: var(--font-mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: .1em; }
+.widget-title { font-family: var(--font-mono); font-size: 9px; color: var(--text3); text-transform: uppercase; letter-spacing: .12em; }
 .widget-action {
   font-size: 10px; color: var(--text3);
   background: var(--bg3); border: 1px solid var(--border);
@@ -694,7 +687,7 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; }
 .note-input-wrap { display: flex; gap: 6px; }
 .note-input {
   flex: 1; background: var(--bg3); border: 1px solid var(--border);
-  border-radius: 7px; padding: 6px 10px; color: var(--text); font-size: 12px; outline: none;
+  border-radius: 7px; padding: 6px 10px; color: var(--text); font-size: 12px;
   transition: border-color .2s;
 }
 .note-input::placeholder { color: var(--text3); }
@@ -816,7 +809,7 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; }
 }
 .read-later-select-input {
   width: 100%; background: var(--bg3); border: 1px solid var(--border);
-  border-radius: 8px; padding: 8px 12px; color: var(--text); font-size: 13px; outline: none;
+  border-radius: 8px; padding: 8px 12px; color: var(--text); font-size: 13px;
 }
 .read-later-select-input:focus { border-color: var(--accent); }
 .read-later-addall-modal .read-later-addall-msg {
@@ -889,7 +882,7 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; }
 }
 .form-input {
   width: 100%; background: var(--bg3); border: 1px solid var(--border);
-  border-radius: 8px; padding: 9px 12px; color: var(--text); font-size: 13px; outline: none;
+  border-radius: 8px; padding: 9px 12px; color: var(--text); font-size: 13px;
   transition: border-color .2s;
 }
 .form-input:focus { border-color: var(--accent); }
@@ -1248,7 +1241,7 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; }
 .action-row--data { flex-wrap: nowrap; }
 .action-row--data .action-btn {
   flex: 1 1 0; min-width: 0;
-  padding: 6px 6px; font-size: 12px;
+  padding: 7px 6px; font-size: 12px;
 }
 .action-row--data .action-btn .remix-icon,
 .action-row--data .action-btn > i[class^="ri-"] { font-size: 12px; margin-right: 4px; flex-shrink: 0; }
