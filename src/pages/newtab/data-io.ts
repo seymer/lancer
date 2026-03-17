@@ -3,7 +3,7 @@ import { saveData, genId } from '../../store/storage'
 import { t } from '../../i18n'
 import { ImportModeModal } from '../../components/ImportModeModal'
 
-const VALID_FAVICON_SOURCES: FaviconSource[] = ['iconhorse', 'google_s2', 'google_www']
+const VALID_FAVICON_SOURCES: FaviconSource[] = ['iconhorse', 'google_s2', 'google_www', 'favicon_is', 'favicon_im']
 const VALID_CARD_SIZES: CardSize[] = ['s', 'm', 'l']
 const VALID_ICON_STYLES: RemixIconStyle[] = ['line', 'fill']
 const VALID_LANGUAGES: LanguageSetting[] = ['auto', 'zh-CN', 'zh-TW', 'en', 'ja']

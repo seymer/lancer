@@ -68,11 +68,13 @@ export class AddCardModal {
           </div>
           <div class="favicon-source-row" id="faviconSourceSection" style="display:none">
             <span class="form-label-inline">${t('faviconSource')}</span>
-            <div class="card-size-opts favicon-source-opts">
-              <button type="button" class="card-size-btn" data-favicon-source="iconhorse">${t('faviconSourceIconHorse')}</button>
-              <button type="button" class="card-size-btn" data-favicon-source="google_s2">${t('faviconSourceGoogleS2')}</button>
-              <button type="button" class="card-size-btn" data-favicon-source="google_www">${t('faviconSourceGoogleWww')}</button>
-            </div>
+            <select class="form-input" id="faviconSourceSelect" style="padding:6px 10px;font-size:12px">
+              <option value="iconhorse">${t('faviconSourceIconHorse')}</option>
+              <option value="google_s2">${t('faviconSourceGoogleS2')}</option>
+              <option value="google_www">${t('faviconSourceGoogleWww')}</option>
+              <option value="favicon_is">${t('faviconSourceFaviconIs')}</option>
+              <option value="favicon_im">${t('faviconSourceFaviconIm')}</option>
+            </select>
             <div class="favicon-preview-row" id="faviconPreviewRow">
               <span class="form-label-inline">${t('preview')}</span>
               <div class="favicon-preview-box" id="faviconPreviewBox"><span class="icon-preview-fallback">—</span></div>
@@ -144,21 +146,17 @@ export class AddCardModal {
         } else {
           remixSection.style.display = 'none'
           faviconSection.style.display = 'block'
-          this.syncFaviconSourceButtons(overlay)
+          this.syncFaviconSourceSelect(overlay)
           this.updatePreview()
           this.updateFaviconPreview(overlay)
         }
       })
     })
 
-    overlay.querySelectorAll<HTMLButtonElement>('.favicon-source-opts .card-size-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        this.selectedFaviconSource = btn.dataset.faviconSource as FaviconSource
-        overlay.querySelectorAll('.favicon-source-opts .card-size-btn').forEach(b => b.classList.remove('active'))
-        btn.classList.add('active')
-        this.updatePreview()
-        this.updateFaviconPreview(overlay)
-      })
+    overlay.querySelector('#faviconSourceSelect')!.addEventListener('change', (e) => {
+      this.selectedFaviconSource = (e.target as HTMLSelectElement).value as FaviconSource
+      this.updatePreview()
+      this.updateFaviconPreview(overlay)
     })
 
     overlay.querySelector('#cardUrlInput')!.addEventListener('input', () => {
@@ -192,10 +190,9 @@ export class AddCardModal {
     box.innerHTML = `<span class="icon-preview-fallback">${escHtml(letter)}</span>`
   }
 
-  private syncFaviconSourceButtons(container: ParentNode): void {
-    container.querySelectorAll<HTMLButtonElement>('.favicon-source-opts .card-size-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.faviconSource === this.selectedFaviconSource)
-    })
+  private syncFaviconSourceSelect(container: ParentNode): void {
+    const sel = container.querySelector<HTMLSelectElement>('#faviconSourceSelect')
+    if (sel) sel.value = this.selectedFaviconSource
   }
 
   /** Get Logos options for current style (default grid) */
@@ -300,7 +297,7 @@ export class AddCardModal {
     } else {
       remixSection.style.display = 'none'
       faviconSection.style.display = 'block'
-      this.syncFaviconSourceButtons(this.el)
+      this.syncFaviconSourceSelect(this.el)
       this.updateFaviconPreview(this.el)
     }
     this.updatePreview()
