@@ -6,6 +6,8 @@ export interface NavItem {
   icon: IconConfig
   /** When icon.type === 'auto', favicon source for this card; falls back to settings.faviconSource */
   faviconSource?: FaviconSource
+  /** Override domain used to fetch favicon (e.g. public domain for an intranet service) */
+  faviconDomain?: string
   createdAt: number
 }
 

@@ -38,6 +38,7 @@ function sanitizeItem(raw: Partial<NavItem>): NavItem {
     icon: raw.icon && typeof raw.icon === 'object' ? raw.icon : { type: 'remix', value: 'ri-link-line', color: '#4f9cf9' },
     createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : Date.now(),
     faviconSource: VALID_FAVICON_SOURCES.includes(raw.faviconSource as FaviconSource) ? raw.faviconSource as FaviconSource : undefined,
+    faviconDomain: typeof raw.faviconDomain === 'string' && raw.faviconDomain.trim() ? raw.faviconDomain.trim() : undefined,
   }
 }
 
