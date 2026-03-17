@@ -862,6 +862,7 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; }
   z-index: 300; display: none; align-items: center; justify-content: center;
 }
 .modal-overlay.visible { display: flex; }
+.confirm-modal-overlay.visible { z-index: 350; }
 .modal {
   background: var(--bg2); border: 1px solid var(--border-h);
   border-radius: 14px; width: 420px; max-width: calc(100vw - 32px); max-height: 85vh;
