@@ -5,6 +5,9 @@ import { escHtml, sanitizeHref } from '../utils/escHtml'
 
 type OpenLinkIn = 'newTab' | 'currentTab'
 
+/** Sentinel for selection mode when source is ungrouped items */
+const UNGROUPED_ID = '__ungrouped__'
+
 export interface ReadLaterWidgetOptions {
   getOpenLinkIn: () => OpenLinkIn
   confirm: (opts: { title: string; message: string; confirmText: string; cancelText: string; danger?: boolean }) => Promise<boolean>
@@ -89,17 +92,71 @@ export class ReadLaterWidget {
     // Ungrouped
     if (this.data.ungrouped.length > 0) {
       const section = document.createElement('div')
-      section.className = 'read-later-section'
-      section.innerHTML = `<div class="read-later-section-title">${t('readLaterUngrouped')}</div>`
-      const ul = document.createElement('ul')
-      ul.className = 'read-later-items'
+      section.className = 'read-later-section read-later-ungrouped-section'
+      const isUngroupedSelectMode = this.selectionModeGroupId === UNGROUPED_ID
+      const canUngroupedSelect = this.data.ungrouped.length > 0
+      const ungroupedHeadActions = isUngroupedSelectMode
+        ? `
+          <span class="read-later-group-select-cancel" data-ungrouped role="button" tabindex="0">${t('readLaterSelectModeCancel')}</span>
+          <span class="read-later-group-move-btn" data-ungrouped role="button" tabindex="0" title="${t('readLaterMoveSelected')}"><i class="ri-arrow-right-up-line" aria-hidden="true"></i> ${t('readLaterMoveSelected')}</span>
+        `
+        : (canUngroupedSelect
+          ? `<span class="read-later-group-select-btn" data-ungrouped role="button" tabindex="0" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>`
+          : '') + `
+          <span class="read-later-group-restore" data-ungrouped role="button" tabindex="0" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-restore-remove" data-ungrouped role="button" tabindex="0" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-del" data-ungrouped role="button" tabindex="0" title="${t('delete')}"><i class="ri-close-line" aria-hidden="true"></i></span>
+        `
+      section.innerHTML = `
+        <div class="read-later-section-head read-later-ungrouped-head ${isUngroupedSelectMode ? 'is-select-mode' : ''}">
+          <span class="read-later-section-title"><i class="ri-inbox-line" aria-hidden="true"></i> ${t('readLaterUngrouped')}${isUngroupedSelectMode ? ` <span class="read-later-selected-count">(${this.selectedItemIds.size})</span>` : ''}</span>
+          <span class="read-later-group-actions">${ungroupedHeadActions}</span>
+        </div>
+        <ul class="read-later-items"></ul>
+      `
+      const ul = section.querySelector('ul')!
       this.data.ungrouped.forEach((item) => {
-        ul.appendChild(this.renderItem(item, (id) => {
-          this.data.ungrouped = this.data.ungrouped.filter((x) => x.id !== id)
-          this.persist()
-        }))
+        ul.appendChild(
+          this.renderItem(
+            item,
+            (id) => {
+              this.data.ungrouped = this.data.ungrouped.filter((x) => x.id !== id)
+              this.persist()
+            },
+            isUngroupedSelectMode ? { groupId: UNGROUPED_ID, isSelected: this.selectedItemIds.has(item.id), onToggle: () => this.toggleSelectItem(item.id) } : undefined
+          )
+        )
       })
-      section.appendChild(ul)
+      if (isUngroupedSelectMode) {
+        section.querySelector('.read-later-group-select-cancel[data-ungrouped]')!.addEventListener('click', (e) => {
+          e.stopPropagation()
+          this.exitSelectMode()
+        })
+        section.querySelector('.read-later-group-move-btn[data-ungrouped]')!.addEventListener('click', (e) => {
+          e.stopPropagation()
+          if (this.selectedItemIds.size === 0) return
+          this.showRegroupOverlay(UNGROUPED_ID)
+        })
+      } else if (canUngroupedSelect) {
+        section.querySelector('.read-later-group-select-btn[data-ungrouped]')!.addEventListener('click', (e) => {
+          e.stopPropagation()
+          this.enterSelectMode(UNGROUPED_ID)
+        })
+      }
+      if (!isUngroupedSelectMode) {
+        section.querySelector('.read-later-group-restore[data-ungrouped]')!.addEventListener('click', (e) => {
+          e.stopPropagation()
+          this.restoreUngrouped(false)
+        })
+        section.querySelector('.read-later-group-restore-remove[data-ungrouped]')!.addEventListener('click', (e) => {
+          e.stopPropagation()
+          this.restoreUngrouped(true)
+        })
+        section.querySelector('.read-later-group-del[data-ungrouped]')!.addEventListener('click', (e) => {
+          e.stopPropagation()
+          this.clearUngrouped()
+        })
+      }
       list.appendChild(section)
     }
 
@@ -204,12 +261,15 @@ export class ReadLaterWidget {
   }
 
   private showRegroupOverlay(fromGroupId: string): void {
-    const group = this.data.groups.find((g) => g.id === fromGroupId)
-    if (!group || this.selectedItemIds.size === 0) return
+    const fromUngrouped = fromGroupId === UNGROUPED_ID
+    if (!fromUngrouped) {
+      const group = this.data.groups.find((g) => g.id === fromGroupId)
+      if (!group || this.selectedItemIds.size === 0) return
+    } else if (this.selectedItemIds.size === 0) return
     this.closeRegroupOverlay()
     const overlay = document.createElement('div')
     overlay.className = 'read-later-select-overlay read-later-regroup-overlay'
-    const otherGroups = this.data.groups.filter((g) => g.id !== fromGroupId)
+    const otherGroups = fromUngrouped ? this.data.groups : this.data.groups.filter((g) => g.id !== fromGroupId)
     const otherGroupsOptions = otherGroups
       .map((g, i) => {
         const label = g.name || this.formatAddedAt(g.addedAt) || `${t('readLaterUngrouped')} ${i + 1}`
@@ -268,9 +328,13 @@ export class ReadLaterWidget {
   }
 
   private moveSelectedToNewGroup(fromGroupId: string, newGroupName?: string): void {
-    const group = this.data.groups.find((g) => g.id === fromGroupId)
-    if (!group) return
-    const toMove = group.items.filter((x) => this.selectedItemIds.has(x.id))
+    const fromUngrouped = fromGroupId === UNGROUPED_ID
+    const toMove = fromUngrouped
+      ? this.data.ungrouped.filter((x) => this.selectedItemIds.has(x.id))
+      : (() => {
+          const group = this.data.groups.find((g) => g.id === fromGroupId)
+          return group ? group.items.filter((x) => this.selectedItemIds.has(x.id)) : []
+        })()
     if (toMove.length === 0) return
     const newGroup: ReadLaterGroup = {
       id: genId(),
@@ -279,21 +343,36 @@ export class ReadLaterWidget {
       items: toMove,
     }
     this.data.groups.push(newGroup)
-    group.items = group.items.filter((x) => !this.selectedItemIds.has(x.id))
-    if (group.items.length === 0) this.data.groups = this.data.groups.filter((g) => g.id !== fromGroupId)
+    if (fromUngrouped) {
+      this.data.ungrouped = this.data.ungrouped.filter((x) => !this.selectedItemIds.has(x.id))
+    } else {
+      const group = this.data.groups.find((g) => g.id === fromGroupId)!
+      group.items = group.items.filter((x) => !this.selectedItemIds.has(x.id))
+      if (group.items.length === 0) this.data.groups = this.data.groups.filter((g) => g.id !== fromGroupId)
+    }
     this.persist()
     this.options.onToast?.(`${t('readLaterMoveToNewGroup')} ✓`)
   }
 
   private moveSelectedToGroup(fromGroupId: string, toGroupId: string): void {
-    const fromGroup = this.data.groups.find((g) => g.id === fromGroupId)
     const toGroup = this.data.groups.find((g) => g.id === toGroupId)
-    if (!fromGroup || !toGroup) return
-    const toMove = fromGroup.items.filter((x) => this.selectedItemIds.has(x.id))
+    if (!toGroup) return
+    const fromUngrouped = fromGroupId === UNGROUPED_ID
+    const toMove = fromUngrouped
+      ? this.data.ungrouped.filter((x) => this.selectedItemIds.has(x.id))
+      : (() => {
+          const fromGroup = this.data.groups.find((g) => g.id === fromGroupId)
+          return fromGroup ? fromGroup.items.filter((x) => this.selectedItemIds.has(x.id)) : []
+        })()
     if (toMove.length === 0) return
     toGroup.items.push(...toMove)
-    fromGroup.items = fromGroup.items.filter((x) => !this.selectedItemIds.has(x.id))
-    if (fromGroup.items.length === 0) this.data.groups = this.data.groups.filter((g) => g.id !== fromGroupId)
+    if (fromUngrouped) {
+      this.data.ungrouped = this.data.ungrouped.filter((x) => !this.selectedItemIds.has(x.id))
+    } else {
+      const fromGroup = this.data.groups.find((g) => g.id === fromGroupId)!
+      fromGroup.items = fromGroup.items.filter((x) => !this.selectedItemIds.has(x.id))
+      if (fromGroup.items.length === 0) this.data.groups = this.data.groups.filter((g) => g.id !== fromGroupId)
+    }
     this.persist()
     const label = toGroup.name || this.formatAddedAt(toGroup.addedAt)
     this.options.onToast?.(`${t('readLaterMoveToGroup')}: ${label} ✓`)
@@ -392,6 +471,52 @@ export class ReadLaterWidget {
     } else {
       this.options.onToast?.(`${t('readLaterRestoreKeep')}: ${label} ✓`)
     }
+  }
+
+  private async restoreUngrouped(removeAfter: boolean): Promise<void> {
+    if (this.data.ungrouped.length === 0) return
+    const urls = this.data.ungrouped.map((x) => x.url)
+    const threshold = 15
+    if (urls.length > threshold) {
+      const ok = await this.options.confirm({
+        title: t('readLaterRestore'),
+        message: t('readLaterConfirmRestoreMany', { count: String(urls.length) }),
+        confirmText: t('ok'),
+        cancelText: t('cancel'),
+      })
+      if (!ok) return
+    }
+    if (typeof chrome !== 'undefined' && chrome.tabs) {
+      for (const url of urls) {
+        await chrome.tabs.create({ url })
+      }
+    } else {
+      for (const url of urls) {
+        window.open(url, '_blank', 'noopener,noreferrer')
+      }
+    }
+    const label = t('readLaterUngrouped')
+    if (removeAfter) {
+      this.data.ungrouped = []
+      await this.persist()
+      this.options.onToast?.(`${t('readLaterRestoreAndRemove')}: ${label} ✓`)
+    } else {
+      this.options.onToast?.(`${t('readLaterRestoreKeep')}: ${label} ✓`)
+    }
+  }
+
+  private async clearUngrouped(): Promise<void> {
+    const ok = await this.options.confirm({
+      title: t('readLaterClearAll'),
+      message: t('readLaterConfirmClearUngrouped'),
+      confirmText: t('delete'),
+      cancelText: t('cancel'),
+      danger: true,
+    })
+    if (!ok) return
+    this.data.ungrouped = []
+    await this.persist()
+    this.options.onToast?.(t('readLaterClearedUngrouped'))
   }
 
   private openAddAllOverlay(): void {

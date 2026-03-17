@@ -726,6 +726,11 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; }
   font-family: var(--font-mono); font-size: 9px; color: var(--text3);
   text-transform: uppercase; letter-spacing: .1em; display: block; margin-bottom: 6px;
 }
+.read-later-ungrouped-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px;
+}
+.read-later-ungrouped-head .read-later-section-title { margin-bottom: 0; display: flex; align-items: center; gap: 6px; }
+.read-later-ungrouped-head .ri-inbox-line { font-size: 12px; }
 .read-later-items { list-style: none; margin: 0; padding: 0; }
 .read-later-items.is-collapsed { display: none; }
 .read-later-item {
@@ -768,7 +773,7 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; }
 }
 .read-later-group-move-btn .remix-icon { font-size: 12px; vertical-align: -0.1em; margin-right: 2px; }
 .read-later-section-head.is-select-mode .read-later-selected-count { color: var(--text3); font-weight: normal; }
-.read-later-item-cb { flex-shrink: 0; color: var(--text3); }
+.read-later-item-cb { flex-shrink: 0; color: var(--text3); cursor: pointer; }
 .read-later-item.is-selected .read-later-item-cb { color: var(--accent); }
 .read-later-item .read-later-link-static { color: var(--text2); cursor: pointer; }
 .read-later-regroup-new,
