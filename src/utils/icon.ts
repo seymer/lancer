@@ -34,22 +34,23 @@ export function getFaviconUrl(
   try {
     const hostname = domainOverride?.trim() || new URL(url).hostname
     const intranet = isIntranetHost(hostname)
+    const enc = encodeURIComponent(hostname)
     switch (source) {
       case 'iconhorse':
         if (intranet) return null
-        return `https://icon.horse/icon/${hostname}`
+        return `https://icon.horse/icon/${enc}`
       case 'google_s2':
         if (intranet) return null
-        return `https://s2.googleusercontent.com/s2/favicons?domain=${hostname}&sz=64`
+        return `https://s2.googleusercontent.com/s2/favicons?domain=${enc}&sz=64`
       case 'google_www':
         if (intranet) return null
-        return `https://www.google.com/s2/favicons?domain=${hostname}&sz=64`
+        return `https://www.google.com/s2/favicons?domain=${enc}&sz=64`
       case 'favicon_is':
         if (intranet) return null
-        return `https://favicon.is/${hostname}`
+        return `https://favicon.is/${enc}`
       case 'favicon_im':
         if (intranet) return null
-        return `https://favicon.im/${hostname}`
+        return `https://favicon.im/${enc}`
       default:
         return null
     }

@@ -371,11 +371,12 @@ export class AddCardModal {
       return
     }
     const iconClass = this.getSelectedRemixIcon()
+    const domainForRemix = this.getFaviconDomainValue(this.el)
     this.close({
       name, url, desc,
       icon: { type: 'remix', value: iconClass, color: randomColor() },
       faviconSource: undefined,
-      faviconDomain: undefined,
+      faviconDomain: domainForRemix,
     })
   }
 

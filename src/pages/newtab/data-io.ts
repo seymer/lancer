@@ -29,13 +29,34 @@ function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): App
   }
 }
 
+const VALID_ICON_TYPES = ['remix', 'auto', 'text'] as const
+const SAFE_UPLOAD_PREFIX = ['data:image/', 'blob:']
+
+function sanitizeIcon(raw: unknown): NavItem['icon'] {
+  const fallback = { type: 'remix' as const, value: 'ri-link-line', color: '#4f9cf9' }
+  if (!raw || typeof raw !== 'object') return fallback
+  const obj = raw as Record<string, unknown>
+  const type = obj.type as string
+  const value = typeof obj.value === 'string' ? obj.value : ''
+  const color = typeof obj.color === 'string' ? obj.color : '#4f9cf9'
+
+  if (type === 'upload') {
+    if (!SAFE_UPLOAD_PREFIX.some(p => value.startsWith(p))) return fallback
+    return { type: 'upload', value, color }
+  }
+  if ((VALID_ICON_TYPES as readonly string[]).includes(type)) {
+    return { type: type as 'remix' | 'auto' | 'text', value, color }
+  }
+  return fallback
+}
+
 function sanitizeItem(raw: Partial<NavItem>): NavItem {
   return {
     id: raw.id && typeof raw.id === 'string' ? raw.id : genId(),
     name: typeof raw.name === 'string' ? raw.name : '',
     url: typeof raw.url === 'string' ? raw.url : '',
     desc: typeof raw.desc === 'string' ? raw.desc : '',
-    icon: raw.icon && typeof raw.icon === 'object' ? raw.icon : { type: 'remix', value: 'ri-link-line', color: '#4f9cf9' },
+    icon: sanitizeIcon(raw.icon),
     createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : Date.now(),
     faviconSource: VALID_FAVICON_SOURCES.includes(raw.faviconSource as FaviconSource) ? raw.faviconSource as FaviconSource : undefined,
     faviconDomain: typeof raw.faviconDomain === 'string' && raw.faviconDomain.trim() ? raw.faviconDomain.trim() : undefined,
