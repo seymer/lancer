@@ -77,7 +77,7 @@ async function handleSettingsChange(settings: typeof appData.settings): Promise<
   const prev = appData.settings
   appData.settings = {
     ...settings,
-    sidebarOrder: [...settings.sidebarOrder],
+    sidebarOrder: [...appData.settings.sidebarOrder],
     sidebarHidden: [...(settings.sidebarHidden ?? [])],
   }
   await saveData(appData)
