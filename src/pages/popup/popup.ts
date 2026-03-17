@@ -9,19 +9,25 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const viewMain   = $<HTMLDivElement>('viewMain')
 const viewSelect = $<HTMLDivElement>('viewSelect')
 
-const tabCard    = $<HTMLDivElement>('tabCard')
-const tabFavicon = $<HTMLImageElement>('tabFavicon')
-const tabTitle   = $<HTMLDivElement>('tabTitle')
-const tabUrl     = $<HTMLDivElement>('tabUrl')
+const tabCard       = $<HTMLDivElement>('tabCard')
+const tabFaviconWrap = $<HTMLDivElement>('tabFaviconWrap')
+const tabFavicon    = $<HTMLImageElement>('tabFavicon')
+const tabTitle      = $<HTMLDivElement>('tabTitle')
+const tabUrl        = $<HTMLDivElement>('tabUrl')
+const tabCount      = $<HTMLSpanElement>('tabCount')
 
 const btnCurrent = $<HTMLButtonElement>('btnCurrent')
 const btnSelect  = $<HTMLButtonElement>('btnSelect')
 const btnAll     = $<HTMLButtonElement>('btnAll')
 const toast      = $<HTMLDivElement>('toast')
 
-const lblCurrent = $<HTMLSpanElement>('lblCurrent')
-const lblSelect  = $<HTMLSpanElement>('lblSelect')
-const lblAll     = $<HTMLSpanElement>('lblAll')
+const lblCurrent    = $<HTMLSpanElement>('lblCurrent')
+const lblCurrentSub = $<HTMLSpanElement>('lblCurrentSub')
+const lblSelect     = $<HTMLSpanElement>('lblSelect')
+const lblSelectSub  = $<HTMLSpanElement>('lblSelectSub')
+const lblAll        = $<HTMLSpanElement>('lblAll')
+const lblAllSub     = $<HTMLSpanElement>('lblAllSub')
+const lblOpenNewtab = $<HTMLSpanElement>('lblOpenNewtab')
 
 const btnBack        = $<HTMLButtonElement>('btnBack')
 const lblSelectTitle = $<HTMLSpanElement>('lblSelectTitle')
@@ -50,19 +56,33 @@ async function init() {
   document.documentElement.dataset.theme = data.settings.theme ?? 'dark'
   document.documentElement.lang = data.settings.language === 'auto' ? navigator.language : data.settings.language ?? 'en'
 
-  applyLabels()
+  await applyLabels()
   await showCurrentTab()
 }
 
-function applyLabels() {
+async function applyLabels() {
   lblCurrent.textContent = t('popupSaveCurrent')
+  lblCurrentSub.textContent = t('popupSaveCurrentSub')
   lblSelect.textContent  = t('popupSelectTabs')
+  lblSelectSub.textContent = t('popupSelectTabsSub')
   lblAll.textContent     = t('popupSaveAll')
+  lblOpenNewtab.textContent = t('popupOpenNewtab')
+
   lblSelectTitle.textContent = t('readLaterSelectTabsTitle')
   btnSelAll.textContent    = t('readLaterSelectAll')
   btnSelInvert.textContent = t('readLaterSelectInvert')
   groupNameInput.placeholder = t('readLaterGroupNamePlaceholder')
   lblSaveSelected.textContent = t('popupSaveSelected', { count: 0 })
+
+  if (typeof chrome !== 'undefined' && chrome.tabs) {
+    const tabs = await chrome.tabs.query({ currentWindow: true })
+    const validCount = tabs.filter(tab => tab.url && !isBlockedUrl(tab.url)).length
+    tabCount.textContent = t('popupTabCount', { count: validCount })
+    lblAllSub.textContent = t('popupSaveAllSub', { count: validCount })
+  } else {
+    tabCount.textContent = ''
+    lblAllSub.textContent = ''
+  }
 }
 
 async function showCurrentTab() {
@@ -84,7 +104,7 @@ async function showCurrentTab() {
     if (tab.url) {
       try {
         const u = new URL(tab.url)
-        tabUrl.textContent = u.hostname + (u.pathname !== '/' ? u.pathname : '')
+        tabUrl.textContent = u.hostname.replace(/^www\./, '')
       } catch {
         tabUrl.textContent = tab.url
       }
@@ -92,8 +112,13 @@ async function showCurrentTab() {
 
     if (tab.favIconUrl) {
       tabFavicon.src = tab.favIconUrl
+      tabFavicon.onerror = () => {
+        tabFavicon.style.display = 'none'
+        showFaviconFallback(tab.url || '')
+      }
     } else {
       tabFavicon.style.display = 'none'
+      showFaviconFallback(tab.url || '')
     }
 
     if (!isValid) {
@@ -104,6 +129,15 @@ async function showCurrentTab() {
   } catch {
     tabFavicon.style.display = 'none'
     tabTitle.textContent = '—'
+  }
+}
+
+function showFaviconFallback(url: string) {
+  try {
+    const letter = new URL(url).hostname.charAt(0).toUpperCase()
+    tabFaviconWrap.textContent = letter || '?'
+  } catch {
+    tabFaviconWrap.textContent = '?'
   }
 }
 
@@ -136,6 +170,7 @@ async function saveCurrent() {
   const icon = btnCurrent.querySelector('i')!
   icon.className = 'ri-check-line'
   lblCurrent.textContent = t('popupSaved')
+  lblCurrentSub.textContent = ''
 
   await chrome.tabs.remove(tab.id)
   setTimeout(() => window.close(), 350)
@@ -167,6 +202,7 @@ async function saveAll() {
   const icon = btnAll.querySelector('i')!
   icon.className = 'ri-check-line'
   lblAll.textContent = t('popupSaved')
+  lblAllSub.textContent = ''
 
   const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
   const newtabTabs = tabs.filter(tab => tab.url?.startsWith(newtabUrl))
@@ -288,10 +324,18 @@ function goBack() {
   viewMain.classList.remove('hidden')
 }
 
+function openNewtab() {
+  if (typeof chrome !== 'undefined' && chrome.runtime) {
+    chrome.tabs.create({ url: chrome.runtime.getURL('src/pages/newtab/index.html') })
+  }
+  window.close()
+}
+
 /* ── Events ── */
 btnCurrent.addEventListener('click', saveCurrent)
 btnAll.addEventListener('click', saveAll)
 btnSelect.addEventListener('click', openSelectView)
+$<HTMLButtonElement>('btnOpenNewtab').addEventListener('click', openNewtab)
 btnBack.addEventListener('click', goBack)
 btnSelAll.addEventListener('click', selectAll)
 btnSelInvert.addEventListener('click', invertSelection)
