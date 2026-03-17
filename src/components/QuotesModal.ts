@@ -140,15 +140,17 @@ export class QuotesModal {
       </div>
     `).join('')
 
-    list.querySelectorAll('.quote-text').forEach((el, i) => {
+    list.querySelectorAll('.quote-text').forEach((el) => {
       el.addEventListener('input', (e) => {
-        this.quotes[i].text = (e.target as HTMLTextAreaElement).value
+        const idx = parseInt((e.target as HTMLElement).closest('.quote-item')?.getAttribute('data-index') ?? '0', 10)
+        this.quotes[idx].text = (e.target as HTMLTextAreaElement).value
       })
     })
 
-    list.querySelectorAll('.quote-author').forEach((el, i) => {
+    list.querySelectorAll('.quote-author').forEach((el) => {
       el.addEventListener('input', (e) => {
-        this.quotes[i].author = (e.target as HTMLInputElement).value || undefined
+        const idx = parseInt((e.target as HTMLElement).closest('.quote-item')?.getAttribute('data-index') ?? '0', 10)
+        this.quotes[idx].author = (e.target as HTMLInputElement).value || undefined
       })
     })
 

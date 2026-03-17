@@ -48,6 +48,7 @@ export class ConfirmModal {
     okBtn.textContent = options.confirmText ?? t('ok')
     this.el.querySelector('#confirmCancelBtn')!.textContent = options.cancelText ?? t('cancel')
     okBtn.classList.toggle('btn-danger', options.danger === true)
+    this.resolve?.(false)
     this.el.classList.add('visible')
     return new Promise(resolve => { this.resolve = resolve })
   }

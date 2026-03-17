@@ -1,7 +1,7 @@
 import type { NavItem, AppSettings } from '../types'
 import { renderIconEl } from '../utils/icon'
 import { t } from '../i18n'
-import { escHtml } from '../utils/escHtml'
+import { escHtml, sanitizeHref } from '../utils/escHtml'
 
 export interface NavCardCallbacks {
   onEdit: (item: NavItem) => void
@@ -158,6 +158,8 @@ export function createNavCard(
   const openLinkIn = settings.openLinkIn ?? 'newTab'
   card.addEventListener('click', () => {
     if (activeMenu) return
+    const safe = sanitizeHref(item.url)
+    if (safe === '#') return
     if (openLinkIn === 'newTab') {
       window.open(item.url, '_blank', 'noopener,noreferrer')
     } else {

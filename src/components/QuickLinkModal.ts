@@ -1,6 +1,7 @@
 import type { QuickLink } from '../types'
 import { t } from '../i18n'
 import { matchIconFromName } from '../utils/icon'
+import { genId } from '../store/storage'
 
 export class QuickLinkModal {
   private el: HTMLElement
@@ -58,6 +59,7 @@ export class QuickLinkModal {
     nameEl.value = prefill?.name ?? ''
     urlEl.value = prefill?.url ?? ''
     iconEl.value = prefill?.icon ?? ''
+    this.resolve?.(null)
     this.el.classList.add('visible')
     setTimeout(() => nameEl.focus(), 80)
     return new Promise((resolve) => { this.resolve = resolve })
@@ -75,9 +77,9 @@ export class QuickLinkModal {
     if (!name) { nameEl.classList.add('shake'); setTimeout(() => nameEl.classList.remove('shake'), 400); return }
     if (!url) { urlEl.classList.add('shake'); setTimeout(() => urlEl.classList.remove('shake'), 400); return }
     const link: QuickLink = {
-      id: Date.now().toString(),
+      id: genId(),
       name,
-      url: url.startsWith('http') ? url : `https://${url}`,
+      url: url.startsWith('http://') || url.startsWith('https://') ? url : `https://${url}`,
       icon: icon.replace(/^ri-/, ''),
       favorite: false,
     }

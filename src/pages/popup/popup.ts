@@ -37,10 +37,17 @@ let allTabs: TabInfo[] = []
 let selectedIds = new Set<number>()
 
 /* ── Init ── */
+const BLOCKED_SCHEMES = ['chrome://', 'chrome-extension://', 'edge://', 'edge-extension://', 'about:', 'brave://']
+
+function isBlockedUrl(url: string): boolean {
+  return BLOCKED_SCHEMES.some(s => url.startsWith(s))
+}
+
 async function init() {
   const data = await loadData()
   initLocale(data.settings.language ?? 'auto')
   document.documentElement.dataset.theme = data.settings.theme ?? 'dark'
+  document.documentElement.lang = data.settings.language === 'auto' ? navigator.language : data.settings.language ?? 'en'
 
   applyLabels()
   await showCurrentTab()
@@ -70,7 +77,7 @@ async function showCurrentTab() {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
     if (!tab) return
 
-    const isValid = tab.url && !tab.url.startsWith('chrome://') && !tab.url.startsWith('chrome-extension://')
+    const isValid = tab.url && !isBlockedUrl(tab.url)
     tabTitle.textContent = tab.title || tab.url || ''
 
     if (tab.url) {
@@ -109,7 +116,7 @@ function showToast(msg: string, type: 'success' | 'error' = 'success') {
 /* ── Save current tab ── */
 async function saveCurrent() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
-  if (!tab?.id || !tab.url || tab.url.startsWith('chrome://') || tab.url.startsWith('chrome-extension://')) return
+  if (!tab?.id || !tab.url || isBlockedUrl(tab.url)) return
 
   const data = await getReadLaterData()
   const item: ReadLaterItem = {
@@ -133,7 +140,7 @@ async function saveCurrent() {
 /* ── Save all tabs ── */
 async function saveAll() {
   const tabs = await chrome.tabs.query({ currentWindow: true })
-  const valid = tabs.filter(t => t.url && !t.url.startsWith('chrome://') && !t.url.startsWith('chrome-extension://'))
+  const valid = tabs.filter(tab => tab.url && !isBlockedUrl(tab.url))
   if (valid.length === 0) {
     window.close()
     return
@@ -143,10 +150,10 @@ async function saveAll() {
   const group: ReadLaterGroup = {
     id: genId(),
     addedAt: Date.now(),
-    items: valid.map(t => ({
+    items: valid.map(tab => ({
       id: genId(),
-      url: t.url!,
-      title: t.title || t.url!,
+      url: tab.url!,
+      title: tab.title || tab.url!,
     })),
   }
   data.groups.push(group)
@@ -157,7 +164,7 @@ async function saveAll() {
   icon.className = 'ri-check-line'
   lblAll.textContent = t('popupSaved')
 
-  const ids = valid.map(t => t.id).filter((id): id is number => id != null)
+  const ids = valid.map(tab => tab.id).filter((id): id is number => id != null)
   await chrome.tabs.remove(ids)
   setTimeout(() => window.close(), 350)
 }
@@ -166,8 +173,8 @@ async function saveAll() {
 async function openSelectView() {
   const tabs = await chrome.tabs.query({ currentWindow: true })
   allTabs = tabs
-    .filter(t => t.id != null && t.url && !t.url.startsWith('chrome://') && !t.url.startsWith('chrome-extension://'))
-    .map(t => ({ id: t.id!, url: t.url!, title: t.title || t.url!, favIconUrl: t.favIconUrl }))
+    .filter(tab => tab.id != null && tab.url && !isBlockedUrl(tab.url))
+    .map(tab => ({ id: tab.id!, url: tab.url!, title: tab.title || tab.url!, favIconUrl: tab.favIconUrl }))
 
   selectedIds = new Set(allTabs.map(t => t.id))
   renderTabList()
@@ -188,7 +195,7 @@ function renderTabList() {
     li.innerHTML = `
       <span class="popup-select-cb"><i class="ri-check-line"></i></span>
       <img class="popup-select-row-favicon" width="14" height="14"
-           src="${tab.favIconUrl || ''}"
+           src="${escAttr(tab.favIconUrl || '')}"
            onerror="this.style.display='none'" alt="">
       <span class="popup-select-row-title" title="${escAttr(tab.title)}">${escHtml(tab.title)}</span>
     `
@@ -209,7 +216,7 @@ function toggleTab(id: number, row: HTMLElement) {
 }
 
 function selectAll() {
-  selectedIds = new Set(allTabs.map(t => t.id))
+  selectedIds = new Set(allTabs.map(tab => tab.id))
   tabList.querySelectorAll('.popup-select-row').forEach(r => r.classList.add('is-checked'))
   updateSaveLabel()
 }
@@ -236,7 +243,7 @@ function updateSaveLabel() {
 async function saveSelected() {
   if (selectedIds.size === 0) return
 
-  const selected = allTabs.filter(t => selectedIds.has(t.id))
+  const selected = allTabs.filter(tab => selectedIds.has(tab.id))
   const data = await getReadLaterData()
   const groupName = groupNameInput.value.trim()
 
@@ -244,10 +251,10 @@ async function saveSelected() {
     id: genId(),
     name: groupName || undefined,
     addedAt: Date.now(),
-    items: selected.map(t => ({
+    items: selected.map(tab => ({
       id: genId(),
-      url: t.url,
-      title: t.title,
+      url: tab.url,
+      title: tab.title,
     })),
   }
   data.groups.push(group)
@@ -258,7 +265,7 @@ async function saveSelected() {
   icon.className = 'ri-check-line'
   lblSaveSelected.textContent = t('popupSaved')
 
-  const ids = selected.map(t => t.id)
+  const ids = selected.map(tab => tab.id)
   await chrome.tabs.remove(ids)
   setTimeout(() => window.close(), 350)
 }
@@ -276,7 +283,7 @@ function escHtml(s: string): string {
 }
 
 function escAttr(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
 /* ── Events ── */

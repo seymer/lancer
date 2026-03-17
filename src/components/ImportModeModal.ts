@@ -48,6 +48,7 @@ export class ImportModeModal {
   }
 
   open(): Promise<ImportMode | null> {
+    this.resolve?.(null)
     this.el.classList.add('visible')
     return new Promise(resolve => { this.resolve = resolve })
   }

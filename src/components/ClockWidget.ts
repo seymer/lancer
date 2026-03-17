@@ -62,7 +62,13 @@ export class ClockWidget {
   private tick(): void {
     const settings = this.getSettings()
     this.el.style.display = settings.clockVisible ? '' : 'none'
-    const format = (settings.clockFormat === 'auto' ? '12h' : settings.clockFormat) as TimeFormat
+    let autoFormat: TimeFormat = '12h'
+    if (settings.clockFormat === 'auto') {
+      const resolved = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions() as unknown as Record<string, unknown>
+      const hc = resolved.hourCycle as string | undefined
+      if (hc === 'h23' || hc === 'h24') autoFormat = '24h'
+    }
+    const format = (settings.clockFormat === 'auto' ? autoFormat : settings.clockFormat) as TimeFormat
     const now = new Date()
     const locale = getLocale()
     const period = getGreetingPeriod(now)

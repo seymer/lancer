@@ -290,6 +290,7 @@ export class AddCardModal {
     }
     this.updatePreview()
 
+    this.resolve?.(null)
     this.el.classList.add('visible')
     setTimeout(() => nameInput.focus(), 80)
 

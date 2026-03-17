@@ -1,4 +1,4 @@
-import { loadData, saveData, getPresetGroups } from '../../store/storage'
+import { loadData, saveData, getPresetGroups, genId } from '../../store/storage'
 import { escHtml } from '../../utils/escHtml'
 import { initLocale, t, getLocale, resolveLocale } from '../../i18n'
 import { formatCalendarMini } from '../../utils/time'
@@ -75,7 +75,11 @@ init().catch(console.error)
 async function handleSettingsChange(settings: typeof appData.settings): Promise<void> {
   const langChanged = settings.language !== appData.settings.language
   const prev = appData.settings
-  appData.settings = { ...settings }
+  appData.settings = {
+    ...settings,
+    sidebarOrder: [...settings.sidebarOrder],
+    sidebarHidden: [...(settings.sidebarHidden ?? [])],
+  }
   await saveData(appData)
 
   if (langChanged) {
@@ -132,7 +136,10 @@ function initSearch(): void {
 
   searchInput.addEventListener('keydown', e => {
     if (e.key === 'Enter' && searchInput.value.trim()) {
-      window.location.href = appData.settings.searchEngine + encodeURIComponent(searchInput.value.trim())
+      const engine = appData.settings.searchEngine
+      if (/^https?:\/\//i.test(engine)) {
+        window.location.href = engine + encodeURIComponent(searchInput.value.trim())
+      }
     }
     if (e.key === 'Escape') {
       searchInput.value = ''
@@ -272,7 +279,7 @@ async function openAddCardModal(groupId: string): Promise<void> {
   const group = appData.groups.find(g => g.id === groupId)
   if (!group) return
   group.items.push({
-    id: `i_${Date.now()}`,
+    id: genId(),
     name: result.name,
     url: result.url,
     desc: result.desc,
@@ -303,7 +310,7 @@ async function addGroup(): Promise<void> {
   const name = await groupModal.open('add')
   if (!name) return
   const maxOrder = Math.max(0, ...appData.groups.map(g => g.order))
-  const newGroup: NavGroup = { id: `g_${Date.now()}`, name, collapsed: false, order: maxOrder + 1, items: [] }
+  const newGroup: NavGroup = { id: `g_${genId()}`, name, collapsed: false, order: maxOrder + 1, items: [] }
   appData.groups.push(newGroup)
   appData.groups.sort((a, b) => a.order - b.order)
   await saveData(appData)

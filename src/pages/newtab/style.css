@@ -784,7 +784,7 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; }
 .read-later-empty { font-size: 12px; color: var(--text3); margin: 0; padding: 12px 0; text-align: center; }
 
 .read-later-select-overlay {
-  position: fixed; inset: 0; background: rgba(0,0,0,.5); backdrop-filter: blur(4px);
+  position: fixed; inset: 0; background: rgba(0,0,0,.5); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
   z-index: 300; display: flex; align-items: center; justify-content: center; padding: 20px;
 }
 .read-later-select-modal {
@@ -858,7 +858,7 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; }
    ═══════════════════════════════════════════════ */
 .modal-overlay {
   position: fixed; inset: 0;
-  background: rgba(0,0,0,.6); backdrop-filter: blur(4px);
+  background: rgba(0,0,0,.6); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
   z-index: 300; display: none; align-items: center; justify-content: center;
 }
 .modal-overlay.visible { display: flex; }

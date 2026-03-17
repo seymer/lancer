@@ -1,5 +1,5 @@
-/** Weekday names for zh-CN/zh-TW (formatWeek when locale is not en/ja) */
-const WEEKS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+const WEEKS_ZH_CN = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+const WEEKS_ZH_TW = ['週日', '週一', '週二', '週三', '週四', '週五', '週六']
 
 export type TimeFormat = 'auto' | '12h' | '24h'
 
@@ -23,22 +23,25 @@ export function formatDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-/** Weekday: use Intl for en/ja, else Chinese WEEKS */
+/** Weekday: use Intl for en/ja, Traditional Chinese for zh-TW, Simplified for zh-CN */
 export function formatWeek(d: Date, locale?: string): string {
   if (locale === 'en') return new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(d)
   if (locale === 'ja') return new Intl.DateTimeFormat('ja-JP', { weekday: 'short' }).format(d)
-  return WEEKS[d.getDay()]
+  if (locale === 'zh-TW') return WEEKS_ZH_TW[d.getDay()]
+  return WEEKS_ZH_CN[d.getDay()]
 }
 
 export function getWeekNumber(d: Date): number {
+  const day = new Date(d.getFullYear(), d.getMonth(), d.getDate())
   const jan1 = new Date(d.getFullYear(), 0, 1)
-  return Math.ceil(((d.getTime() - jan1.getTime()) / 86400000 + jan1.getDay() + 1) / 7)
+  return Math.ceil(((day.getTime() - jan1.getTime()) / 86400000 + jan1.getDay() + 1) / 7)
 }
 
 /** Day of year, 1–366 */
 export function getDayOfYear(d: Date): number {
+  const day = new Date(d.getFullYear(), d.getMonth(), d.getDate())
   const jan1 = new Date(d.getFullYear(), 0, 1)
-  return Math.ceil(((d.getTime() - jan1.getTime()) / 86400000) + 1)
+  return Math.floor((day.getTime() - jan1.getTime()) / 86400000) + 1
 }
 
 /** Total days in year (365 or 366) */
@@ -66,7 +69,7 @@ export function getGreetingPeriod(d: Date): 'morning' | 'afternoon' | 'evening' 
 /** Short date for top bar (zh: "M月D日 周X"; en/ja: Intl short) */
 export function formatCalendarMini(d: Date, lang: string): string {
   if (lang === 'zh-CN' || lang === 'zh-TW') {
-    const week = WEEKS[d.getDay()]
+    const week = lang === 'zh-TW' ? WEEKS_ZH_TW[d.getDay()] : WEEKS_ZH_CN[d.getDay()]
     return `${d.getMonth() + 1}月${d.getDate()}日 ${week}`
   }
   const locale = lang === 'en' ? 'en-US' : lang === 'ja' ? 'ja-JP' : 'zh-CN'
