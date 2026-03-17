@@ -29,8 +29,10 @@ function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): App
   }
 }
 
-const VALID_ICON_TYPES = ['remix', 'auto', 'text'] as const
 const SAFE_UPLOAD_PREFIX = ['data:image/', 'blob:']
+
+const SAFE_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/
+const SAFE_REMIX_RE = /^ri-[a-z0-9-]+$/
 
 function sanitizeIcon(raw: unknown): NavItem['icon'] {
   const fallback = { type: 'remix' as const, value: 'ri-link-line', color: '#4f9cf9' }
@@ -38,14 +40,18 @@ function sanitizeIcon(raw: unknown): NavItem['icon'] {
   const obj = raw as Record<string, unknown>
   const type = obj.type as string
   const value = typeof obj.value === 'string' ? obj.value : ''
-  const color = typeof obj.color === 'string' ? obj.color : '#4f9cf9'
+  const color = typeof obj.color === 'string' && SAFE_COLOR_RE.test(obj.color as string) ? obj.color as string : '#4f9cf9'
 
   if (type === 'upload') {
     if (!SAFE_UPLOAD_PREFIX.some(p => value.startsWith(p))) return fallback
     return { type: 'upload', value, color }
   }
-  if ((VALID_ICON_TYPES as readonly string[]).includes(type)) {
-    return { type: type as 'remix' | 'auto' | 'text', value, color }
+  if (type === 'remix') {
+    const safeValue = SAFE_REMIX_RE.test(value) ? value : fallback.value
+    return { type: 'remix', value: safeValue, color }
+  }
+  if (type === 'auto' || type === 'text') {
+    return { type, value: value.slice(0, 4), color }
   }
   return fallback
 }

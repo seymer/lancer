@@ -62,6 +62,10 @@ function isBlockedUrl(url: string): boolean {
   return BLOCKED_SCHEMES.some(s => url.startsWith(s))
 }
 
+function isSafeUrl(url: string): boolean {
+  return /^https?:\/\//i.test(url)
+}
+
 async function init() {
   const data = await loadData()
   initLocale(data.settings.language ?? 'auto')
@@ -205,10 +209,10 @@ async function restoreLast() {
 
   if (last.type === 'group') {
     for (const item of last.group.items) {
-      await chrome.tabs.create({ url: item.url, active: false })
+      if (isSafeUrl(item.url)) await chrome.tabs.create({ url: item.url, active: false })
     }
   } else {
-    await chrome.tabs.create({ url: last.item.url, active: false })
+    if (isSafeUrl(last.item.url)) await chrome.tabs.create({ url: last.item.url, active: false })
   }
 
   btnRestore.classList.add('is-success')

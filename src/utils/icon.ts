@@ -442,8 +442,9 @@ export function renderIconEl(
     }
   }
 
-  if (!noBg && displayColor) container.style.background = displayColor + '22'
-  if (displayColor) container.style.color = displayColor
+  const safeColor = displayColor && /^#[0-9a-fA-F]{3,8}$/.test(displayColor) ? displayColor : null
+  if (!noBg && safeColor) container.style.background = safeColor + '22'
+  if (safeColor) container.style.color = safeColor
 
   if (icon.type === 'remix') {
     const style = opts?.iconStyle ?? 'line'

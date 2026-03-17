@@ -277,17 +277,6 @@ body.quick-links-hidden .main { padding-top: 68px !important; }
 }
 .quick-links-dropdown button:hover { background: var(--bg3); }
 
-.quick-link-ctxmenu {
-  position: fixed; z-index: 1000;
-  min-width: 100px; padding: 4px;
-  background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0,0,0,.2);
-}
-.quick-link-ctxmenu button {
-  display: block; width: 100%; padding: 8px 12px; border: none; border-radius: 6px;
-  background: none; color: var(--text); font-size: 13px; text-align: left; cursor: pointer;
-}
-.quick-link-ctxmenu button:hover { background: var(--bg3); color: var(--red); }
 
 /* ═══════════════════════════════════════════════
    MAIN LAYOUT
@@ -420,24 +409,6 @@ body.quick-links-hidden .main { padding-top: 68px !important; }
   cursor: pointer;
 }
 [data-theme="dark"] .nav-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.25) inset; }
-.nav-card.dragging { opacity: 0.5; }
-.nav-card[draggable="true"] { cursor: grab; }
-.nav-card[draggable="true"]:active { cursor: grabbing; }
-.cards-grid.drop-target { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 6px; }
-
-/* 拖动时的插入占位：虚线格，占一格让相邻卡片补位 */
-.card-drop-placeholder {
-  min-height: 120px;
-  border: 2px dashed var(--accent);
-  border-radius: 6px;
-  background: var(--bg2);
-  opacity: 0.6;
-  pointer-events: none;
-  transition: all 0.18s cubic-bezier(0.2, 0, 0.2, 1);
-}
-[data-card-size="s"] .card-drop-placeholder { min-height: 96px; border-radius: 4px; }
-[data-card-size="l"] .card-drop-placeholder { min-height: 140px; border-radius: 8px; }
-
 /* SortableJS */
 .sortable-ghost { opacity: 0.4; }
 .sortable-chosen { cursor: grabbing !important; }
