@@ -1,6 +1,6 @@
 # Privacy Policy — Lancer New Tab Extension
 
-**Last updated:** [Add date, e.g. March 2025]
+**Last updated:** March 2026
 
 ## Summary
 

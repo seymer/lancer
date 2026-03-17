@@ -68,7 +68,13 @@ async function init(): Promise<void> {
   }
 }
 
-init().catch(console.error)
+init().catch(err => {
+  console.error(err)
+  const area = document.getElementById('groupsArea')
+  if (area) {
+    area.innerHTML = `<div class="empty-state"><p>Failed to load. Please refresh the page.</p></div>`
+  }
+})
 
 // ── Settings ──────────────────────────────────────────────────────
 
@@ -366,7 +372,10 @@ function renderQuickLinksBar(): void {
 
 function updateUILocale(): void {
   const searchInput = document.getElementById('searchInput') as HTMLInputElement
-  if (searchInput) searchInput.placeholder = t('searchPlaceholder')
+  if (searchInput) {
+    searchInput.placeholder = t('searchPlaceholder')
+    searchInput.setAttribute('aria-label', t('searchAriaLabel'))
+  }
   const addGroupBtn = document.getElementById('addGroupBtn')
   if (addGroupBtn) addGroupBtn.innerHTML = `<i class="ri-add-line" aria-hidden="true"></i> ${t('newGroup')}`
   const settingsBtn = document.getElementById('settingsBtn')

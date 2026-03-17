@@ -1,7 +1,7 @@
 import type { NavItem, AppSettings, FaviconSource } from '../types'
 import { randomColor, REMIX_ICON_OPTIONS, DEFAULT_REMIX_ICON, matchIconFromName, filterIconsBySearch, preloadFullIcons, getRemixClassForStyle, isDefaultChromeIcon } from '../utils/icon'
 import { t } from '../i18n'
-import { escHtml } from '../utils/escHtml'
+import { escHtml, escAttr } from '../utils/escHtml'
 
 type Mode = 'add' | 'edit'
 type IconStyle = 'line' | 'fill'
@@ -247,7 +247,7 @@ export class AddCardModal {
       preview.innerHTML = `<span class="icon-preview-fallback">${escHtml(letter)}</span>`
       return
     }
-    preview.innerHTML = `<i class="remix-icon ${cls}" aria-hidden="true"></i>`
+    preview.innerHTML = `<i class="remix-icon ${escAttr(cls)}" aria-hidden="true"></i>`
   }
 
   open(mode: Mode, prefill?: Partial<NavItem>): Promise<ModalResult | null> {

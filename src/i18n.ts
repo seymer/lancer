@@ -204,6 +204,8 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     popupNoneSelected: '未选择标签页',
     popupTabPreview: '标签页预览',
     popupExtensionOnly: '仅在扩展环境中可用',
+    dragToReorder: '拖动排序：{name}',
+    searchAriaLabel: '搜索导航',
   },
   // zh-TW: same key structure as zh-CN
   'zh-TW': {
@@ -394,6 +396,8 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     popupNoneSelected: '未選擇分頁',
     popupTabPreview: '分頁預覽',
     popupExtensionOnly: '僅在擴充功能環境中可用',
+    dragToReorder: '拖動排序：{name}',
+    searchAriaLabel: '搜尋導航',
   },
   en: {
     confirm: 'Confirm',
@@ -583,6 +587,8 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     popupNoneSelected: 'No tabs selected',
     popupTabPreview: 'Tab preview',
     popupExtensionOnly: 'Available in extension context',
+    dragToReorder: 'Drag to reorder: {name}',
+    searchAriaLabel: 'Search navigation',
   },
   ja: {
     confirm: '確認',
@@ -772,6 +778,8 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     popupNoneSelected: 'タブ未選択',
     popupTabPreview: 'タブプレビュー',
     popupExtensionOnly: '拡張機能のみ利用可能',
+    dragToReorder: '並べ替え：{name}',
+    searchAriaLabel: 'ナビゲーション検索',
   },
 }
 

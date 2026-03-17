@@ -1,4 +1,4 @@
-import type { AppData, AppSettings, NavItem, FaviconSource, CardSize, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId } from '../../types'
+import type { AppData, AppSettings, NavItem, IconConfig, FaviconSource, CardSize, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId } from '../../types'
 import { saveData, genId } from '../../store/storage'
 import { t } from '../../i18n'
 import { ImportModeModal } from '../../components/ImportModeModal'
@@ -29,13 +29,29 @@ function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): App
   }
 }
 
+const VALID_ICON_TYPES = ['remix', 'auto', 'upload', 'text'] as const
+const HEX_COLOR_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
+const REMIX_CLASS_RE = /^ri-[\w-]+$/
+
+function sanitizeIconConfig(raw: unknown): IconConfig {
+  const fallback: IconConfig = { type: 'remix', value: 'ri-link-line', color: '#4f9cf9' }
+  if (!raw || typeof raw !== 'object') return fallback
+  const obj = raw as Record<string, unknown>
+  const type = VALID_ICON_TYPES.includes(obj.type as IconConfig['type']) ? obj.type as IconConfig['type'] : 'remix'
+  let value = typeof obj.value === 'string' ? obj.value : ''
+  if (type === 'remix' && !REMIX_CLASS_RE.test(value)) value = 'ri-link-line'
+  if (type === 'text') value = value.slice(0, 2)
+  const color = typeof obj.color === 'string' && HEX_COLOR_RE.test(obj.color) ? obj.color : '#4f9cf9'
+  return { type, value, color }
+}
+
 function sanitizeItem(raw: Partial<NavItem>): NavItem {
   return {
     id: raw.id && typeof raw.id === 'string' ? raw.id : genId(),
     name: typeof raw.name === 'string' ? raw.name : '',
     url: typeof raw.url === 'string' ? raw.url : '',
     desc: typeof raw.desc === 'string' ? raw.desc : '',
-    icon: raw.icon && typeof raw.icon === 'object' ? raw.icon : { type: 'remix', value: 'ri-link-line', color: '#4f9cf9' },
+    icon: sanitizeIconConfig(raw.icon),
     createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : Date.now(),
     faviconSource: VALID_FAVICON_SOURCES.includes(raw.faviconSource as FaviconSource) ? raw.faviconSource as FaviconSource : undefined,
   }

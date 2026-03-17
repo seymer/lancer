@@ -1,7 +1,7 @@
 import type { QuickLink, OpenLinkIn, AppSettings } from '../types'
 import { getQuickLinks, saveQuickLinks, getQuickLinksMode, saveQuickLinksMode, getQuickLinksEditMode, saveQuickLinksEditMode } from '../store/storage'
 import { t } from '../i18n'
-import { escHtml as escapeHtml, sanitizeHref } from '../utils/escHtml'
+import { escHtml as escapeHtml, escAttr, sanitizeHref } from '../utils/escHtml'
 import { getRemixClassForStyle } from '../utils/icon'
 import { QuickLinkModal } from './QuickLinkModal'
 import Sortable from 'sortablejs'
@@ -61,7 +61,7 @@ export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?
         ${editMode ? `<button type="button" class="quick-link-remove" data-id="${escapeHtml(link.id)}" aria-label="${t('delete')}" title="${t('delete')}"><i class="remix-icon ri-close-line"></i></button>
         <span class="quick-link-drag-handle" data-id="${escapeHtml(link.id)}" title="${t('quickLinkDrag')}" aria-label="${t('quickLinkDrag')}"><i class="remix-icon ri-draggable-2-line"></i></span>` : ''}
         <a href="${sanitizeHref(link.url)}" class="quick-link" data-id="${escapeHtml(link.id)}" title="${escapeHtml(link.name)}" ${openLinkIn === 'newTab' ? 'target="_blank" rel="noopener noreferrer"' : ''}>
-          <i class="remix-icon ${iconClass}"></i>
+          <i class="remix-icon ${escAttr(iconClass)}"></i>
           <span>${escapeHtml(link.name)}</span>
         </a>
       </span>
