@@ -60,8 +60,10 @@ export function createGroupBlock(
   })
 
   // Grid
+  const gridWrap = document.createElement('div')
+  gridWrap.className = `cards-grid-wrap${group.collapsed ? ' collapsed' : ''}`
   const grid = document.createElement('div')
-  grid.className = `cards-grid${group.collapsed ? ' collapsed' : ''}`
+  grid.className = 'cards-grid'
   grid.id = `grid_${group.id}`
   grid.dataset.groupId = group.id
 
@@ -95,8 +97,9 @@ export function createGroupBlock(
     })
   }
 
+  gridWrap.appendChild(grid)
   block.appendChild(header)
-  block.appendChild(grid)
+  block.appendChild(gridWrap)
   return block
 }
 

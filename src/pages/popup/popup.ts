@@ -1,6 +1,7 @@
 import type { ReadLaterGroup, ReadLaterItem } from '../../types'
 import { genId, getReadLaterData, saveReadLaterData, loadData } from '../../store/storage'
 import { initLocale, t } from '../../i18n'
+import { escHtml, escAttr } from '../../utils/escHtml'
 
 /* ── DOM refs ── */
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -67,8 +68,8 @@ function applyLabels() {
 async function showCurrentTab() {
   if (typeof chrome === 'undefined' || !chrome.tabs) {
     tabFavicon.style.display = 'none'
-    tabTitle.textContent = 'Tab preview'
-    tabUrl.textContent = 'available in extension context'
+    tabTitle.textContent = t('popupTabPreview')
+    tabUrl.textContent = t('popupExtensionOnly')
     tabCard.classList.add('is-invalid')
     btnCurrent.classList.add('is-disabled')
     return
@@ -285,17 +286,6 @@ async function saveSelected() {
 function goBack() {
   viewSelect.classList.add('hidden')
   viewMain.classList.remove('hidden')
-}
-
-/* ── Helpers ── */
-function escHtml(s: string): string {
-  const d = document.createElement('div')
-  d.textContent = s
-  return d.innerHTML
-}
-
-function escAttr(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
 /* ── Events ── */

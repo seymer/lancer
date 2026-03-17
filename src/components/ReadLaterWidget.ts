@@ -27,12 +27,17 @@ export class ReadLaterWidget {
   private selectionModeGroupId: string | null = null
   /** Selected item ids */
   private selectedItemIds = new Set<string>()
+  private unsubscribeStorage: () => void = () => {}
 
   constructor(options: ReadLaterWidgetOptions) {
     this.options = options
     this.el = this.build()
     this.load()
-    subscribeReadLaterStorage(() => this.load())
+    this.unsubscribeStorage = subscribeReadLaterStorage(() => this.load())
+  }
+
+  destroy(): void {
+    this.unsubscribeStorage()
   }
 
   private build(): HTMLElement {
@@ -68,8 +73,7 @@ export class ReadLaterWidget {
   }
 
   private openUrl(url: string): void {
-    const safe = sanitizeHref(url)
-    if (safe === '#') return
+    if (!ReadLaterWidget.isSafeUrl(url)) return
     const mode = this.options.getOpenLinkIn()
     if (mode === 'newTab') window.open(url, '_blank', 'noopener,noreferrer')
     else window.location.href = url
@@ -414,6 +418,19 @@ export class ReadLaterWidget {
     return li
   }
 
+  private static isSafeUrl(url: string): boolean {
+    return sanitizeHref(url) !== '#'
+  }
+
+  private async openUrls(urls: string[]): Promise<void> {
+    const safe = urls.filter(u => ReadLaterWidget.isSafeUrl(u))
+    if (typeof chrome !== 'undefined' && chrome.tabs) {
+      for (const url of safe) await chrome.tabs.create({ url })
+    } else {
+      for (const url of safe) window.open(url, '_blank', 'noopener,noreferrer')
+    }
+  }
+
   private async restoreAll(): Promise<void> {
     const urls: string[] = [
       ...this.data.ungrouped.map((x) => x.url),
@@ -427,15 +444,7 @@ export class ReadLaterWidget {
       cancelText: t('cancel'),
     })
     if (!ok) return
-    if (typeof chrome !== 'undefined' && chrome.tabs) {
-      for (const url of urls) {
-        await chrome.tabs.create({ url })
-      }
-    } else {
-      for (const url of urls) {
-        window.open(url, '_blank', 'noopener,noreferrer')
-      }
-    }
+    await this.openUrls(urls)
     this.data = { ungrouped: [], groups: [] }
     await this.persist()
     this.options.onToast?.(`${t('readLaterRestoreAll')} ✓`)
@@ -455,15 +464,7 @@ export class ReadLaterWidget {
       })
       if (!ok) return
     }
-    if (typeof chrome !== 'undefined' && chrome.tabs) {
-      for (const url of urls) {
-        await chrome.tabs.create({ url })
-      }
-    } else {
-      for (const url of urls) {
-        window.open(url, '_blank', 'noopener,noreferrer')
-      }
-    }
+    await this.openUrls(urls)
     const label = group.name || this.formatAddedAt(group.addedAt)
     if (removeAfter) {
       this.data.groups = this.data.groups.filter((g) => g.id !== groupId)
@@ -487,15 +488,7 @@ export class ReadLaterWidget {
       })
       if (!ok) return
     }
-    if (typeof chrome !== 'undefined' && chrome.tabs) {
-      for (const url of urls) {
-        await chrome.tabs.create({ url })
-      }
-    } else {
-      for (const url of urls) {
-        window.open(url, '_blank', 'noopener,noreferrer')
-      }
-    }
+    await this.openUrls(urls)
     const label = t('readLaterUngrouped')
     if (removeAfter) {
       this.data.ungrouped = []
@@ -623,7 +616,7 @@ export class ReadLaterWidget {
   private openSelectTabs(): void {
     if (typeof chrome === 'undefined' || !chrome.tabs) return
     chrome.tabs.query({ currentWindow: true }, (tabs) => {
-      const valid = tabs.filter((t) => t.url && !t.url.startsWith('chrome://'))
+      const valid = tabs.filter((t) => t.url && !ReadLaterWidget.BLOCKED_SCHEMES.some(s => t.url!.startsWith(s)))
       if (valid.length === 0) return
       this.showSelectTabsOverlay(valid as { id?: number; url: string; title?: string }[])
     })

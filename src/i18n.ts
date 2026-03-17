@@ -202,6 +202,8 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     popupTabCount: '{count} 个标签页',
     popupSaveSelected: '保存所选 ({count})',
     popupNoneSelected: '未选择标签页',
+    popupTabPreview: '标签页预览',
+    popupExtensionOnly: '仅在扩展环境中可用',
   },
   // zh-TW: same key structure as zh-CN
   'zh-TW': {
@@ -311,9 +313,9 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     clockWeekNumLabel: '週次',
     clockDayOfYear: '今年第幾天',
     clockYearProgress: '年度進度',
-    clockGreetingMorning: '早上好',
-    clockGreetingAfternoon: '下午好',
-    clockGreetingEvening: '晚上好',
+    clockGreetingMorning: '早安',
+    clockGreetingAfternoon: '午安',
+    clockGreetingEvening: '晚安',
     clockGreetingNight: '夜深了',
     bookmarkPickTitle: '今日推薦',
     bookmarkPickChooseFolder: '選擇資料夾',
@@ -390,6 +392,8 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     popupTabCount: '{count} 個分頁',
     popupSaveSelected: '儲存所選 ({count})',
     popupNoneSelected: '未選擇分頁',
+    popupTabPreview: '分頁預覽',
+    popupExtensionOnly: '僅在擴充功能環境中可用',
   },
   en: {
     confirm: 'Confirm',
@@ -577,6 +581,8 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     popupTabCount: '{count} tabs',
     popupSaveSelected: 'Save selected ({count})',
     popupNoneSelected: 'No tabs selected',
+    popupTabPreview: 'Tab preview',
+    popupExtensionOnly: 'Available in extension context',
   },
   ja: {
     confirm: '確認',
@@ -764,6 +770,8 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     popupTabCount: '{count} タブ',
     popupSaveSelected: '選択を保存 ({count})',
     popupNoneSelected: 'タブ未選択',
+    popupTabPreview: 'タブプレビュー',
+    popupExtensionOnly: '拡張機能のみ利用可能',
   },
 }
 

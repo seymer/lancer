@@ -1,7 +1,33 @@
-import type { AppData, NavItem } from '../../types'
+import type { AppData, AppSettings, NavItem, FaviconSource, CardSize, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId } from '../../types'
 import { saveData, genId } from '../../store/storage'
 import { t } from '../../i18n'
 import { ImportModeModal } from '../../components/ImportModeModal'
+
+const VALID_FAVICON_SOURCES: FaviconSource[] = ['iconhorse', 'google_s2', 'google_www']
+const VALID_CARD_SIZES: CardSize[] = ['s', 'm', 'l']
+const VALID_ICON_STYLES: RemixIconStyle[] = ['line', 'fill']
+const VALID_LANGUAGES: LanguageSetting[] = ['auto', 'zh-CN', 'zh-TW', 'en', 'ja']
+const VALID_OPEN_LINK: OpenLinkIn[] = ['newTab', 'currentTab']
+const VALID_CLOCK_FORMATS: ClockFormat[] = ['auto', '12h', '24h']
+const VALID_THEMES = ['dark', 'light'] as const
+const VALID_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater']
+
+function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): AppSettings {
+  return {
+    searchEngine: typeof raw.searchEngine === 'string' && /^https?:\/\//i.test(raw.searchEngine) ? raw.searchEngine : defaults.searchEngine,
+    faviconSource: VALID_FAVICON_SOURCES.includes(raw.faviconSource as FaviconSource) ? raw.faviconSource as FaviconSource : defaults.faviconSource,
+    theme: VALID_THEMES.includes(raw.theme as 'dark' | 'light') ? raw.theme as 'dark' | 'light' : defaults.theme,
+    gridBg: typeof raw.gridBg === 'boolean' ? raw.gridBg : defaults.gridBg,
+    cardSize: VALID_CARD_SIZES.includes(raw.cardSize as CardSize) ? raw.cardSize as CardSize : defaults.cardSize,
+    iconStyle: VALID_ICON_STYLES.includes(raw.iconStyle as RemixIconStyle) ? raw.iconStyle as RemixIconStyle : defaults.iconStyle,
+    language: VALID_LANGUAGES.includes(raw.language as LanguageSetting) ? raw.language as LanguageSetting : defaults.language,
+    openLinkIn: VALID_OPEN_LINK.includes(raw.openLinkIn as OpenLinkIn) ? raw.openLinkIn as OpenLinkIn : defaults.openLinkIn,
+    clockVisible: typeof raw.clockVisible === 'boolean' ? raw.clockVisible : defaults.clockVisible,
+    clockFormat: VALID_CLOCK_FORMATS.includes(raw.clockFormat as ClockFormat) ? raw.clockFormat as ClockFormat : defaults.clockFormat,
+    sidebarOrder: Array.isArray(raw.sidebarOrder) ? raw.sidebarOrder.filter((id): id is SidebarWidgetId => VALID_WIDGET_IDS.includes(id as SidebarWidgetId)) : defaults.sidebarOrder,
+    sidebarHidden: Array.isArray(raw.sidebarHidden) ? raw.sidebarHidden.filter((id): id is SidebarWidgetId => VALID_WIDGET_IDS.includes(id as SidebarWidgetId)) : defaults.sidebarHidden,
+  }
+}
 
 function sanitizeItem(raw: Partial<NavItem>): NavItem {
   return {
@@ -11,7 +37,7 @@ function sanitizeItem(raw: Partial<NavItem>): NavItem {
     desc: typeof raw.desc === 'string' ? raw.desc : '',
     icon: raw.icon && typeof raw.icon === 'object' ? raw.icon : { type: 'remix', value: 'ri-link-line', color: '#4f9cf9' },
     createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : Date.now(),
-    faviconSource: raw.faviconSource,
+    faviconSource: VALID_FAVICON_SOURCES.includes(raw.faviconSource as FaviconSource) ? raw.faviconSource as FaviconSource : undefined,
   }
 }
 
@@ -54,7 +80,7 @@ export async function importData(deps: DataIODeps): Promise<void> {
       if (mode === 'overwrite') {
         newData = {
           version: imported.version ?? appData.version,
-          settings: { ...appData.settings, ...imported.settings },
+          settings: sanitizeSettings(imported.settings ?? {}, appData.settings),
           groups: imported.groups.map(g => ({
             id: g.id ?? `g_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             name: g.name ?? '',
