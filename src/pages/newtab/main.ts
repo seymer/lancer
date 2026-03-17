@@ -192,21 +192,19 @@ function initKeyboardShortcuts(): void {
 
 // ── Render ─────────────────────────────────────────────────────────
 
-function cardDeleteCallback(item: NavItem): Promise<void> {
-  return (async () => {
-    const ok = await confirmModal.open({
-      title: t('delete'),
-      message: t('deleteCardConfirm', { name: item.name }),
-      confirmText: t('delete'),
-      cancelText: t('cancel'),
-      danger: true,
-    })
-    if (!ok) return
-    appData.groups.forEach(g => { g.items = g.items.filter(x => x.id !== item.id) })
-    await saveData(appData)
-    renderGroups()
-    showToast(t('toastDeleted', { name: item.name }))
-  })()
+async function cardDeleteCallback(item: NavItem): Promise<void> {
+  const ok = await confirmModal.open({
+    title: t('delete'),
+    message: t('deleteCardConfirm', { name: item.name }),
+    confirmText: t('delete'),
+    cancelText: t('cancel'),
+    danger: true,
+  })
+  if (!ok) return
+  appData.groups.forEach(g => { g.items = g.items.filter(x => x.id !== item.id) })
+  await saveData(appData)
+  renderGroups()
+  showToast(t('toastDeleted', { name: item.name }))
 }
 
 function renderGroups(): void {
@@ -231,7 +229,7 @@ function toggleGroupCollapse(groupId: string): void {
   const g = appData.groups.find(x => x.id === groupId)
   if (!g) return
   g.collapsed = !g.collapsed
-  saveData(appData)
+  saveData(appData).catch(() => { /* storage write failed silently */ })
   const block = document.querySelector(`[data-group-id="${groupId}"]`)
   if (!block) return
   block.querySelector('.group-collapse-btn')?.classList.toggle('collapsed', g.collapsed)
