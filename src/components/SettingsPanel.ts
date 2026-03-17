@@ -1,4 +1,4 @@
-import type { AppSettings, CardSize, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId } from '../types'
+import type { AppSettings, CardSize, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId, FaviconSource } from '../types'
 import { t } from '../i18n'
 import { getQuickLinksMode, saveQuickLinksMode } from '../store/storage'
 
@@ -120,6 +120,16 @@ export class SettingsPanel {
           </div>
         </div>
         <div class="settings-row">
+          <span class="settings-row-label">${t('faviconSource')}</span>
+          <select class="form-input" id="faviconSourceSelect" style="padding:6px 10px;font-size:12px">
+            <option value="iconhorse" ${this.settings.faviconSource === 'iconhorse' ? 'selected' : ''}>${t('faviconSourceIconHorse')}</option>
+            <option value="google_s2" ${this.settings.faviconSource === 'google_s2' ? 'selected' : ''}>${t('faviconSourceGoogleS2')}</option>
+            <option value="google_www" ${this.settings.faviconSource === 'google_www' ? 'selected' : ''}>${t('faviconSourceGoogleWww')}</option>
+            <option value="favicon_is" ${this.settings.faviconSource === 'favicon_is' ? 'selected' : ''}>${t('faviconSourceFaviconIs')}</option>
+            <option value="favicon_im" ${this.settings.faviconSource === 'favicon_im' ? 'selected' : ''}>${t('faviconSourceFaviconIm')}</option>
+          </select>
+        </div>
+        <div class="settings-row">
           <span class="settings-row-label">${t('language')}</span>
           <select class="form-input" id="languageSelect" style="padding:6px 10px;font-size:12px">
             <option value="auto" ${lang === 'auto' ? 'selected' : ''}>${t('languageAuto')}</option>
@@ -228,6 +238,10 @@ export class SettingsPanel {
         this.settings.iconStyle = btn.dataset.iconStyle as RemixIconStyle
         this.cbs.onSettingsChange(this.settings)
       })
+    })
+    panel.querySelector('#faviconSourceSelect')!.addEventListener('change', (e) => {
+      this.settings.faviconSource = (e.target as HTMLSelectElement).value as FaviconSource
+      this.cbs.onSettingsChange(this.settings)
     })
     panel.querySelectorAll<HTMLButtonElement>('.card-size-btn[data-open-link]').forEach(btn => {
       btn.addEventListener('click', () => {

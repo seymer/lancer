@@ -42,6 +42,12 @@ export function getFaviconUrl(
       case 'google_www':
         if (intranet) return null
         return `https://www.google.com/s2/favicons?domain=${hostname}&sz=64`
+      case 'favicon_is':
+        if (intranet) return null
+        return `https://favicon.is/${hostname}`
+      case 'favicon_im':
+        if (intranet) return null
+        return `https://favicon.im/${hostname}`
       default:
         return null
     }

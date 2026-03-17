@@ -34,9 +34,11 @@ export type OpenLinkIn = 'newTab' | 'currentTab'
 
 /** Logo source for card auto icon (only when icon type is auto) */
 export type FaviconSource =
-  | 'iconhorse'   // https://icon.horse/icon/{domain}
-  | 'google_s2'   // https://s2.googleusercontent.com/s2/favicons?domain=...
-  | 'google_www'  // https://www.google.com/s2/favicons?domain=...
+  | 'iconhorse'    // https://icon.horse/icon/{domain}
+  | 'google_s2'    // https://s2.googleusercontent.com/s2/favicons?domain=...
+  | 'google_www'   // https://www.google.com/s2/favicons?domain=...
+  | 'favicon_is'   // https://favicon.is/{domain}
+  | 'favicon_im'   // https://favicon.im/{domain}
 
 /** Clock format: auto (en-US) / 12h / 24h */
 export type ClockFormat = 'auto' | '12h' | '24h'

@@ -90,7 +90,8 @@ async function handleSettingsChange(settings: typeof appData.settings): Promise<
   }
 
   const appearanceChanged = prev.theme !== settings.theme || prev.gridBg !== settings.gridBg ||
-    prev.cardSize !== settings.cardSize || prev.iconStyle !== settings.iconStyle
+    prev.cardSize !== settings.cardSize || prev.iconStyle !== settings.iconStyle ||
+    prev.faviconSource !== settings.faviconSource
   if (appearanceChanged) { applyTheme(); renderGroups() }
   if (prev.openLinkIn !== settings.openLinkIn) renderQuickLinksBar()
   if (prev.clockVisible !== settings.clockVisible ||
