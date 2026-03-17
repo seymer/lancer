@@ -78,6 +78,10 @@ export function createGroupBlock(
       ghostClass: 'sortable-ghost',
       chosenClass: 'sortable-chosen',
       dragClass: 'sortable-drag',
+      onMove(evt: unknown) {
+        const dragged = (evt as { dragged?: HTMLElement }).dragged
+        return dragged?.classList?.contains('nav-card') ?? false
+      },
       onStart() { document.documentElement.classList.add('is-dragging') },
       onEnd(evt: Sortable.SortableEvent) {
         document.documentElement.classList.remove('is-dragging')

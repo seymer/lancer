@@ -58,14 +58,22 @@ export class NoteWidget {
     })
     this.sortable = Sortable.create(container, {
       draggable: '.note-item',
+      group: { name: 'note-items', pull: false, put: false },
       forceFallback: true,
       animation: 150,
       ghostClass: 'sortable-ghost',
       chosenClass: 'sortable-chosen',
       dragClass: 'sortable-drag',
+      onMove(evt) {
+        return evt.to === container
+      },
       onStart: () => { document.documentElement.classList.add('is-dragging') },
-      onEnd: () => {
+      onEnd: (evt: Sortable.SortableEvent) => {
         document.documentElement.classList.remove('is-dragging')
+        if (evt.to !== container) {
+          this.renderItems()
+          return
+        }
         const items = container.querySelectorAll<HTMLElement>('.note-item')
         this.notes = Array.from(items).map((el) => this.notes[Number(el.dataset.idx)]).filter(Boolean)
         this.persist()
