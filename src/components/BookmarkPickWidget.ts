@@ -36,7 +36,11 @@ function collectFolders(node: chrome.bookmarks.BookmarkTreeNode, path: string): 
 function collectLinks(node: chrome.bookmarks.BookmarkTreeNode): BookmarkLink[] {
   const out: BookmarkLink[] = []
   if (node.url) {
-    out.push({ title: node.title || new URL(node.url).hostname || node.url, url: node.url })
+    let title = node.title
+    if (!title) {
+      try { title = new URL(node.url).hostname } catch { /* invalid URL */ }
+    }
+    out.push({ title: title || node.url, url: node.url })
   }
   if (node.children) {
     for (const child of node.children) {

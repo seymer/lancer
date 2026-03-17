@@ -1,5 +1,5 @@
 import type { NoteItem } from '../types'
-import { saveNotes } from '../store/storage'
+import { saveNotes, genId } from '../store/storage'
 import { t } from '../i18n'
 import { escHtml } from '../utils/escHtml'
 import Sortable from 'sortablejs'
@@ -67,7 +67,7 @@ export class NoteWidget {
       onEnd: () => {
         document.documentElement.classList.remove('is-dragging')
         const items = container.querySelectorAll<HTMLElement>('.note-item')
-        this.notes = Array.from(items).map((el) => this.notes[Number(el.dataset.idx)])
+        this.notes = Array.from(items).map((el) => this.notes[Number(el.dataset.idx)]).filter(Boolean)
         this.persist()
         this.renderItems()
       },
@@ -78,7 +78,7 @@ export class NoteWidget {
     const input = this.el.querySelector<HTMLInputElement>('#noteInputField')!
     const text = input.value.trim()
     if (!text) return
-    this.notes.unshift({ id: `n_${Date.now()}`, text, done: false, createdAt: Date.now() })
+    this.notes.unshift({ id: genId(), text, done: false, createdAt: Date.now() })
     this.persist()
     this.renderItems()
     input.value = ''

@@ -57,10 +57,10 @@ export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?
       const iconBase = link.icon.replace(/^ri-/, '')
       const iconClass = getRemixClassForStyle(`ri-${iconBase}`, iconStyle)
       return `
-      <span class="quick-link-cell" data-id="${link.id}">
-        ${editMode ? `<button type="button" class="quick-link-remove" data-id="${link.id}" aria-label="${t('delete')}" title="${t('delete')}"><i class="remix-icon ri-close-line"></i></button>
-        <span class="quick-link-drag-handle" data-id="${link.id}" title="${t('quickLinkDrag')}" aria-label="${t('quickLinkDrag')}"><i class="remix-icon ri-draggable-2-line"></i></span>` : ''}
-        <a href="${sanitizeHref(link.url)}" class="quick-link" data-id="${link.id}" title="${escapeHtml(link.name)}" ${openLinkIn === 'newTab' ? 'target="_blank" rel="noopener noreferrer"' : ''}>
+      <span class="quick-link-cell" data-id="${escapeHtml(link.id)}">
+        ${editMode ? `<button type="button" class="quick-link-remove" data-id="${escapeHtml(link.id)}" aria-label="${t('delete')}" title="${t('delete')}"><i class="remix-icon ri-close-line"></i></button>
+        <span class="quick-link-drag-handle" data-id="${escapeHtml(link.id)}" title="${t('quickLinkDrag')}" aria-label="${t('quickLinkDrag')}"><i class="remix-icon ri-draggable-2-line"></i></span>` : ''}
+        <a href="${sanitizeHref(link.url)}" class="quick-link" data-id="${escapeHtml(link.id)}" title="${escapeHtml(link.name)}" ${openLinkIn === 'newTab' ? 'target="_blank" rel="noopener noreferrer"' : ''}>
           <i class="remix-icon ${iconClass}"></i>
           <span>${escapeHtml(link.name)}</span>
         </a>
