@@ -48,7 +48,8 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
   }
 }
 
-export function mountSidebarWidgets(): void {
+export async function mountSidebarWidgets(): Promise<void> {
+  notes = await loadNotes()
   const appData = deps.getAppData()
   for (const w of activeWidgets) w.destroy?.()
   activeWidgets = []

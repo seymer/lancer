@@ -159,7 +159,8 @@ export function createNavCard(
   const openLinkIn = settings.openLinkIn ?? 'newTab'
   card.addEventListener('click', () => {
     if (activeMenu) return
-    if (sanitizeHref(item.url) === '#') return
+    const safeUrl = sanitizeHref(item.url)
+    if (safeUrl === '#') return
     if (openLinkIn === 'newTab') {
       window.open(item.url, '_blank', 'noopener,noreferrer')
     } else {

@@ -16,6 +16,7 @@ export class ClockWidget {
   private el: HTMLElement
   private timer: ReturnType<typeof setInterval> | null = null
   private getSettings: () => AppSettings
+  private cachedAutoFormat: TimeFormat | null = null
 
   constructor(getSettings: () => AppSettings) {
     this.getSettings = getSettings
@@ -62,13 +63,12 @@ export class ClockWidget {
   private tick(): void {
     const settings = this.getSettings()
     this.el.style.display = settings.clockVisible ? '' : 'none'
-    let autoFormat: TimeFormat = '12h'
-    if (settings.clockFormat === 'auto') {
+    if (settings.clockFormat === 'auto' && this.cachedAutoFormat === null) {
       const resolved = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions() as unknown as Record<string, unknown>
       const hc = resolved.hourCycle as string | undefined
-      if (hc === 'h23' || hc === 'h24') autoFormat = '24h'
+      this.cachedAutoFormat = (hc === 'h23' || hc === 'h24') ? '24h' : '12h'
     }
-    const format = (settings.clockFormat === 'auto' ? autoFormat : settings.clockFormat) as TimeFormat
+    const format = (settings.clockFormat === 'auto' ? (this.cachedAutoFormat ?? '12h') : settings.clockFormat) as TimeFormat
     const now = new Date()
     const locale = getLocale()
     const period = getGreetingPeriod(now)
