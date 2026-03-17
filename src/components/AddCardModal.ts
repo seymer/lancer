@@ -1,5 +1,5 @@
 import type { NavItem, AppSettings, FaviconSource } from '../types'
-import { randomColor, REMIX_ICON_OPTIONS, DEFAULT_REMIX_ICON, matchIconFromName, filterIconsBySearch, preloadFullIcons, getRemixClassForStyle, isDefaultChromeIcon } from '../utils/icon'
+import { randomColor, REMIX_ICON_OPTIONS, DEFAULT_REMIX_ICON, matchIconFromName, filterIconsBySearch, preloadFullIcons, getRemixClassForStyle, isDefaultChromeIcon, getFaviconUrl } from '../utils/icon'
 import { t } from '../i18n'
 import { escHtml } from '../utils/escHtml'
 
@@ -168,12 +168,27 @@ export class AddCardModal {
     return overlay
   }
 
-  /** When auto-from-link: show initial letter only here (avoid default Chrome icon); real card shows icon only when matched */
   private updateFaviconPreview(container: ParentNode): void {
     const box = container.querySelector<HTMLElement>('#faviconPreviewBox')
     if (!box) return
     const nameInput = container.querySelector<HTMLInputElement>('#cardNameInput')
+    const urlInput = container.querySelector<HTMLInputElement>('#cardUrlInput')
     const letter = (nameInput?.value || '?').trim().charAt(0).toUpperCase() || '?'
+    const url = urlInput?.value.trim() ?? ''
+    const faviconUrl = url ? getFaviconUrl(url, this.selectedFaviconSource) : null
+    if (faviconUrl) {
+      const img = document.createElement('img')
+      img.src = faviconUrl
+      img.style.width = '28px'
+      img.style.height = '28px'
+      img.style.objectFit = 'contain'
+      img.onerror = () => {
+        box.innerHTML = `<span class="icon-preview-fallback">${escHtml(letter)}</span>`
+      }
+      box.innerHTML = ''
+      box.appendChild(img)
+      return
+    }
     box.innerHTML = `<span class="icon-preview-fallback">${escHtml(letter)}</span>`
   }
 

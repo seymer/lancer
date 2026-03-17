@@ -437,6 +437,21 @@ export function renderIconEl(
     const style = opts?.iconStyle ?? 'line'
     const className = getRemixClassForStyle(icon.value, style)
     if (isDefaultChromeIcon(className)) {
+      const faviconUrl =
+        url && url.trim()
+          ? getFaviconUrlForDisplay(url.trim(), faviconSource)
+          : null
+      if (faviconUrl) {
+        const img = document.createElement('img')
+        img.src = faviconUrl
+        img.className = 'card-icon-img'
+        img.onerror = () => {
+          container.innerHTML = ''
+          container.textContent = fallbackLetter
+        }
+        container.appendChild(img)
+        return
+      }
       container.textContent = fallbackLetter
       return
     }
