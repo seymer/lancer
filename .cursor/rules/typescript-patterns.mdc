@@ -10,17 +10,33 @@ alwaysApply: false
 
 All components use imperative DOM APIs. No React, no lit-html.
 
+Two component patterns coexist:
+
 ```typescript
-// Component pattern: class with build() + mount()
+// Pattern 1: Class with build() + mount() — used by modals and widgets
 class MyWidget {
   private el: HTMLElement
-  build(): HTMLElement { /* createElement, innerHTML */ }
+  constructor(deps: SomeDeps) { this.el = this.build() }
+  private build(): HTMLElement { /* createElement, innerHTML */ }
   mount(parent: HTMLElement): void { parent.appendChild(this.el) }
 }
 
-// Or factory function pattern:
-function createNavCard(item, settings, cbs): HTMLElement { ... }
+// Pattern 2: Factory function — used by NavCard, GroupBlock, QuickLinks
+function createNavCard(item: NavItem, settings: AppSettings, cbs: NavCardCallbacks): HTMLElement
 ```
+
+## Callback Interfaces
+
+Components communicate upward via typed callback interfaces. Each component file exports its callback type:
+
+- `NavCardCallbacks` in NavCard.ts: `{ onEdit, onDelete }`
+- `GroupBlockCallbacks` in GroupBlock.ts: extends NavCardCallbacks + `{ onAddCard, onToggleCollapse, onRenameGroup?, onDeleteGroup?, onCardDrop? }`
+- `SettingsPanelCallbacks` in SettingsPanel.ts: `{ onSettingsChange, onExport, onImport, onRestorePreset?, onRefreshQuickLinks? }`
+- `ReadLaterWidgetOptions` in ReadLaterWidget.ts: `{ getOpenLinkIn, confirm, onToast? }`
+- `SidebarDeps` in sidebar.ts: `{ getAppData, confirmModal, showToast }`
+- `DataIODeps` in data-io.ts: `{ getAppData, setAppData, importModeModal, showToast, onDataChanged }`
+
+When modifying a component's interface, check `main.ts` and `sidebar.ts` for call sites that need updating.
 
 ## Security
 

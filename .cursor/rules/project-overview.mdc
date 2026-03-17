@@ -12,24 +12,42 @@ Chrome/Edge new tab page extension. Vanilla TypeScript + Vite + CRXJS (Manifest 
 ```
 src/
   pages/newtab/
-    main.ts          # Entry point: init, event wiring, groups/cards rendering, group CRUD
-    sidebar.ts       # Sidebar widget mounting, ordering, Sortable.js setup
-    data-io.ts       # Import/export JSON data
-    style.css        # ALL styles (1200+ lines, sectioned with ═══ markers)
+    main.ts              # Entry: init, event wiring, group CRUD, search, theme
+    sidebar.ts           # Sidebar widget mounting, ordering, Sortable.js drag
+    data-io.ts           # Import/export JSON (overwrite or merge mode)
+    style.css            # ALL newtab styles (1281 lines, sectioned with ═══ markers)
     index.html
-  pages/popup/       # Extension popup (add to read-later)
-  components/        # UI components (classes or factory functions, each owns its DOM)
-    NavCard.ts       # Nav card with ⋯ context menu (edit/delete)
-    GroupBlock.ts    # Card group with Sortable.js drag
-    SettingsPanel.ts # Settings slide-out panel
-    QuickLinks.ts    # Top quick-links bar
-    ReadLaterWidget.ts  # Sidebar read-later (largest component, ~650 lines)
-    AddCardModal.ts  # Add/edit card modal
-    ClockWidget.ts, NoteWidget.ts, BookmarkPickWidget.ts, DailyWisdomWidget.ts
-  i18n.ts            # All 4 locales in one file: zh-CN, zh-TW, en, ja
-  types/index.ts     # All TypeScript types
-  store/storage.ts   # chrome.storage.local persistence (fallback to localStorage in dev)
-  utils/             # escHtml, icon rendering, time helpers
+  pages/popup/
+    popup.ts             # Extension popup: add current tab to read-later
+    popup.css            # Popup styles
+    index.html
+  components/
+    NavCard.ts           # Factory: createNavCard() — card with ⋯ context menu
+    GroupBlock.ts        # Factory: createGroupBlock() — card group + Sortable.js
+    AddCardModal.ts      # Class: add/edit nav card modal
+    ConfirmModal.ts      # Class: generic yes/no confirmation dialog
+    GroupModal.ts        # Class: add/rename group dialog
+    ImportModeModal.ts   # Class: overwrite vs merge picker
+    QuickLinkModal.ts    # Class: edit quick link dialog
+    QuotesModal.ts       # Class: manage daily wisdom quotes
+    SettingsPanel.ts     # Class: slide-out settings panel
+    QuickLinks.ts        # Factory: renderQuickLinks() — top quick-links bar
+    SearchBar.ts         # Utility: filterNavItems() — fuzzy search
+    ReadLaterWidget.ts   # Class: sidebar read-later (~650 lines)
+    ClockWidget.ts       # Class: real-time clock widget
+    NoteWidget.ts        # Class: to-do / notes widget
+    BookmarkPickWidget.ts # Class: random bookmark widget
+    DailyWisdomWidget.ts # Class: daily quote widget
+  i18n.ts                # All 4 locales inline: zh-CN, zh-TW, en, ja
+  types/index.ts         # All TypeScript interfaces and type aliases
+  store/storage.ts       # chrome.storage.local persistence (localStorage fallback in dev)
+  data/dailyWisdom.ts    # Default quotes data + read/save helpers
+  utils/
+    escHtml.ts           # escHtml(), sanitizeHref() — XSS prevention
+    icon.ts              # Icon rendering, matching, search (~480 lines)
+    icon-logos.ts        # Logo favicon map for known domains
+    icon-remix-full.json # Full Remix Icon catalog (DO NOT EDIT)
+    time.ts              # formatCalendarMini(), time helpers
 ```
 
 ## Key Commands

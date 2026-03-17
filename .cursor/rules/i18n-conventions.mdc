@@ -6,13 +6,23 @@ alwaysApply: false
 
 # i18n Conventions
 
-`src/i18n.ts` contains all 4 locales in one file. Keys repeat across locale blocks.
+`src/i18n.ts` contains all 4 locales in one file (~800 lines). Keys repeat across locale blocks.
+
+## File Structure
+
+The file has one `messages` object with 4 blocks in this order:
+1. **zh-CN** (Simplified Chinese) — starts near line 10
+2. **zh-TW** (Traditional Chinese) — starts near line 200
+3. **en** (English) — starts near line 400
+4. **ja** (Japanese) — starts near line 600
 
 ## Rules
 
-1. **Always edit all 4 locales** when adding/removing/changing a key: zh-CN, zh-TW, en, ja
-2. **StrReplace is fragile** — keys like `delete: '删除'` exist in multiple blocks. Always include 3+ surrounding lines of context to ensure uniqueness.
-3. **Use `t('keyName')` to reference translations** — never hardcode UI strings.
-4. **When removing a key**, grep for usage first (`t('keyName')` in .ts files). Only remove from i18n.ts if zero references remain.
-5. **zh-TW uses traditional Chinese** conventions (新增 not 添加, 元件 not 组件).
-6. **Japanese translations** should be concise — long labels can break flex layouts (see settings-row-label truncation).
+1. **Always edit all 4 locales** when adding/removing/changing a key: zh-CN, zh-TW, en, ja.
+2. **StrReplace is fragile** — keys like `delete: '删除'` exist in multiple blocks. Always include 3–5 surrounding lines of context to ensure uniqueness. Anchor on locale-specific values (e.g. the Chinese/Japanese text) rather than the key name alone.
+3. **Use `t('keyName')` to reference translations** — never hardcode UI strings. Some keys support interpolation: `t('deleteGroupConfirm', { name: g.name, count: String(c) })`.
+4. **When removing a key**, grep for `t('keyName')` in .ts files first. Only remove from i18n.ts if zero references remain.
+5. **zh-TW uses traditional Chinese** conventions (新增 not 添加, 元件 not 组件, 設定 not 设置).
+6. **Japanese translations** should be concise — long labels can break flex layouts (see settings-row-label truncation in style.css).
+7. **Interpolation syntax**: `{name}`, `{count}`, `{query}` — replacement is done by the `t()` function's second argument.
+8. **Safer editing strategy**: When adding a key, add it at the end of each locale block (before the closing `}`). This avoids collisions with existing keys.

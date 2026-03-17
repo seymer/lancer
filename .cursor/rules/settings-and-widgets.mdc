@@ -1,6 +1,6 @@
 ---
 description: Settings panel and sidebar widget architecture
-globs: "src/components/SettingsPanel.ts,src/pages/newtab/main.ts"
+globs: "src/components/SettingsPanel.ts,src/pages/newtab/main.ts,src/pages/newtab/sidebar.ts"
 alwaysApply: false
 ---
 
@@ -14,7 +14,8 @@ alwaysApply: false
 - Order stored in `appData.settings.sidebarOrder`
 - Visibility toggled in Settings panel via `appData.settings.sidebarHidden` (array of hidden IDs)
 - `clockVisible` is a separate legacy boolean that also controls clock visibility
-- `mountSidebarWidgets()` in main.ts handles rendering, ordering, and Sortable.js drag setup
+- `mountSidebarWidgets()` in `sidebar.ts` handles rendering, ordering, and Sortable.js drag setup
+- Widget factory is the `createWidget()` switch in `sidebar.ts` — this is where widget IDs map to classes
 
 ## Settings Panel
 
@@ -23,11 +24,22 @@ alwaysApply: false
 - `renderWidgetToggles()` renders the widget show/hide toggle list
 - `refresh(settings)` is called from main.ts after external changes (e.g., widget hide from another source)
 - `onSettingsChange` callback triggers re-render of affected components in main.ts
+- `getSidebarWidgetLabel(id)` maps widget IDs to i18n display names
 
 ## Adding a New Setting
 
-1. Add property to `AppSettings` in `src/types/index.ts`
-2. Add default value to `DEFAULT_SETTINGS` in `src/store/storage.ts`
-3. Add i18n key to all 4 locales in `src/i18n.ts`
-4. Add UI control in `SettingsPanel.build()` and event listener
-5. Handle the setting in `onSettingsChange` in `main.ts`
+1. **types/index.ts** — Add property to `AppSettings`
+2. **store/storage.ts** — Add default value to `DEFAULT_SETTINGS`
+3. **i18n.ts** — Add label key to ALL 4 locales (zh-CN, zh-TW, en, ja)
+4. **components/SettingsPanel.ts** — Add UI control in `build()` + event listener
+5. **pages/newtab/main.ts** — Handle the setting in `handleSettingsChange()`
+
+## Adding a New Sidebar Widget
+
+1. **types/index.ts** — Add ID to `SidebarWidgetId` union
+2. **store/storage.ts** — Add ID to `DEFAULT_SETTINGS.sidebarOrder` array
+3. **components/YourWidget.ts** — Create widget class with `build()` and `mount(parent)` methods
+4. **pages/newtab/sidebar.ts** — Import widget, add case to `createWidget()`, add to `ALL_IDS` array
+5. **components/SettingsPanel.ts** — Add label case to `getSidebarWidgetLabel()`
+6. **i18n.ts** — Add widget title to all 4 locales
+7. **pages/newtab/style.css** — Add styles in the "Sidebar & Widgets" section (lines 542–855)
