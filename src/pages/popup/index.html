@@ -5,8 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark light">
   <title>Lancer</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&family=Syne:wght@700;800&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/remixicon@4.9.1/fonts/remixicon.css" rel="stylesheet">
   <link rel="stylesheet" href="./popup.css">
 </head>
@@ -14,36 +12,55 @@
   <!-- Main view -->
   <div class="popup-main" id="viewMain">
     <header class="popup-header">
-      <div class="popup-brand">
+      <div class="popup-logo">
         <div class="popup-logo-dot"></div>
-        <span class="popup-logo-text">LANCER</span>
       </div>
+      <span class="popup-title">Lancer</span>
+      <span class="popup-tab-count" id="tabCount"></span>
     </header>
 
-    <div class="popup-tab-card" id="tabCard">
-      <img class="popup-tab-favicon" id="tabFavicon" width="16" height="16" alt="">
-      <div class="popup-tab-meta">
-        <div class="popup-tab-title" id="tabTitle"></div>
-        <div class="popup-tab-url" id="tabUrl"></div>
+    <div class="popup-body">
+      <div class="popup-preview" id="tabCard">
+        <div class="popup-preview-fav" id="tabFaviconWrap">
+          <img id="tabFavicon" width="14" height="14" alt="">
+        </div>
+        <span class="popup-preview-title" id="tabTitle"></span>
+        <span class="popup-preview-domain" id="tabUrl"></span>
       </div>
+
+      <button type="button" class="popup-action primary" id="btnCurrent">
+        <span class="popup-action-icon"><i class="ri-bookmark-line"></i></span>
+        <span class="popup-action-body">
+          <span class="popup-action-title" id="lblCurrent"></span>
+          <span class="popup-action-sub" id="lblCurrentSub"></span>
+        </span>
+      </button>
+
+      <button type="button" class="popup-action" id="btnAll">
+        <span class="popup-action-icon"><i class="ri-stack-line"></i></span>
+        <span class="popup-action-body">
+          <span class="popup-action-title" id="lblAll"></span>
+          <span class="popup-action-sub" id="lblAllSub"></span>
+        </span>
+      </button>
+
+      <div class="popup-divider"></div>
+
+      <button type="button" class="popup-action" id="btnSelect">
+        <span class="popup-action-icon"><i class="ri-checkbox-multiple-line"></i></span>
+        <span class="popup-action-body">
+          <span class="popup-action-title" id="lblSelect"></span>
+          <span class="popup-action-sub" id="lblSelectSub"></span>
+        </span>
+      </button>
     </div>
 
-    <div class="popup-actions">
-      <button type="button" class="popup-btn popup-btn--primary" id="btnCurrent">
-        <i class="ri-bookmark-line"></i>
-        <span id="lblCurrent"></span>
+    <footer class="popup-footer">
+      <button type="button" class="popup-foot-btn" id="btnOpenNewtab">
+        <i class="ri-dashboard-line"></i>
+        <span id="lblOpenNewtab"></span>
       </button>
-      <div class="popup-actions-row">
-        <button type="button" class="popup-btn popup-btn--secondary" id="btnSelect">
-          <i class="ri-checkbox-multiple-line"></i>
-          <span id="lblSelect"></span>
-        </button>
-        <button type="button" class="popup-btn popup-btn--secondary" id="btnAll">
-          <i class="ri-stack-line"></i>
-          <span id="lblAll"></span>
-        </button>
-      </div>
-    </div>
+    </footer>
 
     <div class="popup-toast" id="toast" role="status" aria-live="polite"></div>
   </div>
@@ -68,9 +85,11 @@
     <ul class="popup-select-list" id="tabList"></ul>
 
     <footer class="popup-select-footer">
-      <button type="button" class="popup-btn popup-btn--primary popup-btn--sm" id="btnSaveSelected">
-        <i class="ri-check-line"></i>
-        <span id="lblSaveSelected"></span>
+      <button type="button" class="popup-action primary popup-action--sm" id="btnSaveSelected">
+        <span class="popup-action-icon"><i class="ri-check-line"></i></span>
+        <span class="popup-action-body">
+          <span class="popup-action-title" id="lblSaveSelected"></span>
+        </span>
       </button>
     </footer>
   </div>

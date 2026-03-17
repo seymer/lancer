@@ -199,8 +199,11 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     readLaterNewGroupName: '新组名',
     // Popup
     popupSaveCurrent: '保存当前标签页',
+    popupSaveCurrentSub: '保存并关闭此标签页',
     popupSaveAll: '保存全部标签页',
+    popupSaveAllSub: '保存全部 {count} 个标签页',
     popupSelectTabs: '选择标签页',
+    popupSelectTabsSub: '选择要保存的标签页',
     popupSaved: '已保存！',
     popupNoValidTab: '当前页面无法保存',
     popupTabCount: '{count} 个标签页',
@@ -208,6 +211,7 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     popupNoneSelected: '未选择标签页',
     popupTabPreview: '标签页预览',
     popupExtensionOnly: '仅在扩展环境中可用',
+    popupOpenNewtab: '新标签页',
   },
   // zh-TW: same key structure as zh-CN
   'zh-TW': {
@@ -393,8 +397,11 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     readLaterNewGroupName: '新組名',
     // Popup
     popupSaveCurrent: '儲存目前分頁',
+    popupSaveCurrentSub: '儲存並關閉此分頁',
     popupSaveAll: '儲存全部分頁',
+    popupSaveAllSub: '儲存全部 {count} 個分頁',
     popupSelectTabs: '選擇分頁',
+    popupSelectTabsSub: '選擇要儲存的分頁',
     popupSaved: '已儲存！',
     popupNoValidTab: '目前頁面無法儲存',
     popupTabCount: '{count} 個分頁',
@@ -402,6 +409,7 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     popupNoneSelected: '未選擇分頁',
     popupTabPreview: '分頁預覽',
     popupExtensionOnly: '僅在擴充功能環境中可用',
+    popupOpenNewtab: '新分頁',
   },
   en: {
     confirm: 'Confirm',
@@ -586,8 +594,11 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     readLaterNewGroupName: 'New group name',
     // Popup
     popupSaveCurrent: 'Save current tab',
+    popupSaveCurrentSub: 'Save and close this tab',
     popupSaveAll: 'Save all tabs',
+    popupSaveAllSub: 'Save all {count} tabs',
     popupSelectTabs: 'Select tabs',
+    popupSelectTabsSub: 'Choose which tabs to save',
     popupSaved: 'Saved!',
     popupNoValidTab: 'Cannot save this page',
     popupTabCount: '{count} tabs',
@@ -595,6 +606,7 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     popupNoneSelected: 'No tabs selected',
     popupTabPreview: 'Tab preview',
     popupExtensionOnly: 'Available in extension context',
+    popupOpenNewtab: 'New tab',
   },
   ja: {
     confirm: '確認',
@@ -779,8 +791,11 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     readLaterNewGroupName: '新規グループ名',
     // Popup
     popupSaveCurrent: '現在のタブを保存',
+    popupSaveCurrentSub: '保存してタブを閉じる',
     popupSaveAll: 'すべてのタブを保存',
+    popupSaveAllSub: '全 {count} タブを保存',
     popupSelectTabs: 'タブを選択',
+    popupSelectTabsSub: '保存するタブを選択',
     popupSaved: '保存しました！',
     popupNoValidTab: 'このページは保存できません',
     popupTabCount: '{count} タブ',
@@ -788,6 +803,7 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     popupNoneSelected: 'タブ未選択',
     popupTabPreview: 'タブプレビュー',
     popupExtensionOnly: '拡張機能のみ利用可能',
+    popupOpenNewtab: '新しいタブ',
   },
 }
 
