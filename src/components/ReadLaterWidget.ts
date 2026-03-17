@@ -520,10 +520,12 @@ export class ReadLaterWidget {
     this.options.onToast?.(t('readLaterClearedUngrouped'))
   }
 
+  private static readonly BLOCKED_SCHEMES = ['chrome://', 'chrome-extension://', 'edge://', 'edge-extension://', 'about:', 'brave://']
+
   private openAddAllOverlay(): void {
     if (typeof chrome === 'undefined' || !chrome.tabs) return
     chrome.tabs.query({ currentWindow: true }, (tabs) => {
-      const valid = tabs.filter((t) => t.url && !t.url.startsWith('chrome://'))
+      const valid = tabs.filter((t) => t.url && !ReadLaterWidget.BLOCKED_SCHEMES.some(s => t.url!.startsWith(s)))
       if (valid.length === 0) return
       this.showAddAllOverlay(valid as { id?: number; url: string; title?: string }[])
     })
@@ -559,7 +561,7 @@ export class ReadLaterWidget {
     })
     overlay.querySelector('#rlAddAllClose')!.addEventListener('click', () => this.closeAddAllOverlay())
     overlay.querySelector('#rlAddAllCancel')!.addEventListener('click', () => this.closeAddAllOverlay())
-    overlay.querySelector('#rlAddAllConfirm')!.addEventListener('click', () => {
+    overlay.querySelector('#rlAddAllConfirm')!.addEventListener('click', async () => {
       const nameInput = overlay.querySelector<HTMLInputElement>('#rlAddAllGroupName')
       const groupName = (nameInput?.value ?? '').trim() || undefined
       const dedupe = (overlay.querySelector<HTMLInputElement>('#rlAddAllDedupe')?.checked ?? true)
@@ -571,7 +573,6 @@ export class ReadLaterWidget {
         ])
         toAdd = tabs.filter((t) => !existingUrls.has(t.url))
       }
-      // Dedupe by URL within the batch
       const seenUrl = new Set<string>()
       const groupItems = toAdd
         .filter((t) => {
@@ -593,13 +594,19 @@ export class ReadLaterWidget {
       }
       this.data.groups.push(group)
       this.persist()
-      // Close tabs whose URLs were added
-      const idsToClose = tabs
-        .filter((t) => seenUrl.has(t.url))
-        .map((t) => t.id)
-        .filter((id): id is number => id != null)
-      if (typeof chrome !== 'undefined' && chrome.tabs && idsToClose.length > 0) {
-        chrome.tabs.remove(idsToClose)
+      if (typeof chrome !== 'undefined' && chrome.tabs) {
+        const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
+        const allWindowTabs = await chrome.tabs.query({ currentWindow: true })
+        const newtabTabs = allWindowTabs.filter(wt => wt.url?.startsWith(newtabUrl))
+        if (newtabTabs.length === 0) {
+          await chrome.tabs.create({ url: newtabUrl })
+        }
+        const keepId = newtabTabs.length > 0 ? newtabTabs[0].id : undefined
+        const idsToClose = allWindowTabs
+          .filter(wt => wt.id !== keepId)
+          .map(wt => wt.id)
+          .filter((id): id is number => id != null)
+        if (idsToClose.length > 0) await chrome.tabs.remove(idsToClose)
       }
       this.closeAddAllOverlay()
       this.options.onToast?.(`${t('readLaterAddAll')} ✓`)

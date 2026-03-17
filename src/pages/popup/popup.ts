@@ -167,8 +167,17 @@ async function saveAll() {
   icon.className = 'ri-check-line'
   lblAll.textContent = t('popupSaved')
 
-  const ids = valid.map(tab => tab.id).filter((id): id is number => id != null)
-  await chrome.tabs.remove(ids)
+  const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
+  const newtabTabs = tabs.filter(tab => tab.url?.startsWith(newtabUrl))
+  if (newtabTabs.length === 0) {
+    await chrome.tabs.create({ url: newtabUrl })
+  }
+  const keepId = newtabTabs.length > 0 ? newtabTabs[0].id : undefined
+  const idsToClose = tabs
+    .filter(tab => tab.id !== keepId)
+    .map(tab => tab.id)
+    .filter((id): id is number => id != null)
+  if (idsToClose.length > 0) await chrome.tabs.remove(idsToClose)
   setTimeout(() => window.close(), 350)
 }
 
