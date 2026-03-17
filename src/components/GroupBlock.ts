@@ -12,6 +12,16 @@ export interface GroupBlockCallbacks extends NavCardCallbacks {
   onCardDrop?: (fromGroupId: string, itemId: string, toGroupId: string, toIndex: number) => void
 }
 
+let activeSortables: Sortable[] = []
+
+/** Destroy all Sortable instances created by previous createGroupBlock calls. */
+export function destroyGroupSortables(): void {
+  for (const s of activeSortables) {
+    try { s.destroy() } catch { /* already destroyed or detached */ }
+  }
+  activeSortables = []
+}
+
 export function createGroupBlock(
   group: NavGroup,
   settings: AppSettings,
@@ -21,7 +31,6 @@ export function createGroupBlock(
   block.className = 'group-block'
   block.dataset.groupId = group.id
 
-  // Header
   const header = document.createElement('div')
   header.className = 'group-header'
   header.innerHTML = `
@@ -72,7 +81,7 @@ export function createGroupBlock(
   })
 
   if (cbs.onCardDrop) {
-    Sortable.create(grid, {
+    const sortable = Sortable.create(grid, {
       draggable: '.nav-card',
       group: { name: 'nav-cards', pull: true, put: true },
       forceFallback: true,
@@ -95,6 +104,7 @@ export function createGroupBlock(
         cbs.onCardDrop!(fromGroupId, itemId, toGroupId, toIndex)
       },
     })
+    activeSortables.push(sortable)
   }
 
   gridWrap.appendChild(grid)

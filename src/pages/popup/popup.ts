@@ -324,10 +324,11 @@ function renderTabList() {
     li.innerHTML = `
       <span class="popup-select-cb"><i class="ri-check-line"></i></span>
       <img class="popup-select-row-favicon" width="14" height="14"
-           src="${escAttr(tab.favIconUrl || '')}"
-           onerror="this.style.display='none'" alt="">
+           src="${escAttr(tab.favIconUrl || '')}" alt="">
       <span class="popup-select-row-title" title="${escAttr(tab.title)}">${escHtml(tab.title)}</span>
     `
+    const favicon = li.querySelector<HTMLImageElement>('.popup-select-row-favicon')
+    if (favicon) favicon.addEventListener('error', () => { favicon.style.display = 'none' })
     li.addEventListener('click', () => toggleTab(tab.id, li))
     tabList.appendChild(li)
   }
@@ -414,4 +415,4 @@ btnSelAll.addEventListener('click', selectAll)
 btnSelInvert.addEventListener('click', invertSelection)
 btnSaveSelected.addEventListener('click', saveSelected)
 
-init()
+init().catch(console.error)

@@ -3,7 +3,7 @@ import { escHtml } from '../../utils/escHtml'
 import { initLocale, t, getLocale, resolveLocale } from '../../i18n'
 import { formatCalendarMini } from '../../utils/time'
 import { filterNavItems } from '../../components/SearchBar'
-import { createGroupBlock } from '../../components/GroupBlock'
+import { createGroupBlock, destroyGroupSortables } from '../../components/GroupBlock'
 import { createNavCard } from '../../components/NavCard'
 import { AddCardModal } from '../../components/AddCardModal'
 import { ConfirmModal } from '../../components/ConfirmModal'
@@ -77,7 +77,7 @@ async function handleSettingsChange(settings: typeof appData.settings): Promise<
   const prev = appData.settings
   appData.settings = {
     ...settings,
-    sidebarOrder: [...appData.settings.sidebarOrder],
+    sidebarOrder: [...(settings.sidebarOrder ?? appData.settings.sidebarOrder)],
     sidebarHidden: [...(settings.sidebarHidden ?? [])],
   }
   await saveData(appData)
@@ -209,6 +209,7 @@ async function cardDeleteCallback(item: NavItem): Promise<void> {
 }
 
 function renderGroups(): void {
+  destroyGroupSortables()
   const area = document.getElementById('groupsArea')!
   area.innerHTML = ''
   const fragment = document.createDocumentFragment()
@@ -238,6 +239,7 @@ function toggleGroupCollapse(groupId: string): void {
 }
 
 function renderSearchResults(q: string): void {
+  destroyGroupSortables()
   const area = document.getElementById('groupsArea')!
   area.innerHTML = ''
   const results = filterNavItems(appData, q)

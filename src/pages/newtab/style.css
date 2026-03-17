@@ -1005,7 +1005,7 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; }
 }
 
 .confirm-modal .confirm-modal-title { font-family: var(--font-display); font-size: 16px; font-weight: 700; margin-bottom: 12px; }
-.confirm-modal .confirm-modal-msg { font-size: 13px; color: var(--text2); line-height: 1.6; margin-bottom: 20px; }
+.confirm-modal .confirm-modal-msg { font-size: 13px; color: var(--text2); line-height: 1.6; margin-bottom: 20px; white-space: pre-line; }
 
 .import-mode-modal .import-mode-desc { font-size: 12px; color: var(--text2); margin-bottom: 14px; }
 .import-mode-options { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
