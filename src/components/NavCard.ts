@@ -113,7 +113,7 @@ export function createNavCard(
   card.className = 'nav-card'
   card.dataset.id = item.id
   if (opts?.groupId) card.dataset.groupId = opts.groupId
-  card.setAttribute('aria-label', `Drag to reorder: ${item.name}`)
+  card.setAttribute('aria-label', t('cardDragReorder', { name: item.name }))
 
   const iconEl = document.createElement('div')
   iconEl.className = 'card-icon'

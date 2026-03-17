@@ -232,7 +232,7 @@ function toggleGroupCollapse(groupId: string): void {
   if (!g) return
   g.collapsed = !g.collapsed
   saveData(appData).catch(() => { /* storage write failed silently */ })
-  const block = document.querySelector(`[data-group-id="${groupId}"]`)
+  const block = document.querySelector(`[data-group-id="${CSS.escape(groupId)}"]`)
   if (!block) return
   block.querySelector('.group-collapse-btn')?.classList.toggle('collapsed', g.collapsed)
   block.querySelector('.cards-grid-wrap')?.classList.toggle('collapsed', g.collapsed)
@@ -370,7 +370,10 @@ function renderQuickLinksBar(): void {
 
 function updateUILocale(): void {
   const searchInput = document.getElementById('searchInput') as HTMLInputElement
-  if (searchInput) searchInput.placeholder = t('searchPlaceholder')
+  if (searchInput) {
+    searchInput.placeholder = t('searchPlaceholder')
+    searchInput.setAttribute('aria-label', t('searchAriaLabel'))
+  }
   const addGroupBtn = document.getElementById('addGroupBtn')
   if (addGroupBtn) addGroupBtn.innerHTML = `<i class="ri-add-line" aria-hidden="true"></i> ${t('newGroup')}`
   const settingsBtn = document.getElementById('settingsBtn')

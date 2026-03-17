@@ -58,19 +58,23 @@ export class SettingsPanel {
   private renderWidgetToggles(): void {
     const container = this.el.querySelector<HTMLElement>('#widgetTogglesContainer')
     if (!container) return
-    container.innerHTML = SettingsPanel.SIDEBAR_WIDGET_IDS.map(id => `
+    container.innerHTML = SettingsPanel.SIDEBAR_WIDGET_IDS.map(id => {
+      const on = this.isWidgetVisible(id)
+      return `
       <div class="settings-row" data-widget-toggle="${id}">
         <span class="settings-row-label">${this.getSidebarWidgetLabel(id)}</span>
-        <div class="toggle ${this.isWidgetVisible(id) ? 'on' : ''}"></div>
+        <div class="toggle ${on ? 'on' : ''}" role="switch" aria-checked="${on}" tabindex="0"></div>
       </div>
-    `).join('')
+    `}).join('')
 
     container.querySelectorAll<HTMLElement>('[data-widget-toggle]').forEach(row => {
       const toggle = row.querySelector('.toggle')!
       toggle.addEventListener('click', () => {
         const id = row.dataset.widgetToggle as SidebarWidgetId
         toggle.classList.toggle('on')
-        this.setWidgetVisible(id, toggle.classList.contains('on'))
+        const on = toggle.classList.contains('on')
+        toggle.setAttribute('aria-checked', String(on))
+        this.setWidgetVisible(id, on)
         this.cbs.onSettingsChange(this.settings)
       })
     })
@@ -98,11 +102,11 @@ export class SettingsPanel {
         <div class="settings-section-title">// ${t('appearance')}</div>
         <div class="settings-row">
           <span class="settings-row-label">${t('darkMode')}</span>
-          <div class="toggle ${this.settings.theme === 'dark' ? 'on' : ''}" id="themeToggle"></div>
+          <div class="toggle ${this.settings.theme === 'dark' ? 'on' : ''}" id="themeToggle" role="switch" aria-checked="${this.settings.theme === 'dark'}" tabindex="0"></div>
         </div>
         <div class="settings-row">
           <span class="settings-row-label">${t('gridBg')}</span>
-          <div class="toggle ${this.settings.gridBg ? 'on' : ''}" id="gridBgToggle"></div>
+          <div class="toggle ${this.settings.gridBg ? 'on' : ''}" id="gridBgToggle" role="switch" aria-checked="${this.settings.gridBg}" tabindex="0"></div>
         </div>
         <div class="settings-row">
           <span class="settings-row-label">${t('cardSize')}</span>
@@ -151,7 +155,7 @@ export class SettingsPanel {
         </div>
         <div class="settings-row">
           <span class="settings-row-label">${t('showQuickLinksBar')}</span>
-          <div class="toggle ${getQuickLinksMode() !== 'hidden' ? 'on' : ''}" id="quickLinksBarToggle"></div>
+          <div class="toggle ${getQuickLinksMode() !== 'hidden' ? 'on' : ''}" id="quickLinksBarToggle" role="switch" aria-checked="${getQuickLinksMode() !== 'hidden'}" tabindex="0"></div>
         </div>
         <div class="settings-row">
           <span class="settings-row-label">${t('openLinkIn')}</span>
@@ -188,7 +192,7 @@ export class SettingsPanel {
         <div class="settings-section-title">// ${t('about')}</div>
         <div class="settings-row">
           <span class="settings-row-label">${t('version')}</span>
-          <span class="settings-row-value">v1.0.0</span>
+          <span class="settings-row-value">v${typeof chrome !== 'undefined' && chrome.runtime?.getManifest ? chrome.runtime.getManifest().version : '1.0.0'}</span>
         </div>
         <div class="settings-row">
           <span class="settings-row-label">${t('storage')}</span>
@@ -206,14 +210,18 @@ export class SettingsPanel {
     panel.querySelector('#themeToggle')!.addEventListener('click', (e) => {
       const el = e.currentTarget as HTMLElement
       el.classList.toggle('on')
-      this.settings.theme = el.classList.contains('on') ? 'dark' : 'light'
+      const on = el.classList.contains('on')
+      el.setAttribute('aria-checked', String(on))
+      this.settings.theme = on ? 'dark' : 'light'
       this.cbs.onSettingsChange(this.settings)
     })
 
     panel.querySelector('#gridBgToggle')!.addEventListener('click', (e) => {
       const el = e.currentTarget as HTMLElement
       el.classList.toggle('on')
-      this.settings.gridBg = el.classList.contains('on')
+      const on = el.classList.contains('on')
+      el.setAttribute('aria-checked', String(on))
+      this.settings.gridBg = on
       this.cbs.onSettingsChange(this.settings)
     })
 
@@ -265,6 +273,7 @@ export class SettingsPanel {
       const el = e.currentTarget as HTMLElement
       el.classList.toggle('on')
       const visible = el.classList.contains('on')
+      el.setAttribute('aria-checked', String(visible))
       saveQuickLinksMode(visible ? 'more' : 'hidden')
       this.cbs.onRefreshQuickLinks?.()
     })

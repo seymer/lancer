@@ -221,6 +221,9 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     popupTimeMinutes: '{n} 分钟前',
     popupTimeHours: '{n} 小时前',
     popupTimeDays: '{n} 天前',
+    close: '关闭',
+    searchAriaLabel: '搜索导航',
+    cardDragReorder: '拖拽排序：{name}',
   },
   // zh-TW: same key structure as zh-CN
   'zh-TW': {
@@ -428,6 +431,9 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     popupTimeMinutes: '{n} 分鐘前',
     popupTimeHours: '{n} 小時前',
     popupTimeDays: '{n} 天前',
+    close: '關閉',
+    searchAriaLabel: '搜尋導航',
+    cardDragReorder: '拖曳排序：{name}',
   },
   en: {
     confirm: 'Confirm',
@@ -634,6 +640,9 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     popupTimeMinutes: '{n}m ago',
     popupTimeHours: '{n}h ago',
     popupTimeDays: '{n}d ago',
+    close: 'Close',
+    searchAriaLabel: 'Search navigation',
+    cardDragReorder: 'Drag to reorder: {name}',
   },
   ja: {
     confirm: '確認',
@@ -840,6 +849,9 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     popupTimeMinutes: '{n}分前',
     popupTimeHours: '{n}時間前',
     popupTimeDays: '{n}日前',
+    close: '閉じる',
+    searchAriaLabel: 'ナビゲーション検索',
+    cardDragReorder: '並べ替え：{name}',
   },
 }
 
