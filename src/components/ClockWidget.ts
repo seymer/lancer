@@ -29,7 +29,10 @@ export class ClockWidget {
     const el = document.createElement('div')
     el.className = 'widget-clock'
     el.innerHTML = `
-      <div class="clock-greeting" id="clockGreeting"></div>
+      <div class="clock-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+        <div class="clock-greeting" id="clockGreeting" style="margin-bottom: 0;"></div>
+        <div class="clock-utc" id="clockUtc" style="font-family: var(--font-mono); font-size: 10px; color: var(--text3); letter-spacing: .05em;"></div>
+      </div>
       <div class="clock-time" id="clockTime" title="">--:--:--</div>
       <div class="clock-date" id="clockDate">---</div>
       <div class="clock-divider"></div>
@@ -75,6 +78,7 @@ export class ClockWidget {
     const greetingKey = `clockGreeting${period.charAt(0).toUpperCase() + period.slice(1)}` as 'clockGreetingMorning' | 'clockGreetingAfternoon' | 'clockGreetingEvening' | 'clockGreetingNight'
 
     const greetingEl = this.el.querySelector<HTMLElement>('#clockGreeting')
+    const utcEl = this.el.querySelector<HTMLElement>('#clockUtc')
     const timeEl = this.el.querySelector<HTMLElement>('#clockTime')
     const dateEl = this.el.querySelector<HTMLElement>('#clockDate')
     const weekEl = this.el.querySelector<HTMLElement>('#clockWeek')
@@ -84,6 +88,10 @@ export class ClockWidget {
     const progressPctEl = this.el.querySelector<HTMLElement>('#clockProgressPct')
 
     if (greetingEl) greetingEl.textContent = t(greetingKey)
+    if (utcEl) {
+      const utcStr = now.toISOString().substring(11, 16) // "HH:mm" from "YYYY-MM-DDTHH:mm:ss.sssZ"
+      utcEl.textContent = `UTC ${utcStr}`
+    }
     if (timeEl) {
       timeEl.textContent = formatTime(now, format)
       timeEl.title = `Unix: ${Math.floor(now.getTime() / 1000)}`
