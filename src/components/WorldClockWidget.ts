@@ -45,6 +45,7 @@ export class WorldClockWidget {
             clockItem.innerHTML = `
         <div class="world-clock-info">
           <span class="world-clock-label">${escapeHtml(tz.label)}</span>
+          <span class="world-clock-offset" id="world-clock-offset-${tz.id}"></span>
         </div>
         <div class="world-clock-time-container">
             <span class="world-clock-time" id="world-clock-time-${tz.id}">--:--</span>
@@ -91,6 +92,13 @@ export class WorldClockWidget {
 
                     timeEl.textContent = timeStr
                     dateEl.textContent = dateStr
+
+                    const parts = new Intl.DateTimeFormat('en', { timeZone: tz.timezone, timeZoneName: 'shortOffset' }).formatToParts(now)
+                    const offsetPart = parts.find(p => p.type === 'timeZoneName')?.value
+                    if (offsetPart) {
+                        const offsetEl = this.el.querySelector<HTMLElement>(`#world-clock-offset-${tz.id}`)
+                        if (offsetEl) offsetEl.textContent = offsetPart.replace('GMT', 'UTC')
+                    }
                 } catch (e) {
                     console.error(`Failed to format time for timezone ${tz.timezone}`, e)
                     timeEl.textContent = '--:--'
