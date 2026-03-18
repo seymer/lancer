@@ -1,40 +1,56 @@
 /* ── Theme tokens ── */
 :root {
-  --bg:       #fff;
-  --bg2:      #f5f5f7;
-  --bg3:      #eeeef0;
-  --border:   rgba(0,0,0,.08);
-  --border-h: rgba(0,0,0,.15);
-  --text:     #1a1a1a;
-  --text2:    #666;
-  --text3:    #999;
-  --accent:   #2563eb;
+  --bg: #fff;
+  --bg2: #f3f3f5;
+  --bg3: #eaeaec;
+  --border: rgba(0, 0, 0, .12);
+  --border-h: rgba(0, 0, 0, .20);
+  --text: #1a1a1a;
+  --text2: #555;
+  --text3: #777;
+  --accent: #2563eb;
   --accent-bg: #e8f0fe;
-  --accent-sub: rgba(37,99,235,.5);
-  --green:    #16a34a;
-  --red:      #dc2626;
+  --accent-sub: rgba(37, 99, 235, .65);
+  --green: #16a34a;
+  --red: #dc2626;
 }
 
 [data-theme="dark"] {
-  --bg:       #1c1c1e;
-  --bg2:      #2c2c2e;
-  --bg3:      #3a3a3c;
-  --border:   rgba(255,255,255,.1);
-  --border-h: rgba(255,255,255,.18);
-  --text:     #f0eeea;
-  --text2:    #999;
-  --text3:    #666;
-  --accent:   #5b9bf5;
-  --accent-bg: #1a3a5c;
-  --accent-sub: rgba(91,155,245,.55);
-  --green:    #3ecf8e;
-  --red:      #f56565;
+  --bg: #1c1c1e;
+  --bg2: #2c2c2e;
+  --bg3: #3a3a3c;
+  --border: rgba(255, 255, 255, .14);
+  --border-h: rgba(255, 255, 255, .24);
+  --text: #f0eeea;
+  --text2: #b0b0b0;
+  --text3: #8a8a8e;
+  --accent: #6ba4f7;
+  --accent-bg: #1d3f63;
+  --accent-sub: rgba(107, 164, 247, .7);
+  --green: #3ecf8e;
+  --red: #f56565;
 }
 
 /* ── Reset ── */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
-input  { font-family: inherit; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: inherit;
+}
+
+input {
+  font-family: inherit;
+}
 
 body {
   width: 300px;
@@ -45,7 +61,9 @@ body {
   overflow: hidden;
 }
 
-.hidden { display: none !important; }
+.hidden {
+  display: none !important;
+}
 
 /* ═══════════════════════════════════════════════
    MAIN VIEW
@@ -164,7 +182,9 @@ body {
   transition: background .12s;
 }
 
-.popup-action:last-child { margin-bottom: 0; }
+.popup-action:last-child {
+  margin-bottom: 0;
+}
 
 .popup-action:hover {
   background: var(--bg2);
@@ -201,11 +221,11 @@ body {
 }
 
 .popup-action.primary .popup-action-icon {
-  background: rgba(37,99,235,.12);
+  background: rgba(37, 99, 235, .12);
 }
 
 [data-theme="dark"] .popup-action.primary .popup-action-icon {
-  background: rgba(91,155,245,.15);
+  background: rgba(91, 155, 245, .15);
 }
 
 .popup-action-body {
@@ -248,11 +268,11 @@ body {
 }
 
 .popup-action.is-success .popup-action-icon {
-  background: rgba(255,255,255,.2);
+  background: rgba(255, 255, 255, .2);
 }
 
 .popup-action.is-success .popup-action-sub {
-  color: rgba(255,255,255,.7);
+  color: rgba(255, 255, 255, .7);
 }
 
 .popup-action.is-disabled {
@@ -318,8 +338,13 @@ body {
   padding-bottom: 10px;
 }
 
-.popup-toast.is-success { color: var(--green); }
-.popup-toast.is-error   { color: var(--red); }
+.popup-toast.is-success {
+  color: var(--green);
+}
+
+.popup-toast.is-error {
+  color: var(--red);
+}
 
 /* ── Entrance animation ── */
 .popup-main,
@@ -328,8 +353,15 @@ body {
 }
 
 @keyframes popupIn {
-  from { opacity: 0; transform: translateY(3px); }
-  to   { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* ═══════════════════════════════════════════════
@@ -414,8 +446,13 @@ body {
   transition: border-color .15s;
 }
 
-.popup-select-input::placeholder { color: var(--text3); }
-.popup-select-input:focus { border-color: var(--accent); }
+.popup-select-input::placeholder {
+  color: var(--text3);
+}
+
+.popup-select-input:focus {
+  border-color: var(--accent);
+}
 
 /* ── Tab list ── */
 .popup-select-list {
@@ -429,9 +466,18 @@ body {
   max-height: 300px;
 }
 
-.popup-select-list::-webkit-scrollbar { width: 3px; }
-.popup-select-list::-webkit-scrollbar-track { background: transparent; }
-.popup-select-list::-webkit-scrollbar-thumb { background: var(--border-h); border-radius: 2px; }
+.popup-select-list::-webkit-scrollbar {
+  width: 3px;
+}
+
+.popup-select-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.popup-select-list::-webkit-scrollbar-thumb {
+  background: var(--border-h);
+  border-radius: 2px;
+}
 
 .popup-select-row {
   display: flex;
@@ -509,7 +555,10 @@ button:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
