@@ -6,38 +6,38 @@ import { escHtml, escAttr } from '../../utils/escHtml'
 /* ── DOM refs ── */
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 
-const viewMain   = $<HTMLDivElement>('viewMain')
+const viewMain = $<HTMLDivElement>('viewMain')
 const viewSelect = $<HTMLDivElement>('viewSelect')
 
-const tabCard       = $<HTMLDivElement>('tabCard')
+const tabCard = $<HTMLDivElement>('tabCard')
 const tabFaviconWrap = $<HTMLDivElement>('tabFaviconWrap')
-const tabFavicon    = $<HTMLImageElement>('tabFavicon')
-const tabTitle      = $<HTMLDivElement>('tabTitle')
-const tabUrl        = $<HTMLDivElement>('tabUrl')
-const tabCount      = $<HTMLSpanElement>('tabCount')
+const tabFavicon = $<HTMLImageElement>('tabFavicon')
+const tabTitle = $<HTMLDivElement>('tabTitle')
+const tabUrl = $<HTMLDivElement>('tabUrl')
+const tabCount = $<HTMLSpanElement>('tabCount')
 
 const btnCurrent = $<HTMLButtonElement>('btnCurrent')
-const btnSelect  = $<HTMLButtonElement>('btnSelect')
-const btnAll     = $<HTMLButtonElement>('btnAll')
+const btnSelect = $<HTMLButtonElement>('btnSelect')
+const btnAll = $<HTMLButtonElement>('btnAll')
 const btnRestore = $<HTMLButtonElement>('btnRestore')
-const toast      = $<HTMLDivElement>('toast')
+const toast = $<HTMLDivElement>('toast')
 
-const lblCurrent    = $<HTMLSpanElement>('lblCurrent')
+const lblCurrent = $<HTMLSpanElement>('lblCurrent')
 const lblCurrentSub = $<HTMLSpanElement>('lblCurrentSub')
-const lblSelect     = $<HTMLSpanElement>('lblSelect')
-const lblSelectSub  = $<HTMLSpanElement>('lblSelectSub')
-const lblAll        = $<HTMLSpanElement>('lblAll')
-const lblAllSub     = $<HTMLSpanElement>('lblAllSub')
-const lblRestore    = $<HTMLSpanElement>('lblRestore')
+const lblSelect = $<HTMLSpanElement>('lblSelect')
+const lblSelectSub = $<HTMLSpanElement>('lblSelectSub')
+const lblAll = $<HTMLSpanElement>('lblAll')
+const lblAllSub = $<HTMLSpanElement>('lblAllSub')
+const lblRestore = $<HTMLSpanElement>('lblRestore')
 const lblRestoreSub = $<HTMLSpanElement>('lblRestoreSub')
-const restoreNote   = $<HTMLDivElement>('restoreNote')
+const restoreNote = $<HTMLDivElement>('restoreNote')
 
-const btnBack        = $<HTMLButtonElement>('btnBack')
+const btnBack = $<HTMLButtonElement>('btnBack')
 const lblSelectTitle = $<HTMLSpanElement>('lblSelectTitle')
-const btnSelAll      = $<HTMLButtonElement>('btnSelAll')
-const btnSelInvert   = $<HTMLButtonElement>('btnSelInvert')
+const btnSelAll = $<HTMLButtonElement>('btnSelAll')
+const btnSelInvert = $<HTMLButtonElement>('btnSelInvert')
 const groupNameInput = $<HTMLInputElement>('groupNameInput')
-const tabList        = $<HTMLUListElement>('tabList')
+const tabList = $<HTMLUListElement>('tabList')
 const btnSaveSelected = $<HTMLButtonElement>('btnSaveSelected')
 const lblSaveSelected = $<HTMLSpanElement>('lblSaveSelected')
 
@@ -69,7 +69,11 @@ function isSafeUrl(url: string): boolean {
 async function init() {
   const data = await loadData()
   initLocale(data.settings.language ?? 'auto')
-  document.documentElement.dataset.theme = data.settings.theme ?? 'dark'
+  const themeSetting = data.settings.theme ?? 'dark'
+  const resolvedTheme = themeSetting === 'auto'
+    ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    : themeSetting
+  document.documentElement.dataset.theme = resolvedTheme
   document.documentElement.lang = data.settings.language === 'auto' ? navigator.language : data.settings.language ?? 'en'
 
   await applyLabels()
@@ -80,13 +84,13 @@ async function init() {
 async function applyLabels() {
   lblCurrent.textContent = t('popupSaveCurrent')
   lblCurrentSub.textContent = t('popupSaveCurrentSub')
-  lblSelect.textContent  = t('popupSelectTabs')
+  lblSelect.textContent = t('popupSelectTabs')
   lblSelectSub.textContent = t('popupSelectTabsSub')
-  lblAll.textContent     = t('popupSaveAll')
+  lblAll.textContent = t('popupSaveAll')
   lblRestore.textContent = t('popupRestoreLast')
 
   lblSelectTitle.textContent = t('readLaterSelectTabsTitle')
-  btnSelAll.textContent    = t('readLaterSelectAll')
+  btnSelAll.textContent = t('readLaterSelectAll')
   btnSelInvert.textContent = t('readLaterSelectInvert')
   groupNameInput.placeholder = t('readLaterGroupNamePlaceholder')
   lblSaveSelected.textContent = t('popupSaveSelected', { count: 0 })

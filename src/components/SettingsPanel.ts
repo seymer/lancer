@@ -101,8 +101,12 @@ export class SettingsPanel {
       <div class="settings-section">
         <div class="settings-section-title">// ${t('appearance')}</div>
         <div class="settings-row">
-          <span class="settings-row-label">${t('darkMode')}</span>
-          <div class="toggle ${this.settings.theme === 'dark' ? 'on' : ''}" id="themeToggle" role="switch" aria-checked="${this.settings.theme === 'dark'}" tabindex="0"></div>
+          <span class="settings-row-label">${t('themeMode')}</span>
+          <div class="card-size-opts">
+            <button type="button" class="card-size-btn ${this.settings.theme === 'light' ? 'active' : ''}" data-theme="light">${t('themeLight')}</button>
+            <button type="button" class="card-size-btn ${this.settings.theme === 'dark' ? 'active' : ''}" data-theme="dark">${t('themeDark')}</button>
+            <button type="button" class="card-size-btn ${this.settings.theme === 'auto' ? 'active' : ''}" data-theme="auto">${t('themeAuto')}</button>
+          </div>
         </div>
         <div class="settings-row">
           <span class="settings-row-label">${t('gridBg')}</span>
@@ -207,13 +211,13 @@ export class SettingsPanel {
     panel.querySelector('#importBtn')!.addEventListener('click', () => this.cbs.onImport())
     panel.querySelector('#restorePresetBtn')!.addEventListener('click', () => this.cbs.onRestorePreset?.())
 
-    panel.querySelector('#themeToggle')!.addEventListener('click', (e) => {
-      const el = e.currentTarget as HTMLElement
-      el.classList.toggle('on')
-      const on = el.classList.contains('on')
-      el.setAttribute('aria-checked', String(on))
-      this.settings.theme = on ? 'dark' : 'light'
-      this.cbs.onSettingsChange(this.settings)
+    panel.querySelectorAll<HTMLButtonElement>('.card-size-btn[data-theme]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        panel.querySelectorAll('.card-size-btn[data-theme]').forEach(b => b.classList.remove('active'))
+        btn.classList.add('active')
+        this.settings.theme = btn.dataset.theme as 'dark' | 'light' | 'auto'
+        this.cbs.onSettingsChange(this.settings)
+      })
     })
 
     panel.querySelector('#gridBgToggle')!.addEventListener('click', (e) => {

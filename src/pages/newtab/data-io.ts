@@ -9,14 +9,14 @@ const VALID_ICON_STYLES: RemixIconStyle[] = ['line', 'fill']
 const VALID_LANGUAGES: LanguageSetting[] = ['auto', 'zh-CN', 'zh-TW', 'en', 'ja']
 const VALID_OPEN_LINK: OpenLinkIn[] = ['newTab', 'currentTab']
 const VALID_CLOCK_FORMATS: ClockFormat[] = ['auto', '12h', '24h']
-const VALID_THEMES = ['dark', 'light'] as const
+const VALID_THEMES = ['dark', 'light', 'auto'] as const
 const VALID_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater']
 
 function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): AppSettings {
   return {
     searchEngine: typeof raw.searchEngine === 'string' && /^https?:\/\//i.test(raw.searchEngine) ? raw.searchEngine : defaults.searchEngine,
     faviconSource: VALID_FAVICON_SOURCES.includes(raw.faviconSource as FaviconSource) ? raw.faviconSource as FaviconSource : defaults.faviconSource,
-    theme: VALID_THEMES.includes(raw.theme as 'dark' | 'light') ? raw.theme as 'dark' | 'light' : defaults.theme,
+    theme: VALID_THEMES.includes(raw.theme as 'dark' | 'light' | 'auto') ? raw.theme as 'dark' | 'light' | 'auto' : defaults.theme,
     gridBg: typeof raw.gridBg === 'boolean' ? raw.gridBg : defaults.gridBg,
     cardSize: VALID_CARD_SIZES.includes(raw.cardSize as CardSize) ? raw.cardSize as CardSize : defaults.cardSize,
     iconStyle: VALID_ICON_STYLES.includes(raw.iconStyle as RemixIconStyle) ? raw.iconStyle as RemixIconStyle : defaults.iconStyle,

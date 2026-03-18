@@ -95,7 +95,7 @@ async function handleSettingsChange(settings: typeof appData.settings): Promise<
   if (appearanceChanged) { applyTheme(); renderGroups() }
   if (prev.openLinkIn !== settings.openLinkIn) renderQuickLinksBar()
   if (prev.clockVisible !== settings.clockVisible ||
-      JSON.stringify(prev.sidebarHidden ?? []) !== JSON.stringify(settings.sidebarHidden ?? [])) {
+    JSON.stringify(prev.sidebarHidden ?? []) !== JSON.stringify(settings.sidebarHidden ?? [])) {
     mountSidebarWidgets()
   }
   settingsPanel.refresh(settings)
@@ -390,11 +390,23 @@ function updateDateMini(): void {
   wrap.setAttribute('title', str)
 }
 
+function resolveTheme(theme: 'dark' | 'light' | 'auto'): 'dark' | 'light' {
+  if (theme === 'auto') {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  }
+  return theme
+}
+
 function applyTheme(): void {
-  document.documentElement.dataset.theme = appData.settings.theme
+  document.documentElement.dataset.theme = resolveTheme(appData.settings.theme)
   document.documentElement.dataset.gridBg = String(appData.settings.gridBg)
   document.documentElement.dataset.cardSize = appData.settings.cardSize
 }
+
+// Listen for system theme changes (applies when theme is 'auto')
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  if (appData?.settings.theme === 'auto') applyTheme()
+})
 
 let toastTimer: ReturnType<typeof setTimeout>
 function showToast(msg: string): void {
