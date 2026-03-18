@@ -26,6 +26,7 @@ function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): App
     clockFormat: VALID_CLOCK_FORMATS.includes(raw.clockFormat as ClockFormat) ? raw.clockFormat as ClockFormat : defaults.clockFormat,
     sidebarOrder: Array.isArray(raw.sidebarOrder) ? raw.sidebarOrder.filter((id): id is SidebarWidgetId => VALID_WIDGET_IDS.includes(id as SidebarWidgetId)) : defaults.sidebarOrder,
     sidebarHidden: Array.isArray(raw.sidebarHidden) ? raw.sidebarHidden.filter((id): id is SidebarWidgetId => VALID_WIDGET_IDS.includes(id as SidebarWidgetId)) : defaults.sidebarHidden,
+    worldClocks: Array.isArray(raw.worldClocks) ? raw.worldClocks.filter(c => c && typeof c === 'object' && typeof c.id === 'string' && typeof c.label === 'string' && typeof c.timezone === 'string') : defaults.worldClocks,
   }
 }
 

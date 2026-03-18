@@ -20,6 +20,12 @@ const DEFAULT_SETTINGS = {
   clockFormat: 'auto' as const,
   sidebarOrder: ['clock', 'worldClock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater'] as SidebarWidgetId[],
   sidebarHidden: [] as SidebarWidgetId[],
+  worldClocks: [
+    { id: 'london', label: 'London', timezone: 'Europe/London' },
+    { id: 'tokyo', label: 'Tokyo', timezone: 'Asia/Tokyo' },
+    { id: 'newyork', label: 'New York', timezone: 'America/New_York' },
+    { id: 'paris', label: 'Paris', timezone: 'Europe/Paris' },
+  ],
 }
 
 export function genId(prefix = 'i'): string {

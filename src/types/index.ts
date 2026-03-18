@@ -48,6 +48,12 @@ export type ClockFormat = 'auto' | '12h' | '24h'
 /** Sidebar widget identifiers for ordering */
 export type SidebarWidgetId = 'clock' | 'note' | 'bookmarkPick' | 'dailyWisdom' | 'readLater' | 'worldClock'
 
+export interface TimezoneConfig {
+  id: string
+  label: string
+  timezone: string
+}
+
 export interface AppSettings {
   searchEngine: string
   /** Card favicon source (user can switch) */
@@ -68,6 +74,7 @@ export interface AppSettings {
   sidebarOrder: SidebarWidgetId[]
   /** Hidden sidebar widgets (except clock visibility, which also respects clockVisible) */
   sidebarHidden: SidebarWidgetId[]
+  worldClocks: TimezoneConfig[]
 }
 
 export interface AppData {

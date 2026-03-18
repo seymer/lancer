@@ -1,24 +1,19 @@
 import { t } from '../i18n'
+import { escHtml as escapeHtml } from '../utils/escHtml'
+import type { TimezoneConfig } from '../types'
 
-interface TimezoneConfig {
-    id: string
-    label: string
-    timezone: string // 'Asia/Tokyo', 'Europe/Paris' etc
-    offsetLabel: string // e.g. 'UTC+9'
+export interface WorldClockWidgetOptions {
+    clocks: TimezoneConfig[]
+    onManage?: () => void
 }
-
-const DEFAULT_TIMEZONES: TimezoneConfig[] = [
-    { id: 'london', label: 'London', timezone: 'Europe/London', offsetLabel: 'UTC+0' },
-    { id: 'tokyo', label: 'Tokyo', timezone: 'Asia/Tokyo', offsetLabel: 'UTC+9' },
-    { id: 'newyork', label: 'New York', timezone: 'America/New_York', offsetLabel: 'UTC-5' },
-    { id: 'paris', label: 'Paris', timezone: 'Europe/Paris', offsetLabel: 'UTC+1' },
-]
 
 export class WorldClockWidget {
     private el: HTMLElement
     private timer: ReturnType<typeof setInterval> | null = null
+    private options: WorldClockWidgetOptions
 
-    constructor() {
+    constructor(options: WorldClockWidgetOptions) {
+        this.options = options
         this.el = this.build()
         this.tick()
         // Update every minute (no seconds shown)
@@ -32,22 +27,24 @@ export class WorldClockWidget {
         // Header
         const header = document.createElement('div')
         header.className = 'widget-header'
-        header.innerHTML = `<span class="widget-title">// ${t('worldClockTitle')}</span>`
+        header.innerHTML = `
+          <span class="widget-title">// ${t('worldClockTitle')}</span>
+          ${this.options.onManage ? `<button type="button" class="widget-action" id="wcManageBtn">${t('worldClockManage')}</button>` : ''}
+        `
         el.appendChild(header)
 
         // Clocks container
         const clocksContainer = document.createElement('div')
         clocksContainer.className = 'world-clocks-container'
 
-        DEFAULT_TIMEZONES.forEach(tz => {
+        this.options.clocks.forEach(tz => {
             const clockItem = document.createElement('div')
             clockItem.className = 'world-clock-item'
             clockItem.dataset.tzId = tz.id
 
             clockItem.innerHTML = `
         <div class="world-clock-info">
-          <span class="world-clock-label">${tz.label}</span>
-          <span class="world-clock-offset">${tz.offsetLabel}</span>
+          <span class="world-clock-label">${escapeHtml(tz.label)}</span>
         </div>
         <div class="world-clock-time-container">
             <span class="world-clock-time" id="world-clock-time-${tz.id}">--:--</span>
@@ -59,13 +56,18 @@ export class WorldClockWidget {
 
         el.appendChild(clocksContainer)
 
+        const manageBtn = el.querySelector('#wcManageBtn')
+        if (manageBtn && this.options.onManage) {
+            manageBtn.addEventListener('click', () => this.options.onManage!())
+        }
+
         return el
     }
 
     private tick(): void {
         const now = new Date()
 
-        DEFAULT_TIMEZONES.forEach(tz => {
+        this.options.clocks.forEach(tz => {
             const timeEl = this.el.querySelector<HTMLElement>(`#world-clock-time-${tz.id}`)
             const dateEl = this.el.querySelector<HTMLElement>(`#world-clock-date-${tz.id}`)
 

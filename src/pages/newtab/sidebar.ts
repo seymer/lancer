@@ -6,6 +6,7 @@ import { BookmarkPickWidget } from '../../components/BookmarkPickWidget'
 import { DailyWisdomWidget } from '../../components/DailyWisdomWidget'
 import { ReadLaterWidget } from '../../components/ReadLaterWidget'
 import { WorldClockWidget } from '../../components/WorldClockWidget'
+import { WorldClockModal } from '../../components/WorldClockModal'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { QuotesModal } from '../../components/QuotesModal'
 import { getLocale } from '../../i18n'
@@ -26,6 +27,7 @@ let sidebarSortable: Sortable | null = null
 let sidebarEl: HTMLElement
 let deps: SidebarDeps
 let quotesModal: QuotesModal
+let worldClockModal: WorldClockModal
 let notes: import('../../types').NoteItem[]
 let activeWidgets: Destroyable[] = []
 
@@ -46,7 +48,10 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
       confirm: (opts) => deps.confirmModal.open(opts),
       onToast: deps.showToast,
     })
-    case 'worldClock': return new WorldClockWidget()
+    case 'worldClock': return new WorldClockWidget({
+      clocks: deps.getAppData().settings.worldClocks,
+      onManage: () => worldClockModal.open(deps.getAppData().settings.worldClocks)
+    })
   }
 }
 
@@ -111,6 +116,15 @@ export async function initSidebar(el: HTMLElement, d: SidebarDeps): Promise<Quot
       mountSidebarWidgets()
     },
     getDefaultQuotes: () => getDefaultQuotesByLocale(getLocale()),
+    confirm: (opts) => deps.confirmModal.open(opts),
+  })
+
+  worldClockModal = new WorldClockModal({
+    onSave: (clocks) => {
+      const appData = deps.getAppData()
+      appData.settings.worldClocks = clocks
+      saveData(appData).then(() => mountSidebarWidgets())
+    },
     confirm: (opts) => deps.confirmModal.open(opts),
   })
 
