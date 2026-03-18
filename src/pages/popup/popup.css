@@ -6,11 +6,11 @@
   --border:   rgba(0,0,0,.08);
   --border-h: rgba(0,0,0,.15);
   --text:     #1a1a1a;
-  --text2:    #666;
-  --text3:    #999;
+  --text2:    #555;
+  --text3:    #777;
   --accent:   #2563eb;
   --accent-bg: #e8f0fe;
-  --accent-sub: rgba(37,99,235,.5);
+  --accent-sub: rgba(37,99,235,.55);
   --green:    #16a34a;
   --red:      #dc2626;
 }
@@ -22,11 +22,11 @@
   --border:   rgba(255,255,255,.1);
   --border-h: rgba(255,255,255,.18);
   --text:     #f0eeea;
-  --text2:    #999;
-  --text3:    #666;
-  --accent:   #5b9bf5;
-  --accent-bg: #1a3a5c;
-  --accent-sub: rgba(91,155,245,.55);
+  --text2:    #b0b0b0;
+  --text3:    #858585;
+  --accent:   #6aa5f8;
+  --accent-bg: #1e3f63;
+  --accent-sub: rgba(106,165,248,.6);
   --green:    #3ecf8e;
   --red:      #f56565;
 }
@@ -58,24 +58,6 @@ body {
   gap: 8px;
   padding: 11px 14px 9px;
   border-bottom: .5px solid var(--border);
-}
-
-.popup-logo {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: var(--accent-bg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.popup-logo-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
 }
 
 .popup-title {
@@ -217,6 +199,9 @@ body {
   display: block;
   font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .popup-action-sub {
@@ -224,6 +209,9 @@ body {
   font-size: 10px;
   color: var(--text3);
   margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .popup-action.primary .popup-action-sub {
