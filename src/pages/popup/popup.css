@@ -268,7 +268,13 @@ body {
 
 .popup-row .popup-action {
   flex: 1;
+  min-width: 0;
   margin-bottom: 0;
+}
+
+.popup-row .popup-action-title,
+.popup-row .popup-action-sub {
+  white-space: nowrap;
 }
 
 /* ── Divider ── */
