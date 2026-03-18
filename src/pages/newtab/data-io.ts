@@ -10,7 +10,7 @@ const VALID_LANGUAGES: LanguageSetting[] = ['auto', 'zh-CN', 'zh-TW', 'en', 'ja'
 const VALID_OPEN_LINK: OpenLinkIn[] = ['newTab', 'currentTab']
 const VALID_CLOCK_FORMATS: ClockFormat[] = ['auto', '12h', '24h']
 const VALID_THEMES = ['dark', 'light', 'auto'] as const
-const VALID_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater']
+const VALID_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater', 'worldClock']
 
 function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): AppSettings {
   return {

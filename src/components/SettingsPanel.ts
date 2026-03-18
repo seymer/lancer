@@ -52,6 +52,7 @@ export class SettingsPanel {
       case 'bookmarkPick': return t('bookmarkPickTitle')
       case 'dailyWisdom': return t('dailyWisdomTitle')
       case 'readLater': return t('readLaterTitle')
+      case 'worldClock': return t('worldClockTitle')
     }
   }
 

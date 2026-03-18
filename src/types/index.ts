@@ -46,7 +46,7 @@ export type FaviconSource =
 export type ClockFormat = 'auto' | '12h' | '24h'
 
 /** Sidebar widget identifiers for ordering */
-export type SidebarWidgetId = 'clock' | 'note' | 'bookmarkPick' | 'dailyWisdom' | 'readLater'
+export type SidebarWidgetId = 'clock' | 'note' | 'bookmarkPick' | 'dailyWisdom' | 'readLater' | 'worldClock'
 
 export interface AppSettings {
   searchEngine: string

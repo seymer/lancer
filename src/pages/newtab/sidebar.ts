@@ -5,13 +5,14 @@ import { NoteWidget } from '../../components/NoteWidget'
 import { BookmarkPickWidget } from '../../components/BookmarkPickWidget'
 import { DailyWisdomWidget } from '../../components/DailyWisdomWidget'
 import { ReadLaterWidget } from '../../components/ReadLaterWidget'
+import { WorldClockWidget } from '../../components/WorldClockWidget'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { QuotesModal } from '../../components/QuotesModal'
 import { getLocale } from '../../i18n'
 import { getQuotesForEditing, getDefaultQuotesByLocale, saveQuotes } from '../../data/dailyWisdom'
 import Sortable from 'sortablejs'
 
-const ALL_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater']
+const ALL_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater', 'worldClock']
 
 export interface SidebarDeps {
   getAppData: () => AppData
@@ -45,6 +46,7 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
       confirm: (opts) => deps.confirmModal.open(opts),
       onToast: deps.showToast,
     })
+    case 'worldClock': return new WorldClockWidget()
   }
 }
 
