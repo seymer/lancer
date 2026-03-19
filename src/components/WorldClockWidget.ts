@@ -69,6 +69,7 @@ export class WorldClockWidget {
         if (this.options.onReorder) {
             this.sortable = Sortable.create(clocksContainer, {
                 animation: 150,
+                forceFallback: true,
                 ghostClass: 'sortable-ghost',
                 chosenClass: 'sortable-chosen',
                 dragClass: 'sortable-drag',
