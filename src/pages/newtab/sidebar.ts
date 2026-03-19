@@ -50,7 +50,12 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
     })
     case 'worldClock': return new WorldClockWidget({
       clocks: deps.getAppData().settings.worldClocks,
-      onManage: () => worldClockModal.open(deps.getAppData().settings.worldClocks)
+      onManage: () => worldClockModal.open(deps.getAppData().settings.worldClocks),
+      onReorder: (clocks) => {
+        const appData = deps.getAppData()
+        appData.settings.worldClocks = clocks
+        saveData(appData).catch(() => { })
+      }
     })
   }
 }

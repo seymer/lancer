@@ -1,3 +1,4 @@
+import Sortable from 'sortablejs'
 import { t } from '../i18n'
 import { escHtml as escapeHtml } from '../utils/escHtml'
 import type { TimezoneConfig } from '../types'
@@ -5,12 +6,14 @@ import type { TimezoneConfig } from '../types'
 export interface WorldClockWidgetOptions {
     clocks: TimezoneConfig[]
     onManage?: () => void
+    onReorder?: (clocks: TimezoneConfig[]) => void
 }
 
 export class WorldClockWidget {
     private el: HTMLElement
     private timer: ReturnType<typeof setInterval> | null = null
     private options: WorldClockWidgetOptions
+    private sortable: Sortable | null = null
 
     constructor(options: WorldClockWidgetOptions) {
         this.options = options
@@ -37,10 +40,13 @@ export class WorldClockWidget {
         const clocksContainer = document.createElement('div')
         clocksContainer.className = 'world-clocks-container'
 
-        this.options.clocks.forEach(tz => {
+        this.options.clocks.forEach((tz, index) => {
             const clockItem = document.createElement('div')
             clockItem.className = 'world-clock-item'
             clockItem.dataset.tzId = tz.id
+            clockItem.dataset.index = String(index)
+            // Cursor is grabbed when active via CSS, here we just hint grabbing cursor
+            clockItem.style.cursor = 'grab'
 
             clockItem.innerHTML = `
         <div class="world-clock-info">
@@ -60,6 +66,35 @@ export class WorldClockWidget {
         const manageBtn = el.querySelector('#wcManageBtn')
         if (manageBtn && this.options.onManage) {
             manageBtn.addEventListener('click', () => this.options.onManage!())
+        }
+
+        if (this.options.onReorder) {
+            this.sortable = Sortable.create(clocksContainer, {
+                animation: 150,
+                ghostClass: 'sortable-ghost',
+                chosenClass: 'sortable-chosen',
+                dragClass: 'sortable-drag',
+                onStart: () => {
+                    document.documentElement.classList.add('is-dragging')
+                    // apply grabbing to container temporarily
+                    Array.from(clocksContainer.children).forEach(c => (c as HTMLElement).style.cursor = 'grabbing')
+                },
+                onEnd: (evt) => {
+                    document.documentElement.classList.remove('is-dragging')
+                    Array.from(clocksContainer.children).forEach(c => (c as HTMLElement).style.cursor = 'grab')
+
+                    if (evt.oldIndex == null || evt.newIndex == null) return
+                    const [item] = this.options.clocks.splice(evt.oldIndex, 1)
+                    this.options.clocks.splice(evt.newIndex, 0, item)
+
+                    // Update indices
+                    Array.from(clocksContainer.children).forEach((node, i) => {
+                        (node as HTMLElement).dataset.index = String(i)
+                    })
+
+                    this.options.onReorder!(this.options.clocks)
+                }
+            })
         }
 
         return el
@@ -118,5 +153,9 @@ export class WorldClockWidget {
 
     destroy(): void {
         if (this.timer) clearInterval(this.timer)
+        if (this.sortable) {
+            this.sortable.destroy()
+            this.sortable = null
+        }
     }
 }
