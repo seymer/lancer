@@ -14,6 +14,7 @@ import { renderQuickLinks } from '../../components/QuickLinks'
 import { initSidebar, mountSidebarWidgets } from './sidebar'
 import { exportData, importData } from './data-io'
 import type { AppData, NavItem, NavGroup } from '../../types'
+import Sortable from 'sortablejs'
 
 let appData: AppData
 let modal: AddCardModal
@@ -222,9 +223,29 @@ function renderGroups(): void {
       onCardDrop: (from, itemId, to, idx) => handleCardDrop(from, itemId, to, idx),
       onEdit: (item) => openEditCardModal(item),
       onDelete: cardDeleteCallback,
+      onGroupDrop: (groupId, newIndex) => handleGroupDrop(groupId, newIndex),
     }))
   })
   area.appendChild(fragment)
+
+  // 分组拖拽排序
+  Sortable.create(area, {
+    draggable: '.group-block',
+    handle: '.group-drag-handle',
+    animation: 200,
+    ghostClass: 'sortable-ghost',
+    chosenClass: 'sortable-chosen',
+    dragClass: 'sortable-drag',
+    onStart() { document.documentElement.classList.add('is-dragging') },
+    onEnd(evt: Sortable.SortableEvent) {
+      document.documentElement.classList.remove('is-dragging')
+      const groupId = (evt.item as HTMLElement).dataset.groupId
+      const newIndex = evt.newIndex ?? 0
+      if (groupId !== undefined) {
+        handleGroupDrop(groupId, newIndex)
+      }
+    },
+  })
 }
 
 function toggleGroupCollapse(groupId: string): void {
@@ -358,6 +379,15 @@ async function handleCardDrop(fromGroupId: string, itemId: string, toGroupId: st
   if (idx === -1) return
   const [item] = fromGroup.items.splice(idx, 1)
   toGroup.items.splice(Math.min(toIndex, toGroup.items.length), 0, item)
+  await saveData(appData)
+}
+
+async function handleGroupDrop(groupId: string, newIndex: number): Promise<void> {
+  const oldIndex = appData.groups.findIndex(g => g.id === groupId)
+  if (oldIndex === -1 || oldIndex === newIndex) return
+  const [group] = appData.groups.splice(oldIndex, 1)
+  appData.groups.splice(newIndex, 0, group)
+  appData.groups.forEach((g, i) => { g.order = i })
   await saveData(appData)
 }
 

@@ -10,6 +10,7 @@ export interface GroupBlockCallbacks extends NavCardCallbacks {
   onRenameGroup?: (groupId: string) => void
   onDeleteGroup?: (groupId: string) => void
   onCardDrop?: (fromGroupId: string, itemId: string, toGroupId: string, toIndex: number) => void
+  onGroupDrop?: (groupId: string, newIndex: number) => void
 }
 
 let activeSortables: Sortable[] = []
@@ -34,6 +35,9 @@ export function createGroupBlock(
   const header = document.createElement('div')
   header.className = 'group-header'
   header.innerHTML = `
+    <div class="group-drag-handle" title="${t('dragToReorder')}">
+      <i class="ri-draggable" aria-hidden="true"></i>
+    </div>
     <div class="group-collapse-btn ${group.collapsed ? 'collapsed' : ''}">▾</div>
     <span class="group-name">${escHtml(group.name)}</span>
     <span class="group-count">${group.items.length}</span>
@@ -64,7 +68,8 @@ export function createGroupBlock(
     header.appendChild(delBtn)
   }
   header.addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).closest('button')) return
+    const target = e.target as HTMLElement
+    if (target.closest('button') || target.closest('.group-drag-handle')) return
     cbs.onToggleCollapse(group.id)
   })
 

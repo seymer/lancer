@@ -238,6 +238,7 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     close: '关闭',
     searchAriaLabel: '搜索导航',
     cardDragReorder: '拖拽排序：{name}',
+    dragToReorder: '拖拽排序',
   },
   // zh-TW: same key structure as zh-CN
   'zh-TW': {
@@ -462,6 +463,7 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     close: '關閉',
     searchAriaLabel: '搜尋導航',
     cardDragReorder: '拖曳排序：{name}',
+    dragToReorder: '拖曳排序',
   },
   en: {
     confirm: 'Confirm',
@@ -685,6 +687,7 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     close: 'Close',
     searchAriaLabel: 'Search navigation',
     cardDragReorder: 'Drag to reorder: {name}',
+    dragToReorder: 'Drag to reorder',
   },
   ja: {
     confirm: '確認',
@@ -908,6 +911,7 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     close: '閉じる',
     searchAriaLabel: 'ナビゲーション検索',
     cardDragReorder: '並べ替え：{name}',
+    dragToReorder: '並べ替え',
   },
 }
 

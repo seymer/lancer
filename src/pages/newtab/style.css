@@ -590,6 +590,27 @@ body.quick-links-hidden .main {
   user-select: none;
 }
 
+.group-drag-handle {
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text3);
+  font-size: 14px;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity .2s;
+}
+
+.group-drag-handle:active {
+  cursor: grabbing;
+}
+
+.group-header:hover .group-drag-handle {
+  opacity: 1;
+}
+
 .group-collapse-btn {
   width: 18px;
   height: 18px;
