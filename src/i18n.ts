@@ -140,6 +140,10 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     worldClockTimezone: 'IANA 时区',
     worldClockTimezonePlaceholder: '例如: Asia/Shanghai',
     worldClockDeleteConfirm: '确定要删除这个时区吗？',
+    worldClockCityLondon: '伦敦',
+    worldClockCityTokyo: '东京',
+    worldClockCityNewYork: '纽约',
+    worldClockCityParis: '巴黎',
     bookmarkPickTitle: '今日推荐',
     bookmarkPickChooseFolder: '选择文件夹',
     bookmarkPickSelectHint: '选择书签文件夹，每天推荐一个链接',
@@ -361,6 +365,10 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     worldClockTimezone: 'IANA 時區',
     worldClockTimezonePlaceholder: '例如: Asia/Taipei',
     worldClockDeleteConfirm: '確定要刪除這個時區嗎？',
+    worldClockCityLondon: '倫敦',
+    worldClockCityTokyo: '東京',
+    worldClockCityNewYork: '紐約',
+    worldClockCityParis: '巴黎',
     bookmarkPickTitle: '今日推薦',
     bookmarkPickChooseFolder: '選擇資料夾',
     bookmarkPickSelectHint: '選擇書籤資料夾，每天推薦一個連結',
@@ -580,6 +588,10 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     worldClockTimezone: 'IANA Timezone',
     worldClockTimezonePlaceholder: 'e.g., America/New_York',
     worldClockDeleteConfirm: 'Are you sure you want to remove this timezone?',
+    worldClockCityLondon: 'London',
+    worldClockCityTokyo: 'Tokyo',
+    worldClockCityNewYork: 'New York',
+    worldClockCityParis: 'Paris',
     bookmarkPickTitle: 'Pick of the day',
     bookmarkPickChooseFolder: 'Choose folder',
     bookmarkPickSelectHint: 'Choose a bookmark folder to get one link per day',
@@ -799,6 +811,10 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     worldClockTimezone: 'IANA タイムゾーン',
     worldClockTimezonePlaceholder: '例: Asia/Tokyo',
     worldClockDeleteConfirm: 'このタイムゾーンを削除してもよろしいですか？',
+    worldClockCityLondon: 'ロンドン',
+    worldClockCityTokyo: '東京',
+    worldClockCityNewYork: 'ニューヨーク',
+    worldClockCityParis: 'パリ',
     bookmarkPickTitle: '今日のピック',
     bookmarkPickChooseFolder: 'フォルダを選択',
     bookmarkPickSelectHint: 'ブックマークフォルダを選ぶと1日1リンク表示',
@@ -930,4 +946,15 @@ export function t(key: string, params?: Record<string, string | number>): string
   const msg = messages[currentLocale][key] ?? messages['zh-CN'][key] ?? key
   if (!params) return msg
   return msg.replace(/\{(\w+)\}/g, (_, k) => String(params[k] ?? `{${k}}`))
+}
+
+/** 获取翻译后的城市名称（如果是默认城市名称） */
+export function getTranslatedCity(label: string): string {
+  const map: Record<string, string> = {
+    'London': t('worldClockCityLondon'),
+    'Tokyo': t('worldClockCityTokyo'),
+    'New York': t('worldClockCityNewYork'),
+    'Paris': t('worldClockCityParis'),
+  }
+  return map[label] || label
 }

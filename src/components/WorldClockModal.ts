@@ -1,5 +1,5 @@
 import Sortable from 'sortablejs'
-import { t } from '../i18n'
+import { t, getTranslatedCity } from '../i18n'
 import type { TimezoneConfig } from '../types'
 import { genId } from '../store/storage'
 import { escHtml as escapeHtml } from '../utils/escHtml'
@@ -93,7 +93,7 @@ export class WorldClockModal {
       <div class="quote-item" data-index="${i}">
         <span class="quote-drag-handle" aria-hidden="true"><i class="remix-icon ri-draggable"></i></span>
         <div class="quote-item-content" style="flex-direction:row; align-items:center; gap:8px;">
-          <input type="text" class="form-input wc-label" placeholder="${t('worldClockCity')}" value="${escapeHtml(c.label)}" style="flex:1" required>
+          <input type="text" class="form-input wc-label" placeholder="${t('worldClockCity')}" value="${escapeHtml(getTranslatedCity(c.label))}" style="flex:1" required>
           <input type="text" list="supportedTimezonesList" class="form-input wc-timezone" placeholder="${t('worldClockTimezonePlaceholder')}" aria-label="${t('worldClockTimezone')}" value="${escapeHtml(c.timezone)}" style="flex:1" required>
         </div>
         <button type="button" class="btn-icon btn-danger" data-action="delete" data-index="${i}" title="${t('delete')}">

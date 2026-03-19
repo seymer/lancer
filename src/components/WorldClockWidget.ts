@@ -1,5 +1,5 @@
 import Sortable from 'sortablejs'
-import { t } from '../i18n'
+import { t, getTranslatedCity } from '../i18n'
 import { escHtml as escapeHtml } from '../utils/escHtml'
 import type { TimezoneConfig } from '../types'
 
@@ -48,7 +48,7 @@ export class WorldClockWidget {
 
             clockItem.innerHTML = `
         <div class="world-clock-info">
-          <span class="world-clock-label">${escapeHtml(tz.label)}</span>
+          <span class="world-clock-label">${escapeHtml(getTranslatedCity(tz.label))}</span>
           <span class="world-clock-offset" id="world-clock-offset-${tz.id}"></span>
         </div>
         <div class="world-clock-time-container">
