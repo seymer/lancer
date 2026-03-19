@@ -85,6 +85,16 @@ export function createGroupBlock(
     grid.appendChild(createNavCard(item, settings, cbs, { groupId: group.id }))
   })
 
+  // 添加占位卡
+  const addCard = document.createElement('div')
+  addCard.className = 'nav-card-add-placeholder'
+  addCard.innerHTML = `
+    <i class="ri-add-line" aria-hidden="true"></i>
+    <span>${t('addNav')}</span>
+  `
+  addCard.addEventListener('click', () => cbs.onAddCard(group.id))
+  grid.appendChild(addCard)
+
   if (cbs.onCardDrop) {
     const sortable = Sortable.create(grid, {
       draggable: '.nav-card',
@@ -96,6 +106,9 @@ export function createGroupBlock(
       dragClass: 'sortable-drag',
       onMove(evt: unknown) {
         const dragged = (evt as { dragged?: HTMLElement }).dragged
+        const related = (evt as { related?: HTMLElement }).related
+        // 不允许拖拽到占位卡的位置
+        if (related?.classList?.contains('nav-card-add-placeholder')) return false
         return dragged?.classList?.contains('nav-card') ?? false
       },
       onStart() { document.documentElement.classList.add('is-dragging') },

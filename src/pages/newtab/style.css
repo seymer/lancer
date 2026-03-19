@@ -649,7 +649,7 @@ body.quick-links-hidden .main {
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0;
+  opacity: 0.6;
   transition: all .2s;
 }
 
@@ -784,6 +784,68 @@ body.quick-links-hidden .main {
 
 [data-theme="dark"] .nav-card:hover {
   box-shadow: 0 4px 16px rgba(0, 0, 0, .25) inset;
+}
+
+/* 添加导航占位卡 */
+.nav-card-add-placeholder {
+  background: transparent;
+  border: 2px dashed var(--border);
+  border-radius: 6px;
+  min-height: 120px;
+  padding: 20px 16px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all .2s;
+  color: var(--text3);
+}
+
+[data-card-size="s"] .nav-card-add-placeholder {
+  min-height: 96px;
+  padding: 14px 12px;
+  gap: 6px;
+  border-radius: 4px;
+}
+
+[data-card-size="l"] .nav-card-add-placeholder {
+  min-height: 140px;
+  padding: 24px 20px;
+  gap: 10px;
+  border-radius: 8px;
+}
+
+.nav-card-add-placeholder:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--card-bg-hover);
+}
+
+.nav-card-add-placeholder i {
+  font-size: 24px;
+}
+
+[data-card-size="s"] .nav-card-add-placeholder i {
+  font-size: 20px;
+}
+
+[data-card-size="l"] .nav-card-add-placeholder i {
+  font-size: 28px;
+}
+
+.nav-card-add-placeholder span {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+[data-card-size="s"] .nav-card-add-placeholder span {
+  font-size: 12px;
+}
+
+[data-card-size="l"] .nav-card-add-placeholder span {
+  font-size: 14px;
 }
 
 /* SortableJS */
