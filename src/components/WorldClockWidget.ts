@@ -45,8 +45,6 @@ export class WorldClockWidget {
             clockItem.className = 'world-clock-item'
             clockItem.dataset.tzId = tz.id
             clockItem.dataset.index = String(index)
-            // Cursor is grabbed when active via CSS, here we just hint grabbing cursor
-            clockItem.style.cursor = 'grab'
 
             clockItem.innerHTML = `
         <div class="world-clock-info">
@@ -76,12 +74,9 @@ export class WorldClockWidget {
                 dragClass: 'sortable-drag',
                 onStart: () => {
                     document.documentElement.classList.add('is-dragging')
-                    // apply grabbing to container temporarily
-                    Array.from(clocksContainer.children).forEach(c => (c as HTMLElement).style.cursor = 'grabbing')
                 },
                 onEnd: (evt) => {
                     document.documentElement.classList.remove('is-dragging')
-                    Array.from(clocksContainer.children).forEach(c => (c as HTMLElement).style.cursor = 'grab')
 
                     if (evt.oldIndex == null || evt.newIndex == null) return
                     const [item] = this.options.clocks.splice(evt.oldIndex, 1)
