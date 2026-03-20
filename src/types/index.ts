@@ -46,12 +46,18 @@ export type FaviconSource =
 export type ClockFormat = 'auto' | '12h' | '24h'
 
 /** Sidebar widget identifiers for ordering */
-export type SidebarWidgetId = 'clock' | 'note' | 'bookmarkPick' | 'dailyWisdom' | 'readLater' | 'worldClock'
+export type SidebarWidgetId = 'clock' | 'note' | 'bookmarkPick' | 'dailyWisdom' | 'readLater' | 'worldClock' | 'countdown'
 
 export interface TimezoneConfig {
   id: string
   label: string
   timezone: string
+}
+
+export interface CountdownItem {
+  id: string
+  name: string
+  date: string // YYYY-MM-DD
 }
 
 export interface AppSettings {
@@ -75,6 +81,9 @@ export interface AppSettings {
   /** Hidden sidebar widgets (except clock visibility, which also respects clockVisible) */
   sidebarHidden: SidebarWidgetId[]
   worldClocks: TimezoneConfig[]
+  worldClockViewMode?: 'grid' | 'list'
+  countdowns: CountdownItem[]
+  countdownViewMode?: 'grid' | 'list'
 }
 
 export interface AppData {

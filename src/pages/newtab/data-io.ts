@@ -10,7 +10,7 @@ const VALID_LANGUAGES: LanguageSetting[] = ['auto', 'zh-CN', 'zh-TW', 'en', 'ja'
 const VALID_OPEN_LINK: OpenLinkIn[] = ['newTab', 'currentTab']
 const VALID_CLOCK_FORMATS: ClockFormat[] = ['auto', '12h', '24h']
 const VALID_THEMES = ['dark', 'light', 'auto'] as const
-const VALID_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater', 'worldClock']
+const VALID_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater', 'worldClock', 'countdown']
 
 function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): AppSettings {
   return {
@@ -27,6 +27,9 @@ function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): App
     sidebarOrder: Array.isArray(raw.sidebarOrder) ? raw.sidebarOrder.filter((id): id is SidebarWidgetId => VALID_WIDGET_IDS.includes(id as SidebarWidgetId)) : defaults.sidebarOrder,
     sidebarHidden: Array.isArray(raw.sidebarHidden) ? raw.sidebarHidden.filter((id): id is SidebarWidgetId => VALID_WIDGET_IDS.includes(id as SidebarWidgetId)) : defaults.sidebarHidden,
     worldClocks: Array.isArray(raw.worldClocks) ? raw.worldClocks.filter(c => c && typeof c === 'object' && typeof c.id === 'string' && typeof c.label === 'string' && typeof c.timezone === 'string') : defaults.worldClocks,
+    worldClockViewMode: raw.worldClockViewMode === 'list' || raw.worldClockViewMode === 'grid' ? raw.worldClockViewMode : defaults.worldClockViewMode,
+    countdowns: Array.isArray(raw.countdowns) ? raw.countdowns.filter(c => c && typeof c === 'object' && typeof c.id === 'string' && typeof c.name === 'string' && typeof c.date === 'string') : defaults.countdowns,
+    countdownViewMode: raw.countdownViewMode === 'list' || raw.countdownViewMode === 'grid' ? raw.countdownViewMode : defaults.countdownViewMode,
   }
 }
 

@@ -6,14 +6,16 @@ import { BookmarkPickWidget } from '../../components/BookmarkPickWidget'
 import { DailyWisdomWidget } from '../../components/DailyWisdomWidget'
 import { ReadLaterWidget } from '../../components/ReadLaterWidget'
 import { WorldClockWidget } from '../../components/WorldClockWidget'
-import { WorldClockModal } from '../../components/WorldClockModal'
+import { CountdownWidget } from '../../components/CountdownWidget'
+import { CityPickerModal } from '../../components/CityPickerModal'
+import { CountdownModal } from '../../components/CountdownModal'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { QuotesModal } from '../../components/QuotesModal'
 import { getLocale } from '../../i18n'
 import { getQuotesForEditing, getDefaultQuotesByLocale, saveQuotes } from '../../data/dailyWisdom'
 import Sortable from 'sortablejs'
 
-const ALL_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater', 'worldClock']
+const ALL_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater', 'worldClock', 'countdown']
 
 export interface SidebarDeps {
   getAppData: () => AppData
@@ -27,7 +29,8 @@ let sidebarSortable: Sortable | null = null
 let sidebarEl: HTMLElement
 let deps: SidebarDeps
 let quotesModal: QuotesModal
-let worldClockModal: WorldClockModal
+let cityPickerModal: CityPickerModal
+let countdownModal: CountdownModal
 let notes: import('../../types').NoteItem[]
 let activeWidgets: Destroyable[] = []
 
@@ -50,10 +53,60 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
     })
     case 'worldClock': return new WorldClockWidget({
       clocks: deps.getAppData().settings.worldClocks,
-      onManage: () => worldClockModal.open(deps.getAppData().settings.worldClocks),
+      viewMode: deps.getAppData().settings.worldClockViewMode || 'grid',
+      getIconStyle: () => deps.getAppData().settings.iconStyle,
+      onAdd: () => cityPickerModal.open(),
+      onDelete: async (id) => {
+        const appData = deps.getAppData()
+        appData.settings.worldClocks = appData.settings.worldClocks.filter(c => c.id !== id)
+        await saveData(appData)
+        // 手动移除 DOM 元素
+        const btn = document.querySelector(`[data-tz-id="${id}"]`)
+        const item = btn?.closest('.world-clock-item') as HTMLElement
+        if (item) {
+          item.style.transition = 'opacity .2s, transform .2s'
+          item.style.opacity = '0'
+          item.style.transform = 'scale(0.95)'
+          setTimeout(() => item.remove(), 200)
+        }
+      },
       onReorder: (clocks) => {
         const appData = deps.getAppData()
         appData.settings.worldClocks = clocks
+        saveData(appData).catch(() => { })
+      },
+      onViewModeChange: (mode) => {
+        const appData = deps.getAppData()
+        appData.settings.worldClockViewMode = mode
+        saveData(appData).catch(() => { })
+      }
+    })
+    case 'countdown': return new CountdownWidget({
+      countdowns: deps.getAppData().settings.countdowns,
+      viewMode: deps.getAppData().settings.countdownViewMode || 'grid',
+      onAdd: () => countdownModal.open(),
+      onEdit: (item) => countdownModal.open(item),
+      onDelete: async (id) => {
+        const appData = deps.getAppData()
+        appData.settings.countdowns = appData.settings.countdowns.filter(c => c.id !== id)
+        await saveData(appData)
+        const btn = document.querySelector(`[data-cd-id="${id}"]`)
+        const item = btn?.closest('.countdown-item') as HTMLElement
+        if (item) {
+          item.style.transition = 'opacity .2s, transform .2s'
+          item.style.opacity = '0'
+          item.style.transform = 'scale(0.95)'
+          setTimeout(() => item.remove(), 200)
+        }
+      },
+      onReorder: (countdowns) => {
+        const appData = deps.getAppData()
+        appData.settings.countdowns = countdowns
+        saveData(appData).catch(() => { })
+      },
+      onViewModeChange: (mode) => {
+        const appData = deps.getAppData()
+        appData.settings.countdownViewMode = mode
         saveData(appData).catch(() => { })
       }
     })
@@ -124,13 +177,31 @@ export async function initSidebar(el: HTMLElement, d: SidebarDeps): Promise<Quot
     confirm: (opts) => deps.confirmModal.open(opts),
   })
 
-  worldClockModal = new WorldClockModal({
-    onSave: (clocks) => {
+  cityPickerModal = new CityPickerModal({
+    onAdd: async (config) => {
       const appData = deps.getAppData()
-      appData.settings.worldClocks = clocks
-      saveData(appData).then(() => mountSidebarWidgets())
+      // 检查城市是否已存在
+      const exists = appData.settings.worldClocks.some(c => c.timezone === config.timezone)
+      if (exists) return
+      
+      appData.settings.worldClocks.push(config)
+      await saveData(appData)
+      mountSidebarWidgets()
     },
-    confirm: (opts) => deps.confirmModal.open(opts),
+  })
+
+  countdownModal = new CountdownModal({
+    onSave: async (item) => {
+      const appData = deps.getAppData()
+      const index = appData.settings.countdowns.findIndex(c => c.id === item.id)
+      if (index >= 0) {
+        appData.settings.countdowns[index] = item
+      } else {
+        appData.settings.countdowns.push(item)
+      }
+      await saveData(appData)
+      mountSidebarWidgets()
+    },
   })
 
   mountSidebarWidgets()

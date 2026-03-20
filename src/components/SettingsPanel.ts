@@ -53,6 +53,7 @@ export class SettingsPanel {
       case 'dailyWisdom': return t('dailyWisdomTitle')
       case 'readLater': return t('readLaterTitle')
       case 'worldClock': return t('worldClockTitle')
+      case 'countdown': return t('countdownTitle')
     }
   }
 

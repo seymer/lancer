@@ -7,6 +7,11 @@ export interface WorldClockWidgetOptions {
     clocks: TimezoneConfig[]
     onManage?: () => void
     onReorder?: (clocks: TimezoneConfig[]) => void
+    onDelete?: (id: string) => void
+    onAdd?: () => void
+    viewMode?: 'grid' | 'list'
+    onViewModeChange?: (mode: 'grid' | 'list') => void
+    getIconStyle?: () => 'line' | 'fill'
 }
 
 export class WorldClockWidget {
@@ -14,9 +19,11 @@ export class WorldClockWidget {
     private timer: ReturnType<typeof setInterval> | null = null
     private options: WorldClockWidgetOptions
     private sortable: Sortable | null = null
+    private viewMode: 'grid' | 'list'
 
     constructor(options: WorldClockWidgetOptions) {
         this.options = options
+        this.viewMode = options.viewMode || 'grid'
         this.el = this.build()
         this.tick()
         // Update every minute (no seconds shown)
@@ -32,13 +39,28 @@ export class WorldClockWidget {
         header.className = 'widget-header'
         header.innerHTML = `
           <span class="widget-title">// ${t('worldClockTitle')}</span>
-          ${this.options.onManage ? `<button type="button" class="widget-action" id="wcManageBtn">${t('worldClockManage')}</button>` : ''}
+          <div class="widget-header-actions">
+            <button type="button" class="widget-action" id="wcViewModeBtn" title="${t('worldClockViewMode')}">
+              <i class="ri-${this.viewMode === 'grid' ? 'list-check' : 'layout-grid-line'}"></i>
+            </button>
+            ${this.options.onAdd ? `<button type="button" class="widget-action" id="wcAddBtn" title="${t('worldClockAdd')}"><i class="ri-add-line"></i></button>` : ''}
+          </div>
         `
         el.appendChild(header)
 
+        const viewModeBtn = header.querySelector('#wcViewModeBtn')
+        if (viewModeBtn) {
+            viewModeBtn.addEventListener('click', () => this.toggleViewMode())
+        }
+
+        const addBtn = header.querySelector('#wcAddBtn')
+        if (addBtn && this.options.onAdd) {
+            addBtn.addEventListener('click', () => this.options.onAdd!())
+        }
+
         // Clocks container
         const clocksContainer = document.createElement('div')
-        clocksContainer.className = 'world-clocks-container'
+        clocksContainer.className = `world-clocks-container world-clocks-${this.viewMode}`
 
         this.options.clocks.forEach((tz, index) => {
             const clockItem = document.createElement('div')
@@ -48,22 +70,29 @@ export class WorldClockWidget {
 
             clockItem.innerHTML = `
         <div class="world-clock-info">
+          <i class="world-clock-icon ri-sun-line" id="world-clock-icon-${tz.id}"></i>
           <span class="world-clock-label">${escapeHtml(getTranslatedCity(tz.label))}</span>
-          <span class="world-clock-offset" id="world-clock-offset-${tz.id}"></span>
         </div>
         <div class="world-clock-time-container">
             <span class="world-clock-time" id="world-clock-time-${tz.id}">--:--</span>
             <span class="world-clock-date" id="world-clock-date-${tz.id}">---</span>
         </div>
+        ${this.options.onDelete ? `<button type="button" class="world-clock-delete" data-tz-id="${tz.id}" title="${t('delete')}"><i class="ri-close-line"></i></button>` : ''}
       `
             clocksContainer.appendChild(clockItem)
         })
 
         el.appendChild(clocksContainer)
 
-        const manageBtn = el.querySelector('#wcManageBtn')
-        if (manageBtn && this.options.onManage) {
-            manageBtn.addEventListener('click', () => this.options.onManage!())
+        // 删除按钮事件
+        if (this.options.onDelete) {
+            el.querySelectorAll('.world-clock-delete').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation()
+                    const tzId = (btn as HTMLElement).dataset.tzId!
+                    this.options.onDelete!(tzId)
+                })
+            })
         }
 
         if (this.options.onReorder) {
@@ -102,6 +131,7 @@ export class WorldClockWidget {
         this.options.clocks.forEach(tz => {
             const timeEl = this.el.querySelector<HTMLElement>(`#world-clock-time-${tz.id}`)
             const dateEl = this.el.querySelector<HTMLElement>(`#world-clock-date-${tz.id}`)
+            const clockItem = this.el.querySelector<HTMLElement>(`[data-tz-id="${tz.id}"]`)
 
             if (timeEl && dateEl) {
                 try {
@@ -124,11 +154,23 @@ export class WorldClockWidget {
                     timeEl.textContent = timeStr
                     dateEl.textContent = dateStr
 
-                    const parts = new Intl.DateTimeFormat('en', { timeZone: tz.timezone, timeZoneName: 'shortOffset' }).formatToParts(now)
-                    const offsetPart = parts.find(p => p.type === 'timeZoneName')?.value
-                    if (offsetPart) {
-                        const offsetEl = this.el.querySelector<HTMLElement>(`#world-clock-offset-${tz.id}`)
-                        if (offsetEl) offsetEl.textContent = offsetPart.replace('GMT', 'UTC')
+                    // 判断白天/夜晚
+                    const iconEl = this.el.querySelector<HTMLElement>(`#world-clock-icon-${tz.id}`)
+                    if (clockItem && iconEl) {
+                        const hour = parseInt(timeStr.split(':')[0], 10)
+                        const isNight = hour < 6 || hour >= 18
+                        clockItem.classList.toggle('is-night', isNight)
+                        
+                        // 获取图标样式
+                        const iconStyle = this.options.getIconStyle?.() || 'line'
+                        const suffix = iconStyle === 'fill' ? '-fill' : '-line'
+                        
+                        // 更新图标
+                        if (isNight) {
+                            iconEl.className = `world-clock-icon ri-moon${suffix}`
+                        } else {
+                            iconEl.className = `world-clock-icon ri-sun${suffix}`
+                        }
                     }
                 } catch (e) {
                     console.error(`Failed to format time for timezone ${tz.timezone}`, e)
@@ -145,6 +187,24 @@ export class WorldClockWidget {
         // Call tick immediately after mount to ensure it's up to date
         // Important because the first interval tick happens 60s later
         this.tick()
+    }
+
+    private toggleViewMode(): void {
+        this.viewMode = this.viewMode === 'grid' ? 'list' : 'grid'
+        
+        const container = this.el.querySelector('.world-clocks-container')
+        if (container) {
+            container.className = `world-clocks-container world-clocks-${this.viewMode}`
+        }
+
+        const icon = this.el.querySelector('#wcViewModeBtn i')
+        if (icon) {
+            icon.className = `ri-${this.viewMode === 'grid' ? 'list-check' : 'layout-grid-line'}`
+        }
+
+        if (this.options.onViewModeChange) {
+            this.options.onViewModeChange(this.viewMode)
+        }
     }
 
     destroy(): void {

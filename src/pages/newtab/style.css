@@ -649,7 +649,7 @@ body.quick-links-hidden .main {
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.6;
+  opacity: 0;
   transition: all .2s;
 }
 
@@ -1251,17 +1251,70 @@ html.is-dragging * {
   border-radius: 8px;
   border: 1px solid transparent;
   cursor: grab;
+  position: relative;
+  transition: background .15s, border-color .15s;
+}
+
+.world-clock-item:hover {
+  background: var(--bg4);
+  border-color: var(--border);
 }
 
 .world-clock-item:active {
   cursor: grabbing;
 }
 
+.world-clock-delete {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  color: var(--text3);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: all .2s;
+  cursor: pointer;
+}
+
+.world-clocks-list .world-clock-delete {
+  position: static;
+  margin-left: 8px;
+  flex-shrink: 0;
+}
+
+.world-clock-item:hover .world-clock-delete {
+  opacity: 1;
+}
+
+.world-clock-delete:hover {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: white;
+}
+
 .world-clock-info {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px;
+  gap: 6px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.world-clock-icon {
+  font-size: 14px;
+  color: var(--text3);
+  flex-shrink: 0;
+}
+
+.world-clock-item.is-night .world-clock-icon {
+  color: rgba(165, 180, 252, 0.9);
 }
 
 .world-clock-label {
@@ -1270,6 +1323,8 @@ html.is-dragging * {
   color: var(--text3);
   text-transform: uppercase;
   letter-spacing: .1em;
+  flex: 1;
+  white-space: nowrap;
 }
 
 .world-clock-offset {
@@ -1277,12 +1332,31 @@ html.is-dragging * {
   color: var(--text3);
   font-family: var(--font-mono);
   opacity: 0.8;
+  display: none;
+  white-space: nowrap;
+}
+
+.world-clocks-list .world-clock-offset {
+  display: inline-block;
+  font-size: 9px;
+  padding: 2px 6px;
+  background: var(--bg4);
+  border-radius: 4px;
+  margin: 0 6px;
+  flex-shrink: 0;
+}
+
+.world-clocks-list .world-clock-item.is-night .world-clock-offset {
+  background: rgba(99, 102, 241, 0.2);
+  color: rgba(165, 180, 252, 0.9);
 }
 
 .world-clock-time-container {
   display: flex;
   align-items: baseline;
   gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .world-clock-time {
@@ -1292,11 +1366,99 @@ html.is-dragging * {
   color: var(--text);
   letter-spacing: -.02em;
   line-height: 1;
+  flex-shrink: 0;
 }
 
 .world-clock-date {
   font-size: 10px;
   color: var(--text3);
+  flex-shrink: 0;
+}
+
+/* 夜晚模式 */
+.world-clock-item.is-night {
+  background: linear-gradient(135deg, rgba(30, 58, 138, 0.15) 0%, rgba(67, 56, 202, 0.15) 100%);
+  border-color: rgba(99, 102, 241, 0.2);
+}
+
+.world-clock-item.is-night:hover {
+  background: linear-gradient(135deg, rgba(30, 58, 138, 0.25) 0%, rgba(67, 56, 202, 0.25) 100%);
+  border-color: rgba(99, 102, 241, 0.35);
+}
+
+[data-theme="dark"] .world-clock-item.is-night {
+  background: linear-gradient(135deg, rgba(30, 58, 138, 0.3) 0%, rgba(67, 56, 202, 0.3) 100%);
+  border-color: rgba(99, 102, 241, 0.3);
+}
+
+[data-theme="dark"] .world-clock-item.is-night:hover {
+  background: linear-gradient(135deg, rgba(30, 58, 138, 0.45) 0%, rgba(67, 56, 202, 0.45) 100%);
+  border-color: rgba(99, 102, 241, 0.5);
+}
+
+.world-clock-item.is-night .world-clock-label {
+  color: rgba(165, 180, 252, 0.9);
+}
+
+.world-clock-item.is-night .world-clock-time {
+  color: rgba(165, 180, 252, 1);
+}
+
+/* 列表模式 */
+.world-clocks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.world-clocks-list .world-clock-item {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  min-height: auto;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.world-clocks-list .world-clock-item:first-child {
+  border-radius: 8px 8px 0 0;
+}
+
+.world-clocks-list .world-clock-item:last-child {
+  border-radius: 0 0 8px 8px;
+  border-bottom: none;
+}
+
+.world-clocks-list .world-clock-item:only-child {
+  border-radius: 8px;
+}
+
+.world-clocks-list .world-clock-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.world-clocks-list .world-clock-label {
+  font-size: 12px;
+}
+
+.world-clocks-list .world-clock-time-container {
+  gap: 8px;
+  align-items: center;
+}
+
+.world-clocks-list .world-clock-time {
+  font-size: 16px;
+}
+
+.world-clocks-list .world-clock-date {
+  font-size: 11px;
+}
+
+.widget-header-actions {
+  display: flex;
+  gap: 4px;
 }
 
 /* ── Bookmark Pick ── */
@@ -2063,6 +2225,150 @@ html.is-dragging * {
 
 .confirm-modal-overlay.visible {
   z-index: 350;
+}
+
+.modal-box {
+  background: var(--bg2);
+  border: 1px solid var(--border-h);
+  border-radius: 16px;
+  max-width: 90%;
+  max-height: 85vh;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
+  animation: modalPop .2s cubic-bezier(.34,1.4,.64,1) both;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+@keyframes modalPop {
+  from { opacity: 0; transform: scale(.93); }
+  to { opacity: 1; transform: none; }
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px 28px 20px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.modal-header h3 {
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--text);
+  margin: 0;
+  letter-spacing: -.01em;
+}
+
+.modal-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: transparent;
+  border: none;
+  color: var(--text3);
+  font-size: 22px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all .1s;
+}
+
+.modal-close:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+.modal-body {
+  padding: 24px 28px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.modal-footer {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  padding: 20px 28px 24px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.modal-footer .btn {
+  flex: 1;
+  padding: 11px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity .15s, transform .1s, background .1s;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+}
+
+.modal-footer .btn:hover {
+  background: var(--bg3);
+}
+
+.modal-footer .btn:active {
+  transform: scale(.98);
+}
+
+.modal-footer .btn-primary {
+  background: var(--text);
+  color: var(--bg2);
+  border-color: transparent;
+}
+
+.modal-footer .btn-primary:hover {
+  opacity: .85;
+  background: var(--text);
+}
+
+.form-group {
+  margin-bottom: 18px;
+}
+
+.form-group:last-child {
+  margin-bottom: 0;
+}
+
+.form-group label {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text3);
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.form-input {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  background: var(--bg3);
+  color: var(--text);
+  outline: none;
+  transition: border-color .15s, background .15s;
+}
+
+.form-input:focus {
+  border-color: var(--text);
+  background: var(--bg2);
+}
+
+.form-input::placeholder {
+  color: var(--text3);
 }
 
 .modal {
@@ -2966,4 +3272,381 @@ html.is-dragging * {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ── City Picker Modal ── */
+.city-picker-modal {
+  max-width: 500px;
+  width: 90%;
+  max-height: 70vh;
+  background: var(--bg2);
+  border: 1px solid var(--border-h);
+  border-radius: 14px;
+  padding: 0;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
+  animation: modalIn .2s ease;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.city-picker-modal .modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 16px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.city-picker-modal .modal-header h3 {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0;
+}
+
+.city-picker-modal .modal-close {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--text3);
+  cursor: pointer;
+  transition: color .2s, background .2s, border-color .2s;
+}
+
+.city-picker-modal .modal-close:hover {
+  color: var(--text);
+  background: var(--bg3);
+  border-color: var(--border);
+}
+
+.city-picker-modal .modal-close i {
+  font-size: 18px;
+}
+
+.city-picker-modal .modal-body {
+  padding: 20px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.city-picker-search {
+  position: relative;
+  margin-bottom: 16px;
+}
+
+.city-picker-search i {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text3);
+  font-size: 16px;
+}
+
+.city-picker-search input {
+  width: 100%;
+  padding: 10px 12px 10px 36px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg3);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.city-picker-search input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.city-picker-list {
+  max-height: 400px;
+  overflow-y: auto;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg3);
+}
+
+.city-picker-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+  transition: background .2s;
+}
+
+.city-picker-item:last-child {
+  border-bottom: none;
+}
+
+.city-picker-item:hover {
+  background: var(--bg4);
+}
+
+.city-picker-item-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.city-picker-city {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.city-picker-country {
+  font-size: 12px;
+  color: var(--text3);
+}
+
+.city-picker-offset {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text3);
+}
+
+.city-picker-empty {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--text3);
+  font-size: 14px;
+}
+
+/* ── Countdown Widget ── */
+.widget-countdown {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.countdown-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.countdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: 12px;
+}
+
+.countdown-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto 1fr;
+  gap: 4px 8px;
+  padding: 10px;
+  background: #fff;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  cursor: grab;
+  position: relative;
+  transition: all .15s;
+}
+
+[data-theme="dark"] .countdown-item {
+  background: var(--bg3);
+}
+
+.countdown-list .countdown-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 12px;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  border-bottom: 1px solid var(--border);
+}
+
+.countdown-list .countdown-item:first-child {
+  border-top: 1px solid var(--border);
+  border-radius: 8px 8px 0 0;
+}
+
+.countdown-list .countdown-item:last-child {
+  border-radius: 0 0 8px 8px;
+}
+
+.countdown-list .countdown-item:only-child {
+  border-radius: 8px;
+}
+
+.countdown-item:hover {
+  background: #f8f9fa;
+  border-color: var(--accent);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="dark"] .countdown-item:hover {
+  background: var(--bg4);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.countdown-list .countdown-item:hover {
+  transform: translateX(2px);
+  box-shadow: none;
+}
+
+.countdown-item:active {
+  cursor: grabbing;
+}
+
+.countdown-item.is-past {
+  opacity: 0.5;
+}
+
+.countdown-item.is-past:hover {
+  opacity: 0.7;
+}
+
+.countdown-content {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  align-self: start;
+}
+
+.countdown-list .countdown-content {
+  grid-column: auto;
+  grid-row: auto;
+  flex: 1;
+}
+
+.countdown-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color .15s;
+  line-height: 1.3;
+}
+
+.countdown-name:hover {
+  color: var(--accent);
+}
+
+.countdown-date {
+  font-size: 10px;
+  color: var(--text3);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.countdown-days {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  line-height: 1;
+  text-align: right;
+}
+
+.countdown-unit {
+  grid-column: 2;
+  grid-row: 2;
+  font-size: 10px;
+  color: var(--text3);
+  text-align: right;
+  align-self: end;
+  white-space: nowrap;
+}
+
+.countdown-list .countdown-days {
+  grid-column: auto;
+  grid-row: auto;
+  font-size: 16px;
+  margin: 0 12px 0 0;
+}
+
+.countdown-list .countdown-unit {
+  display: none;
+}
+
+.countdown-item.is-past .countdown-days {
+  color: var(--text3);
+}
+
+.countdown-delete {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--border);
+  color: var(--text3);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: all .2s;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+
+[data-theme="dark"] .countdown-delete {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.countdown-list .countdown-delete {
+  position: static;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  backdrop-filter: none;
+}
+
+.countdown-item:hover .countdown-delete {
+  opacity: 1;
+}
+
+.countdown-delete:hover {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: white;
+  transform: scale(1.1);
+}
+
+.countdown-list .countdown-delete:hover {
+  transform: scale(1.2);
+}
+
+.countdown-empty {
+  padding: 60px 20px;
+  text-align: center;
+  color: var(--text3);
+  font-size: 13px;
+  line-height: 1.6;
 }

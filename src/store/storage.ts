@@ -18,7 +18,7 @@ const DEFAULT_SETTINGS = {
   openLinkIn: 'newTab' as const,
   clockVisible: true,
   clockFormat: 'auto' as const,
-  sidebarOrder: ['clock', 'worldClock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater'] as SidebarWidgetId[],
+  sidebarOrder: ['clock', 'worldClock', 'countdown', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater'] as SidebarWidgetId[],
   sidebarHidden: [] as SidebarWidgetId[],
   worldClocks: [
     { id: 'london', label: 'London', timezone: 'Europe/London' },
@@ -26,6 +26,9 @@ const DEFAULT_SETTINGS = {
     { id: 'newyork', label: 'New York', timezone: 'America/New_York' },
     { id: 'paris', label: 'Paris', timezone: 'Europe/Paris' },
   ],
+  worldClockViewMode: 'grid' as const,
+  countdowns: [],
+  countdownViewMode: 'grid' as const,
 }
 
 export function genId(prefix = 'i'): string {
@@ -228,6 +231,7 @@ export async function loadData(): Promise<AppData> {
   try {
     const parsed = JSON.parse(raw) as Partial<AppData>
     const settings = { ...DEFAULT_SETTINGS, ...parsed.settings }
+    
     return {
       ...getDefaultData(detectBrowserLocale()),
       ...parsed,
