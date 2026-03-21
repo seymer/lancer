@@ -182,8 +182,8 @@ export async function initSidebar(el: HTMLElement, d: SidebarDeps): Promise<Quot
   cityPickerModal = new CityPickerModal({
     onAdd: async (config) => {
       const appData = deps.getAppData()
-      // 检查城市是否已存在
-      const exists = appData.settings.worldClocks.some(c => c.timezone === config.timezone)
+      // 检查城市名是否已存在（而不是时区，因为同一时区可能有多个城市）
+      const exists = appData.settings.worldClocks.some(c => c.label === config.label)
       if (exists) return
       
       appData.settings.worldClocks.push(config)
