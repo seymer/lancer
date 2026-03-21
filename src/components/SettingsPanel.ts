@@ -18,7 +18,7 @@ export class SettingsPanel {
   private cbs: SettingsPanelCallbacks
 
   private overlay: HTMLElement
-  private static readonly SIDEBAR_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater']
+  private static readonly SIDEBAR_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'worldClock', 'countdown', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater']
 
   constructor(settings: AppSettings, cbs: SettingsPanelCallbacks) {
     this.settings = { ...settings }

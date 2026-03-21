@@ -12,6 +12,9 @@
   --accent: #4f9cf9;
   --green: #3ecf8e;
   --red: #f56565;
+  /* Shared destructive color alias (used by multiple widgets). */
+  --danger: var(--red);
+  --danger-hover: var(--red-hover);
   --red-hover: rgba(245, 101, 101, 0.1);
   --accent-hover: rgba(79, 156, 249, 0.08);
   --btn-primary: var(--green);
@@ -2240,6 +2243,15 @@ html.is-dragging * {
   overflow: hidden;
 }
 
+/* CountdownModal: native date picker must not be clipped. */
+.countdown-modal-box {
+  overflow: visible;
+}
+
+.countdown-modal-box .modal-body {
+  overflow: visible;
+}
+
 @keyframes modalPop {
   from { opacity: 0; transform: scale(.93); }
   to { opacity: 1; transform: none; }
@@ -2287,6 +2299,27 @@ html.is-dragging * {
   padding: 24px 28px;
   overflow-y: auto;
   flex: 1;
+}
+
+/* ── Countdown Modal ── */
+.countdown-modal-box .modal-body {
+  /* Shorter + wider layout (name/date side-by-side). */
+  padding: 18px 28px;
+}
+
+.countdown-modal-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 200px;
+  gap: 16px;
+  align-items: end;
+}
+
+.countdown-modal-form-grid .form-group {
+  margin-bottom: 0;
+}
+
+.countdown-modal-form-grid .form-group label {
+  margin-bottom: 6px;
 }
 
 .modal-footer {
@@ -3428,9 +3461,23 @@ html.is-dragging * {
 /* ── Countdown Widget ── */
 .widget-countdown {
   background: var(--bg2);
-  border: 1px solid var(--border);
+  --cd-border: rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--cd-border);
   border-radius: 12px;
   padding: 16px;
+}
+
+[data-theme="light"] .widget-countdown {
+  --cd-border: rgba(0, 0, 0, 0.12);
+}
+
+.widget-countdown .widget-action-danger {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.widget-countdown .widget-action-danger:hover {
+  background: var(--red-hover);
 }
 
 .countdown-grid {
@@ -3455,10 +3502,10 @@ html.is-dragging * {
   padding: 10px;
   background: #fff;
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--cd-border);
   cursor: grab;
   position: relative;
-  transition: all .15s;
+  transition: background-color .15s, border-color .15s, box-shadow .15s, opacity .15s;
 }
 
 [data-theme="dark"] .countdown-item {
@@ -3466,20 +3513,20 @@ html.is-dragging * {
 }
 
 .countdown-list .countdown-item {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 12px;
+  display: grid;
+  /* Keep list from getting too wide; right column is stable. */
+  grid-template-columns: 1fr 86px;
+  grid-template-rows: auto auto;
+  align-items: start;
+  padding: 10px 10px;
   border-radius: 0;
-  border-left: none;
-  border-right: none;
-  border-top: none;
-  border-bottom: 1px solid var(--border);
+  border: 1px solid var(--cd-border);
+  margin-top: -1px; /* prevent double line between stacked items */
+  gap: 2px 8px;
 }
 
 .countdown-list .countdown-item:first-child {
-  border-top: 1px solid var(--border);
+  margin-top: 0;
   border-radius: 8px 8px 0 0;
 }
 
@@ -3494,17 +3541,18 @@ html.is-dragging * {
 .countdown-item:hover {
   background: #f8f9fa;
   border-color: var(--accent);
-  transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transform: none;
+  box-shadow: none;
 }
 
 [data-theme="dark"] .countdown-item:hover {
   background: var(--bg4);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  transform: none;
+  box-shadow: none;
 }
 
 .countdown-list .countdown-item:hover {
-  transform: translateX(2px);
+  transform: none;
   box-shadow: none;
 }
 
@@ -3523,29 +3571,39 @@ html.is-dragging * {
 .countdown-content {
   grid-column: 1;
   grid-row: 1 / 3;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto 1fr;
   gap: 4px;
   min-width: 0;
-  align-self: start;
+  align-self: stretch;
 }
 
 .countdown-list .countdown-content {
-  grid-column: auto;
-  grid-row: auto;
-  flex: 1;
+  display: grid;
+  grid-template-rows: auto auto;
+  grid-column: 1;
+  grid-row: 1 / 3;
+  gap: 2px;
+}
+
+/* List mode: keep name at top, date pinned to bottom. */
+.countdown-list .countdown-date {
+  align-self: end;
+  margin-top: 0;
 }
 
 .countdown-name {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--text);
   cursor: pointer;
+  font-family: 'Noto Sans SC', 'Noto Sans JP', 'Noto Sans KR', 'Noto Sans', var(--font-body);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   transition: color .15s;
   line-height: 1.3;
+  grid-row: 1;
 }
 
 .countdown-name:hover {
@@ -3557,6 +3615,8 @@ html.is-dragging * {
   color: var(--text3);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
+  align-self: end;
+  grid-row: 2;
 }
 
 .countdown-days {
@@ -3569,6 +3629,16 @@ html.is-dragging * {
   white-space: nowrap;
   line-height: 1;
   text-align: right;
+}
+
+/* Grid mode: show only number (top-right). */
+.countdown-days-grid-number {
+  display: inline;
+}
+
+/* List mode: show full string instead. */
+.countdown-days-list-text {
+  display: none;
 }
 
 .countdown-unit {
@@ -3585,15 +3655,36 @@ html.is-dragging * {
   grid-column: auto;
   grid-row: auto;
   font-size: 16px;
-  margin: 0 12px 0 0;
+  font-weight: 600;
+  margin: 0 8px 0 0;
+  padding: 0;
+  min-width: 70px;
+  text-align: right;
+  flex-shrink: 0;
 }
 
 .countdown-list .countdown-unit {
   display: none;
 }
 
+.countdown-list .countdown-days-grid-number {
+  display: inline;
+}
+
+.countdown-list .countdown-days-list-text {
+  display: none;
+}
+
 .countdown-item.is-past .countdown-days {
   color: var(--text3);
+}
+
+.countdown-list .countdown-item.is-today .countdown-unit {
+  grid-row: 1;
+}
+
+.countdown-item.is-today .countdown-days-grid-number {
+  display: none;
 }
 
 .countdown-delete {
@@ -3621,7 +3712,9 @@ html.is-dragging * {
 }
 
 .countdown-list .countdown-delete {
-  position: static;
+  position: absolute;
+  top: 6px;
+  right: 6px;
   flex-shrink: 0;
   background: transparent;
   border: none;

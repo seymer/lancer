@@ -17,6 +17,14 @@ import Sortable from 'sortablejs'
 
 const ALL_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater', 'worldClock', 'countdown']
 
+function calculateCountdownDays(dateStr: string): number {
+  const target = new Date(dateStr + 'T00:00:00')
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const diff = target.getTime() - today.getTime()
+  return Math.round(diff / (1000 * 60 * 60 * 24))
+}
+
 export interface SidebarDeps {
   getAppData: () => AppData
   confirmModal: ConfirmModal
@@ -86,19 +94,13 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
       viewMode: deps.getAppData().settings.countdownViewMode || 'grid',
       onAdd: () => countdownModal.open(),
       onEdit: (item) => countdownModal.open(item),
-      onDelete: async (id) => {
+      onClearExpired: async () => {
         const appData = deps.getAppData()
-        appData.settings.countdowns = appData.settings.countdowns.filter(c => c.id !== id)
+        appData.settings.countdowns = appData.settings.countdowns.filter(c => calculateCountdownDays(c.date) >= 0)
         await saveData(appData)
-        const btn = document.querySelector(`[data-cd-id="${id}"]`)
-        const item = btn?.closest('.countdown-item') as HTMLElement
-        if (item) {
-          item.style.transition = 'opacity .2s, transform .2s'
-          item.style.opacity = '0'
-          item.style.transform = 'scale(0.95)'
-          setTimeout(() => item.remove(), 200)
-        }
+        mountSidebarWidgets()
       },
+      confirm: (opts) => deps.confirmModal.open(opts),
       onReorder: (countdowns) => {
         const appData = deps.getAppData()
         appData.settings.countdowns = countdowns

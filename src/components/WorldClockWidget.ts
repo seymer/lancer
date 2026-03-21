@@ -97,6 +97,9 @@ export class WorldClockWidget {
 
         if (this.options.onReorder) {
             this.sortable = Sortable.create(clocksContainer, {
+                draggable: '.world-clock-item',
+                // Prevent dragging world-clock items into other Sortable containers.
+                group: { name: 'world-clock-items', pull: false, put: false },
                 animation: 150,
                 forceFallback: true,
                 ghostClass: 'sortable-ghost',

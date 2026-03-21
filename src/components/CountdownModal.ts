@@ -22,7 +22,7 @@ export class CountdownModal {
     overlay.className = 'modal-overlay'
 
     overlay.innerHTML = `
-      <div class="modal-box" style="max-width: 400px;">
+      <div class="modal-box countdown-modal-box" style="max-width: 560px;">
         <div class="modal-header">
           <h3 id="cdModalTitle">${t('countdownAdd')}</h3>
           <button type="button" class="modal-close" id="cdModalClose">
@@ -30,13 +30,15 @@ export class CountdownModal {
           </button>
         </div>
         <div class="modal-body">
-          <div class="form-group">
-            <label>${t('countdownName')}</label>
-            <input type="text" id="cdNameInput" class="form-input" placeholder="${t('countdownNamePlaceholder')}" required />
-          </div>
-          <div class="form-group">
-            <label>${t('countdownDate')}</label>
-            <input type="date" id="cdDateInput" class="form-input" required />
+          <div class="countdown-modal-form-grid">
+            <div class="form-group">
+              <label>${t('countdownName')}</label>
+              <input type="text" id="cdNameInput" class="form-input" placeholder="${t('countdownNamePlaceholder')}" required />
+            </div>
+            <div class="form-group">
+              <label>${t('countdownDate')}</label>
+              <input type="date" id="cdDateInput" class="form-input" required />
+            </div>
           </div>
         </div>
         <div class="modal-footer">
