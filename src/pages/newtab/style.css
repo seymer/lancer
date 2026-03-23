@@ -3672,17 +3672,20 @@ html.is-dragging * {
   flex-shrink: 0;
 }
 
-/* 今天特殊样式 */
-.countdown-item.is-today .countdown-unit {
-  grid-row: 1 / 3;
-  align-self: center;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--accent);
-  background: var(--bg3);
-  padding: 5px 10px;
-  border-radius: 100px;
+/* 紧急倒数日（小于7天）红色 */
+.countdown-item.is-urgent .countdown-days {
+  color: var(--red);
 }
+
+.countdown-item.is-urgent .countdown-unit {
+  color: var(--red);
+}
+
+.countdown-list .countdown-item.is-urgent .countdown-full-text {
+  color: var(--red);
+}
+
+/* 今天特殊样式 - 移除，使用普通样式 */
 
 .countdown-list .countdown-item.is-today .countdown-full-text {
   font-size: 14px;

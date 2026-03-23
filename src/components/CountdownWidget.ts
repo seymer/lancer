@@ -107,8 +107,8 @@ export class CountdownWidget {
       let fullText = ''
 
       if (isToday) {
-        numberText = ''
-        unitText = t('countdownToday')
+        numberText = '0'
+        unitText = t('countdownFutureUnit')
         fullText = t('countdownToday')
       } else if (days > 0) {
         numberText = String(days)
@@ -120,8 +120,10 @@ export class CountdownWidget {
         fullText = t('countdownPast').replace('{days}', String(absDays))
       }
 
+      const isUrgent = days >= 0 && days <= 7
+
       return `
-        <div class="countdown-item ${isPast ? 'is-past' : ''} ${isToday ? 'is-today' : ''}" data-cd-id="${item.id}">
+        <div class="countdown-item ${isPast ? 'is-past' : ''} ${isToday ? 'is-today' : ''} ${isUrgent ? 'is-urgent' : ''}" data-cd-id="${item.id}">
           <div class="countdown-content">
             <div class="countdown-name" title="${item.name}">${item.name}</div>
             <div class="countdown-date">${this.formatDate(item.date)}</div>
