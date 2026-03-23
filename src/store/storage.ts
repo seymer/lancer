@@ -18,8 +18,8 @@ const DEFAULT_SETTINGS = {
   openLinkIn: 'newTab' as const,
   clockVisible: true,
   clockFormat: 'auto' as const,
-  sidebarOrder: ['clock', 'worldClock', 'countdown', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater'] as SidebarWidgetId[],
-  sidebarHidden: [] as SidebarWidgetId[],
+  sidebarOrder: ['clock', 'readLater', 'note', 'countdown', 'bookmarkPick', 'worldClock', 'dailyWisdom'] as SidebarWidgetId[],
+  sidebarHidden: ['worldClock', 'dailyWisdom'] as SidebarWidgetId[],
   worldClocks: [
     { id: 'london', label: 'London', timezone: 'Europe/London' },
     { id: 'tokyo', label: 'Tokyo', timezone: 'Asia/Tokyo' },
@@ -72,6 +72,24 @@ const DEFAULT_GROUPS_BY_LOCALE: Record<LocaleCode, GroupTemplate[]> = {
       ],
     },
     {
+      name: 'AI 对话',
+      items: [
+        { name: 'ChatGPT', url: 'https://chat.openai.com', desc: 'OpenAI 对话', icon: 'ri-openai-line', color: '#10a37f' },
+        { name: 'Claude', url: 'https://claude.ai', desc: 'Anthropic 对话', icon: 'ri-robot-2-line', color: '#d97757' },
+        { name: 'Gemini', url: 'https://gemini.google.com', desc: 'Google AI', icon: 'ri-google-line', color: '#4285f4' },
+        { name: 'Kimi', url: 'https://kimi.moonshot.cn', desc: '月之暗面', icon: 'ri-chat-3-line', color: '#6366f1' },
+      ],
+    },
+    {
+      name: 'AI 工具',
+      items: [
+        { name: 'Cursor', url: 'https://cursor.sh', desc: 'AI 编程', icon: 'ri-code-line', color: '#000' },
+        { name: 'Perplexity', url: 'https://www.perplexity.ai', desc: 'AI 搜索', icon: 'ri-search-line', color: '#20808d' },
+        { name: 'Midjourney', url: 'https://www.midjourney.com', desc: 'AI 绘画', icon: 'ri-image-line', color: '#000' },
+        { name: 'Suno', url: 'https://suno.ai', desc: 'AI 音乐', icon: 'ri-music-line', color: '#ff6b6b' },
+      ],
+    },
+    {
       name: '开发 / 内网',
       items: [
         { name: '内网 Wiki', url: 'http://wiki.local', desc: '团队文档', icon: 'ri-notion-line', color: '#0052cc' },
@@ -102,6 +120,24 @@ const DEFAULT_GROUPS_BY_LOCALE: Record<LocaleCode, GroupTemplate[]> = {
         { name: 'PTT', url: 'https://www.ptt.cc', desc: '論壇', icon: 'ri-chat-3-line', color: '#333' },
         { name: 'MDN', url: 'https://developer.mozilla.org', desc: 'Web 文件', icon: 'ri-markdown-line', color: '#3ecf8e' },
         { name: 'Notion', url: 'https://www.notion.so', desc: '筆記與協作', icon: 'ri-notion-line', color: '#000' },
+      ],
+    },
+    {
+      name: 'AI 對話',
+      items: [
+        { name: 'ChatGPT', url: 'https://chat.openai.com', desc: 'OpenAI 對話', icon: 'ri-openai-line', color: '#10a37f' },
+        { name: 'Claude', url: 'https://claude.ai', desc: 'Anthropic 對話', icon: 'ri-robot-2-line', color: '#d97757' },
+        { name: 'Gemini', url: 'https://gemini.google.com', desc: 'Google AI', icon: 'ri-google-line', color: '#4285f4' },
+        { name: 'Kimi', url: 'https://kimi.moonshot.cn', desc: '月之暗面', icon: 'ri-chat-3-line', color: '#6366f1' },
+      ],
+    },
+    {
+      name: 'AI 工具',
+      items: [
+        { name: 'Cursor', url: 'https://cursor.sh', desc: 'AI 編程', icon: 'ri-code-line', color: '#000' },
+        { name: 'Perplexity', url: 'https://www.perplexity.ai', desc: 'AI 搜尋', icon: 'ri-search-line', color: '#20808d' },
+        { name: 'Midjourney', url: 'https://www.midjourney.com', desc: 'AI 繪畫', icon: 'ri-image-line', color: '#000' },
+        { name: 'Suno', url: 'https://suno.ai', desc: 'AI 音樂', icon: 'ri-music-line', color: '#ff6b6b' },
       ],
     },
     {
@@ -137,6 +173,24 @@ const DEFAULT_GROUPS_BY_LOCALE: Record<LocaleCode, GroupTemplate[]> = {
       ],
     },
     {
+      name: 'AI Chat',
+      items: [
+        { name: 'ChatGPT', url: 'https://chat.openai.com', desc: 'OpenAI chat', icon: 'ri-openai-line', color: '#10a37f' },
+        { name: 'Claude', url: 'https://claude.ai', desc: 'Anthropic chat', icon: 'ri-robot-2-line', color: '#d97757' },
+        { name: 'Gemini', url: 'https://gemini.google.com', desc: 'Google AI', icon: 'ri-google-line', color: '#4285f4' },
+        { name: 'Kimi', url: 'https://kimi.moonshot.cn', desc: 'Moonshot AI', icon: 'ri-chat-3-line', color: '#6366f1' },
+      ],
+    },
+    {
+      name: 'AI Tools',
+      items: [
+        { name: 'Cursor', url: 'https://cursor.sh', desc: 'AI coding', icon: 'ri-code-line', color: '#000' },
+        { name: 'Perplexity', url: 'https://www.perplexity.ai', desc: 'AI search', icon: 'ri-search-line', color: '#20808d' },
+        { name: 'Midjourney', url: 'https://www.midjourney.com', desc: 'AI art', icon: 'ri-image-line', color: '#000' },
+        { name: 'Suno', url: 'https://suno.ai', desc: 'AI music', icon: 'ri-music-line', color: '#ff6b6b' },
+      ],
+    },
+    {
       name: 'Development',
       items: [
         { name: 'GitHub', url: 'https://github.com', desc: 'Repositories', icon: 'ri-github-line', color: '#7c6af7' },
@@ -166,6 +220,24 @@ const DEFAULT_GROUPS_BY_LOCALE: Record<LocaleCode, GroupTemplate[]> = {
         { name: 'YouTube', url: 'https://www.youtube.com', desc: '動画', icon: 'ri-youtube-line', color: '#f56565' },
         { name: 'MDN', url: 'https://developer.mozilla.org', desc: 'Web ドキュメント', icon: 'ri-markdown-line', color: '#3ecf8e' },
         { name: 'Notion', url: 'https://www.notion.so', desc: 'ノート・Wiki', icon: 'ri-notion-line', color: '#000' },
+      ],
+    },
+    {
+      name: 'AI チャット',
+      items: [
+        { name: 'ChatGPT', url: 'https://chat.openai.com', desc: 'OpenAI チャット', icon: 'ri-openai-line', color: '#10a37f' },
+        { name: 'Claude', url: 'https://claude.ai', desc: 'Anthropic チャット', icon: 'ri-robot-2-line', color: '#d97757' },
+        { name: 'Gemini', url: 'https://gemini.google.com', desc: 'Google AI', icon: 'ri-google-line', color: '#4285f4' },
+        { name: 'Kimi', url: 'https://kimi.moonshot.cn', desc: 'Moonshot AI', icon: 'ri-chat-3-line', color: '#6366f1' },
+      ],
+    },
+    {
+      name: 'AI ツール',
+      items: [
+        { name: 'Cursor', url: 'https://cursor.sh', desc: 'AI コーディング', icon: 'ri-code-line', color: '#000' },
+        { name: 'Perplexity', url: 'https://www.perplexity.ai', desc: 'AI 検索', icon: 'ri-search-line', color: '#20808d' },
+        { name: 'Midjourney', url: 'https://www.midjourney.com', desc: 'AI アート', icon: 'ri-image-line', color: '#000' },
+        { name: 'Suno', url: 'https://suno.ai', desc: 'AI 音楽', icon: 'ri-music-line', color: '#ff6b6b' },
       ],
     },
     {
