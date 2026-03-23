@@ -60,33 +60,11 @@ function buildGroup(id: string, order: number, t: GroupTemplate): NavGroup {
 const DEFAULT_GROUPS_BY_LOCALE: Record<LocaleCode, GroupTemplate[]> = {
   'zh-CN': [
     {
-      name: '我的导航',
-      items: [
-        { name: 'Google', url: 'https://www.google.com', desc: '搜索', icon: 'ri-google-line', color: '#4f9cf9' },
-        { name: '百度', url: 'https://www.baidu.com', desc: '搜索', icon: 'ri-baidu-line', color: '#3385ff' },
-        { name: 'GitHub', url: 'https://github.com', desc: '代码托管', icon: 'ri-github-line', color: '#7c6af7' },
-        { name: '哔哩哔哩', url: 'https://www.bilibili.com', desc: '视频', icon: 'ri-bilibili-line', color: '#00a1d6' },
-        { name: '微博', url: 'https://weibo.com', desc: '社交', icon: 'ri-weibo-line', color: '#e6162d' },
-        { name: 'MDN', url: 'https://developer.mozilla.org', desc: 'Web 文档', icon: 'ri-markdown-line', color: '#3ecf8e' },
-        { name: 'Notion', url: 'https://www.notion.so', desc: '笔记与协作', icon: 'ri-notion-line', color: '#000' },
-      ],
-    },
-    {
       name: 'AI 对话',
       items: [
         { name: 'ChatGPT', url: 'https://chat.openai.com', desc: 'OpenAI 对话', icon: 'ri-openai-line', color: '#10a37f' },
-        { name: 'Claude', url: 'https://claude.ai', desc: 'Anthropic 对话', icon: 'ri-robot-2-line', color: '#d97757' },
-        { name: 'Gemini', url: 'https://gemini.google.com', desc: 'Google AI', icon: 'ri-google-line', color: '#4285f4' },
-        { name: 'Kimi', url: 'https://kimi.moonshot.cn', desc: '月之暗面', icon: 'ri-chat-3-line', color: '#6366f1' },
-      ],
-    },
-    {
-      name: 'AI 工具',
-      items: [
-        { name: 'Cursor', url: 'https://cursor.sh', desc: 'AI 编程', icon: 'ri-code-line', color: '#000' },
-        { name: 'Perplexity', url: 'https://www.perplexity.ai', desc: 'AI 搜索', icon: 'ri-search-line', color: '#20808d' },
-        { name: 'Midjourney', url: 'https://www.midjourney.com', desc: 'AI 绘画', icon: 'ri-image-line', color: '#000' },
-        { name: 'Suno', url: 'https://suno.ai', desc: 'AI 音乐', icon: 'ri-music-line', color: '#ff6b6b' },
+        { name: 'Claude', url: 'https://claude.ai', desc: 'Anthropic 对话', icon: 'ri-claude-line', color: '#d97757' },
+        { name: 'Gemini', url: 'https://gemini.google.com', desc: 'Google AI', icon: 'ri-gemini-line', color: '#4285f4' },
       ],
     },
     {
@@ -112,32 +90,11 @@ const DEFAULT_GROUPS_BY_LOCALE: Record<LocaleCode, GroupTemplate[]> = {
   ],
   'zh-TW': [
     {
-      name: '我的導航',
-      items: [
-        { name: 'Google', url: 'https://www.google.com', desc: '搜尋', icon: 'ri-google-line', color: '#4f9cf9' },
-        { name: 'GitHub', url: 'https://github.com', desc: '程式碼託管', icon: 'ri-github-line', color: '#7c6af7' },
-        { name: 'YouTube', url: 'https://www.youtube.com', desc: '影片', icon: 'ri-youtube-line', color: '#f56565' },
-        { name: 'PTT', url: 'https://www.ptt.cc', desc: '論壇', icon: 'ri-chat-3-line', color: '#333' },
-        { name: 'MDN', url: 'https://developer.mozilla.org', desc: 'Web 文件', icon: 'ri-markdown-line', color: '#3ecf8e' },
-        { name: 'Notion', url: 'https://www.notion.so', desc: '筆記與協作', icon: 'ri-notion-line', color: '#000' },
-      ],
-    },
-    {
       name: 'AI 對話',
       items: [
         { name: 'ChatGPT', url: 'https://chat.openai.com', desc: 'OpenAI 對話', icon: 'ri-openai-line', color: '#10a37f' },
-        { name: 'Claude', url: 'https://claude.ai', desc: 'Anthropic 對話', icon: 'ri-robot-2-line', color: '#d97757' },
-        { name: 'Gemini', url: 'https://gemini.google.com', desc: 'Google AI', icon: 'ri-google-line', color: '#4285f4' },
-        { name: 'Kimi', url: 'https://kimi.moonshot.cn', desc: '月之暗面', icon: 'ri-chat-3-line', color: '#6366f1' },
-      ],
-    },
-    {
-      name: 'AI 工具',
-      items: [
-        { name: 'Cursor', url: 'https://cursor.sh', desc: 'AI 編程', icon: 'ri-code-line', color: '#000' },
-        { name: 'Perplexity', url: 'https://www.perplexity.ai', desc: 'AI 搜尋', icon: 'ri-search-line', color: '#20808d' },
-        { name: 'Midjourney', url: 'https://www.midjourney.com', desc: 'AI 繪畫', icon: 'ri-image-line', color: '#000' },
-        { name: 'Suno', url: 'https://suno.ai', desc: 'AI 音樂', icon: 'ri-music-line', color: '#ff6b6b' },
+        { name: 'Claude', url: 'https://claude.ai', desc: 'Anthropic 對話', icon: 'ri-claude-line', color: '#d97757' },
+        { name: 'Gemini', url: 'https://gemini.google.com', desc: 'Google AI', icon: 'ri-gemini-line', color: '#4285f4' },
       ],
     },
     {
@@ -160,34 +117,11 @@ const DEFAULT_GROUPS_BY_LOCALE: Record<LocaleCode, GroupTemplate[]> = {
   ],
   'en': [
     {
-      name: 'My Links',
-      items: [
-        { name: 'Google', url: 'https://www.google.com', desc: 'Search', icon: 'ri-google-line', color: '#4f9cf9' },
-        { name: 'GitHub', url: 'https://github.com', desc: 'Code hosting', icon: 'ri-github-line', color: '#7c6af7' },
-        { name: 'YouTube', url: 'https://www.youtube.com', desc: 'Video', icon: 'ri-youtube-line', color: '#f56565' },
-        { name: 'Reddit', url: 'https://www.reddit.com', desc: 'Community', icon: 'ri-reddit-line', color: '#ff4500' },
-        { name: 'Gmail', url: 'https://mail.google.com', desc: 'Email', icon: 'ri-mail-line', color: '#ea4335' },
-        { name: 'MDN', url: 'https://developer.mozilla.org', desc: 'Web docs', icon: 'ri-markdown-line', color: '#3ecf8e' },
-        { name: 'Stack Overflow', url: 'https://stackoverflow.com', desc: 'Q&A', icon: 'ri-codepen-line', color: '#f5a623' },
-        { name: 'Notion', url: 'https://www.notion.so', desc: 'Notes & wiki', icon: 'ri-notion-line', color: '#000' },
-      ],
-    },
-    {
       name: 'AI Chat',
       items: [
         { name: 'ChatGPT', url: 'https://chat.openai.com', desc: 'OpenAI chat', icon: 'ri-openai-line', color: '#10a37f' },
-        { name: 'Claude', url: 'https://claude.ai', desc: 'Anthropic chat', icon: 'ri-robot-2-line', color: '#d97757' },
-        { name: 'Gemini', url: 'https://gemini.google.com', desc: 'Google AI', icon: 'ri-google-line', color: '#4285f4' },
-        { name: 'Kimi', url: 'https://kimi.moonshot.cn', desc: 'Moonshot AI', icon: 'ri-chat-3-line', color: '#6366f1' },
-      ],
-    },
-    {
-      name: 'AI Tools',
-      items: [
-        { name: 'Cursor', url: 'https://cursor.sh', desc: 'AI coding', icon: 'ri-code-line', color: '#000' },
-        { name: 'Perplexity', url: 'https://www.perplexity.ai', desc: 'AI search', icon: 'ri-search-line', color: '#20808d' },
-        { name: 'Midjourney', url: 'https://www.midjourney.com', desc: 'AI art', icon: 'ri-image-line', color: '#000' },
-        { name: 'Suno', url: 'https://suno.ai', desc: 'AI music', icon: 'ri-music-line', color: '#ff6b6b' },
+        { name: 'Claude', url: 'https://claude.ai', desc: 'Anthropic chat', icon: 'ri-claude-line', color: '#d97757' },
+        { name: 'Gemini', url: 'https://gemini.google.com', desc: 'Google AI', icon: 'ri-gemini-line', color: '#4285f4' },
       ],
     },
     {
@@ -212,32 +146,11 @@ const DEFAULT_GROUPS_BY_LOCALE: Record<LocaleCode, GroupTemplate[]> = {
   ],
   'ja': [
     {
-      name: 'マイリンク',
-      items: [
-        { name: 'Google', url: 'https://www.google.com', desc: '検索', icon: 'ri-google-line', color: '#4f9cf9' },
-        { name: 'Yahoo! JAPAN', url: 'https://www.yahoo.co.jp', desc: '検索・ポータル', icon: 'ri-window-line', color: '#ff0033' },
-        { name: 'GitHub', url: 'https://github.com', desc: 'コードホスティング', icon: 'ri-github-line', color: '#7c6af7' },
-        { name: 'YouTube', url: 'https://www.youtube.com', desc: '動画', icon: 'ri-youtube-line', color: '#f56565' },
-        { name: 'MDN', url: 'https://developer.mozilla.org', desc: 'Web ドキュメント', icon: 'ri-markdown-line', color: '#3ecf8e' },
-        { name: 'Notion', url: 'https://www.notion.so', desc: 'ノート・Wiki', icon: 'ri-notion-line', color: '#000' },
-      ],
-    },
-    {
       name: 'AI チャット',
       items: [
         { name: 'ChatGPT', url: 'https://chat.openai.com', desc: 'OpenAI チャット', icon: 'ri-openai-line', color: '#10a37f' },
-        { name: 'Claude', url: 'https://claude.ai', desc: 'Anthropic チャット', icon: 'ri-robot-2-line', color: '#d97757' },
-        { name: 'Gemini', url: 'https://gemini.google.com', desc: 'Google AI', icon: 'ri-google-line', color: '#4285f4' },
-        { name: 'Kimi', url: 'https://kimi.moonshot.cn', desc: 'Moonshot AI', icon: 'ri-chat-3-line', color: '#6366f1' },
-      ],
-    },
-    {
-      name: 'AI ツール',
-      items: [
-        { name: 'Cursor', url: 'https://cursor.sh', desc: 'AI コーディング', icon: 'ri-code-line', color: '#000' },
-        { name: 'Perplexity', url: 'https://www.perplexity.ai', desc: 'AI 検索', icon: 'ri-search-line', color: '#20808d' },
-        { name: 'Midjourney', url: 'https://www.midjourney.com', desc: 'AI アート', icon: 'ri-image-line', color: '#000' },
-        { name: 'Suno', url: 'https://suno.ai', desc: 'AI 音楽', icon: 'ri-music-line', color: '#ff6b6b' },
+        { name: 'Claude', url: 'https://claude.ai', desc: 'Anthropic チャット', icon: 'ri-claude-line', color: '#d97757' },
+        { name: 'Gemini', url: 'https://gemini.google.com', desc: 'Google AI', icon: 'ri-gemini-line', color: '#4285f4' },
       ],
     },
     {
