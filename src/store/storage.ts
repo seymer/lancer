@@ -18,8 +18,8 @@ const DEFAULT_SETTINGS = {
   openLinkIn: 'newTab' as const,
   clockVisible: true,
   clockFormat: 'auto' as const,
-  sidebarOrder: ['clock', 'readLater', 'note', 'countdown', 'bookmarkPick', 'worldClock', 'dailyWisdom'] as SidebarWidgetId[],
-  sidebarHidden: ['worldClock', 'dailyWisdom'] as SidebarWidgetId[],
+  sidebarOrder: ['clock', 'readLater', 'note', 'worldClock', 'bookmarkPick', 'countdown', 'dailyWisdom'] as SidebarWidgetId[],
+  sidebarHidden: ['countdown', 'dailyWisdom'] as SidebarWidgetId[],
   worldClocks: [
     { id: 'london', label: 'London', timezone: 'Europe/London' },
     { id: 'tokyo', label: 'Tokyo', timezone: 'Asia/Tokyo' },
