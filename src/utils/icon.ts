@@ -47,10 +47,10 @@ export function getFaviconUrl(
         return `https://www.google.com/s2/favicons?domain=${enc}&sz=64`
       case 'favicon_is':
         if (intranet) return null
-        return `https://favicon.is/${enc}`
+        return `https://favicon.is/${enc}?larger=true`
       case 'favicon_im':
         if (intranet) return null
-        return `https://favicon.im/${enc}`
+        return `https://favicon.im/${enc}?larger=true`
       default:
         return null
     }

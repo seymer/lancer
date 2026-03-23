@@ -2510,6 +2510,34 @@ html.is-dragging * {
   margin-bottom: 10px;
 }
 
+.icon-preview-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: all var(--duration-fast);
+}
+
+.icon-preview-option:hover {
+  border-color: var(--border-h);
+  background: var(--bg3);
+}
+
+.icon-preview-option.selected {
+  border-color: var(--accent);
+  background: var(--accent-hover);
+}
+
+.icon-preview-label {
+  font-size: 11px;
+  color: var(--text3);
+  text-align: center;
+}
+
 .icon-status-text {
   font-size: 11px;
   color: var(--text3);

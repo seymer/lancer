@@ -28,6 +28,8 @@ export class AddCardModal {
   private selectedFaviconSource: FaviconSource
   /** Successfully loaded favicon URL */
   private loadedFaviconUrl: string | null = null
+  /** Matched Remix icon (for dual preview) */
+  private matchedRemixIcon: string | null = null
   private getSettings: () => AppSettings
 
   constructor(getSettings: () => AppSettings) {
@@ -62,9 +64,16 @@ export class AddCardModal {
             <label class="form-label">${t('iconLabel')} <span class="icon-count" id="iconCountLabel"></span></label>
           </div>
           <div class="icon-preview-row">
-            <div class="icon-preview" id="iconPreviewEl"><span class="icon-preview-fallback">?</span></div>
-            <div class="icon-status-text" id="iconStatusText"></div>
+            <div class="icon-preview-option" id="remixPreviewOption" style="display: none;">
+              <div class="icon-preview" id="remixPreviewEl"><span class="icon-preview-fallback">?</span></div>
+              <div class="icon-preview-label">Remix Icon</div>
+            </div>
+            <div class="icon-preview-option" id="faviconPreviewOption" style="display: none;">
+              <div class="icon-preview" id="faviconPreviewEl"><span class="icon-preview-fallback">?</span></div>
+              <div class="icon-preview-label">Favicon</div>
+            </div>
           </div>
+          <div class="icon-status-text" id="iconStatusText"></div>
           <input class="form-input icon-search-input" id="iconSearchInput" placeholder="${t('iconSearchPlaceholder')}" autocomplete="off">
           <div class="remix-icon-grid" id="remixIconGrid"></div>
         </div>
@@ -138,6 +147,8 @@ export class AddCardModal {
     const name = nameInput.value.trim()
     if (!name) {
       if (statusText) statusText.textContent = ''
+      this.matchedRemixIcon = null
+      this.updateDualPreview()
       return
     }
 
@@ -145,24 +156,25 @@ export class AddCardModal {
     const style: IconStyle = this.getSettings().iconStyle ?? 'line'
     
     if (matched) {
-      // Remix icon matched - use it (highest priority)
-      this.selectedRemixIcon = getRemixClassForStyle(matched, style)
+      // Remix icon matched - store it
+      this.matchedRemixIcon = getRemixClassForStyle(matched, style)
+      this.selectedRemixIcon = this.matchedRemixIcon
       this.iconMode = 'remix'
-      this.loadedFaviconUrl = null
-      this.updatePreview(this.selectedRemixIcon)
+      this.updateDualPreview()
       if (statusText) statusText.textContent = t('iconAutoMatched')
     } else {
       // No Remix match
+      this.matchedRemixIcon = null
       if (this.loadedFaviconUrl) {
         // Keep favicon (already loaded)
         this.iconMode = 'auto'
-        this.updatePreview()
+        this.updateDualPreview()
         if (statusText) statusText.textContent = t('iconFaviconLoaded')
       } else {
         // No favicon either, show letter
         this.iconMode = 'remix'
         this.selectedRemixIcon = DEFAULT_REMIX_ICON
-        this.updatePreview(getRemixClassForStyle(DEFAULT_REMIX_ICON, style))
+        this.updateDualPreview()
         if (statusText) statusText.textContent = t('iconNoMatch')
       }
     }
@@ -176,22 +188,16 @@ export class AddCardModal {
     if (!urlInput || !nameInput) return
     
     const url = urlInput.value.trim()
-    const name = nameInput.value.trim()
     
     if (!url) {
       if (statusText && this.iconMode === 'auto') statusText.textContent = ''
       this.loadedFaviconUrl = null
+      this.updateDualPreview()
       return
     }
     
-    // Only auto-fetch if no Remix icon matched
-    if (name) {
-      const matched = matchIconFromName(name)
-      if (matched) return
-    }
-    
     // Try multiple favicon sources in order (most reliable first)
-    const sources: FaviconSource[] = ['favicon_im', 'favicon_is', 'iconhorse', 'google_www', 'google_s2']
+    const sources: FaviconSource[] = ['favicon_is', 'favicon_im', 'iconhorse', 'google_www', 'google_s2']
     
     if (statusText) statusText.textContent = t('iconFetching')
     
@@ -208,10 +214,13 @@ export class AddCardModal {
       })
       
       if (success) {
-        this.iconMode = 'auto'
         this.selectedFaviconSource = source
         this.loadedFaviconUrl = faviconUrl
-        this.updatePreview()
+        // If no Remix icon matched, auto-select favicon
+        if (!this.matchedRemixIcon) {
+          this.iconMode = 'auto'
+        }
+        this.updateDualPreview()
         if (statusText) statusText.textContent = t('iconFaviconLoaded')
         return
       }
@@ -219,6 +228,7 @@ export class AddCardModal {
     
     // All sources failed
     this.loadedFaviconUrl = null
+    this.updateDualPreview()
     if (statusText) statusText.textContent = t('iconFaviconFailed')
   }
 
@@ -307,6 +317,82 @@ export class AddCardModal {
     preview.innerHTML = `<i class="remix-icon ${cls}" aria-hidden="true"></i>`
   }
 
+  private updateDualPreview(): void {
+    const remixOption = this.el.querySelector<HTMLElement>('#remixPreviewOption')!
+    const faviconOption = this.el.querySelector<HTMLElement>('#faviconPreviewOption')!
+    const remixPreview = this.el.querySelector<HTMLElement>('#remixPreviewEl')!
+    const faviconPreview = this.el.querySelector<HTMLElement>('#faviconPreviewEl')!
+
+    // Show/hide options based on availability
+    const hasRemix = !!this.matchedRemixIcon
+    const hasFavicon = !!this.loadedFaviconUrl
+
+    if (!hasRemix && !hasFavicon) {
+      // No options, hide both
+      remixOption.style.display = 'none'
+      faviconOption.style.display = 'none'
+      return
+    }
+
+    if (hasRemix && !hasFavicon) {
+      // Only Remix, show single
+      remixOption.style.display = 'flex'
+      faviconOption.style.display = 'none'
+      remixOption.classList.add('selected')
+      remixPreview.innerHTML = `<i class="remix-icon ${this.matchedRemixIcon}" aria-hidden="true"></i>`
+      return
+    }
+
+    if (!hasRemix && hasFavicon) {
+      // Only favicon, show single
+      remixOption.style.display = 'none'
+      faviconOption.style.display = 'flex'
+      faviconOption.classList.add('selected')
+      const img = document.createElement('img')
+      img.src = this.loadedFaviconUrl!
+      img.style.width = '28px'
+      img.style.height = '28px'
+      img.style.objectFit = 'contain'
+      faviconPreview.innerHTML = ''
+      faviconPreview.appendChild(img)
+      return
+    }
+
+    // Both available - show dual preview
+    remixOption.style.display = 'flex'
+    faviconOption.style.display = 'flex'
+
+    // Update Remix preview
+    remixPreview.innerHTML = `<i class="remix-icon ${this.matchedRemixIcon}" aria-hidden="true"></i>`
+    
+    // Update Favicon preview
+    const img = document.createElement('img')
+    img.src = this.loadedFaviconUrl!
+    img.style.width = '28px'
+    img.style.height = '28px'
+    img.style.objectFit = 'contain'
+    faviconPreview.innerHTML = ''
+    faviconPreview.appendChild(img)
+
+    // Update selection state
+    remixOption.classList.toggle('selected', this.iconMode === 'remix')
+    faviconOption.classList.toggle('selected', this.iconMode === 'auto')
+
+    // Add click handlers
+    remixOption.onclick = () => {
+      this.iconMode = 'remix'
+      this.selectedRemixIcon = this.matchedRemixIcon!
+      remixOption.classList.add('selected')
+      faviconOption.classList.remove('selected')
+    }
+
+    faviconOption.onclick = () => {
+      this.iconMode = 'auto'
+      remixOption.classList.remove('selected')
+      faviconOption.classList.add('selected')
+    }
+  }
+
   open(mode: Mode, prefill?: Partial<NavItem>): Promise<ModalResult | null> {
     preloadFullIcons()
     const title = this.el.querySelector<HTMLElement>('#modalTitle')!
@@ -325,6 +411,7 @@ export class AddCardModal {
     this.iconMode = isAuto ? 'auto' : 'remix'
     this.selectedFaviconSource = (prefill?.faviconSource ?? this.getSettings().faviconSource)
     this.loadedFaviconUrl = null
+    this.matchedRemixIcon = null
     const style: IconStyle = this.getSettings().iconStyle ?? 'line'
     const iconClass = prefill?.icon?.type === 'remix' ? prefill.icon.value : DEFAULT_REMIX_ICON
     this.selectedRemixIcon = getRemixClassForStyle(iconClass, style)
@@ -336,7 +423,7 @@ export class AddCardModal {
     const statusText = this.el.querySelector<HTMLElement>('#iconStatusText')
     if (statusText) statusText.textContent = ''
     
-    this.updatePreview()
+    this.updateDualPreview()
 
     this.resolve?.(null)
     this.el.classList.add('visible')
