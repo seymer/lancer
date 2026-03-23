@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark light">
   <title>Lancer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/remixicon@4.9.1/fonts/remixicon.css" rel="stylesheet">
   <link rel="stylesheet" href="./popup.css">
 </head>
@@ -12,10 +13,7 @@
   <!-- Main view -->
   <div class="popup-main" id="viewMain">
     <header class="popup-header">
-      <div class="popup-logo">
-        <div class="popup-logo-dot"></div>
-      </div>
-      <span class="popup-title">Lancer</span>
+      <span class="popup-title">LANCER</span>
       <span class="popup-tab-count" id="tabCount"></span>
     </header>
 
@@ -28,22 +26,24 @@
         <span class="popup-preview-domain" id="tabUrl"></span>
       </div>
 
-      <button type="button" class="popup-action primary" id="btnCurrent">
-        <span class="popup-action-icon"><i class="ri-bookmark-line"></i></span>
-        <span class="popup-action-body">
-          <span class="popup-action-title" id="lblCurrent"></span>
-          <span class="popup-action-sub" id="lblCurrentSub"></span>
-        </span>
-      </button>
-
       <div class="popup-row">
-        <button type="button" class="popup-action" id="btnAll">
-          <span class="popup-action-icon"><i class="ri-stack-line"></i></span>
+        <button type="button" class="popup-action primary" id="btnCurrent">
+          <span class="popup-action-icon"><i class="ri-bookmark-line"></i></span>
           <span class="popup-action-body">
-            <span class="popup-action-title" id="lblAll"></span>
-            <span class="popup-action-sub" id="lblAllSub"></span>
+            <span class="popup-action-title" id="lblCurrent"></span>
+            <span class="popup-action-sub" id="lblCurrentSub"></span>
           </span>
         </button>
+        <button type="button" class="popup-action" id="btnRestore">
+          <span class="popup-action-icon"><i class="ri-history-line"></i></span>
+          <span class="popup-action-body">
+            <span class="popup-action-title" id="lblRestore"></span>
+            <span class="popup-action-sub" id="lblRestoreSub"></span>
+          </span>
+        </button>
+      </div>
+
+      <div class="popup-row">
         <button type="button" class="popup-action" id="btnSelect">
           <span class="popup-action-icon"><i class="ri-checkbox-multiple-line"></i></span>
           <span class="popup-action-body">
@@ -51,18 +51,14 @@
             <span class="popup-action-sub" id="lblSelectSub"></span>
           </span>
         </button>
+        <button type="button" class="popup-action" id="btnAll">
+          <span class="popup-action-icon"><i class="ri-stack-line"></i></span>
+          <span class="popup-action-body">
+            <span class="popup-action-title" id="lblAll"></span>
+            <span class="popup-action-sub" id="lblAllSub"></span>
+          </span>
+        </button>
       </div>
-
-      <div class="popup-divider"></div>
-
-      <button type="button" class="popup-action restore" id="btnRestore">
-        <span class="popup-action-icon"><i class="ri-history-line"></i></span>
-        <span class="popup-action-body">
-          <span class="popup-action-title" id="lblRestore"></span>
-          <span class="popup-action-sub" id="lblRestoreSub"></span>
-        </span>
-      </button>
-      <div class="popup-note" id="restoreNote"></div>
     </div>
 
     <div class="popup-toast" id="toast" role="status" aria-live="polite"></div>

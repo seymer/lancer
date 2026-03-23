@@ -30,7 +30,6 @@ const lblAll = $<HTMLSpanElement>('lblAll')
 const lblAllSub = $<HTMLSpanElement>('lblAllSub')
 const lblRestore = $<HTMLSpanElement>('lblRestore')
 const lblRestoreSub = $<HTMLSpanElement>('lblRestoreSub')
-const restoreNote = $<HTMLDivElement>('restoreNote')
 
 const btnBack = $<HTMLButtonElement>('btnBack')
 const lblSelectTitle = $<HTMLSpanElement>('lblSelectTitle')
@@ -191,7 +190,6 @@ async function showRestoreButton() {
   if (!last) {
     lblRestoreSub.textContent = t('popupRestoreNoData')
     btnRestore.classList.add('is-disabled')
-    restoreNote.textContent = ''
     return
   }
 
@@ -201,7 +199,6 @@ async function showRestoreButton() {
   } else {
     lblRestoreSub.textContent = t('popupRestoreLastSingle', { time })
   }
-  restoreNote.textContent = t('popupRestoreNote')
 }
 
 async function restoreLast() {
@@ -215,16 +212,19 @@ async function restoreLast() {
     for (const item of last.group.items) {
       if (isSafeUrl(item.url)) await chrome.tabs.create({ url: item.url, active: false })
     }
+    data.groups = data.groups.filter(g => g.id !== last.group.id)
   } else {
     if (isSafeUrl(last.item.url)) await chrome.tabs.create({ url: last.item.url, active: false })
+    data.ungrouped = data.ungrouped.filter(item => item.id !== last.item.id)
   }
+
+  await saveReadLaterData(data)
 
   btnRestore.classList.add('is-success')
   const icon = btnRestore.querySelector('i')!
   icon.className = 'ri-check-line'
   lblRestore.textContent = t('popupRestored')
   lblRestoreSub.textContent = ''
-  restoreNote.textContent = ''
 
   setTimeout(() => window.close(), 500)
 }

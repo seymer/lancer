@@ -39,7 +39,7 @@ export class CountdownWidget {
         <button type="button" class="widget-action" id="cdViewModeBtn" title="${t('countdownViewMode')}">
           <i class="ri-${this.viewMode === 'grid' ? 'list-check' : 'layout-grid-line'}"></i>
         </button>
-        ${this.options.onClearExpired ? `<button type="button" class="widget-action widget-action-danger" id="cdClearExpiredBtn" title="${t('countdownClearExpired')}"><i class="ri-delete-bin-line"></i></button>` : ''}
+        ${this.options.onClearExpired ? `<button type="button" class="widget-action widget-action-danger" id="cdClearExpiredBtn" title="${t('countdownClearExpired')}"><i class="ri-alarm-warning-line"></i></button>` : ''}
         ${this.options.onAdd ? `<button type="button" class="widget-action" id="cdAddBtn" title="${t('countdownAdd')}"><i class="ri-add-line"></i></button>` : ''}
       </div>
     `
@@ -129,7 +129,6 @@ export class CountdownWidget {
           <div class="countdown-days">${numberText}</div>
           <div class="countdown-unit">${unitText}</div>
           <div class="countdown-full-text">${fullText}</div>
-          ${this.options.onDelete ? `<button type="button" class="countdown-delete" data-cd-id="${item.id}" title="${t('delete')}"><i class="ri-close-line"></i></button>` : ''}
         </div>
       `
     }).join('')
@@ -142,16 +141,6 @@ export class CountdownWidget {
         if (item && this.options.onEdit) this.options.onEdit(item)
       })
     })
-
-    if (this.options.onDelete) {
-      container.querySelectorAll('.countdown-delete').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation()
-          const id = (btn as HTMLElement).dataset.cdId!
-          this.options.onDelete!(id)
-        })
-      })
-    }
 
     if (this.options.onReorder) {
       this.sortable = Sortable.create(container, {

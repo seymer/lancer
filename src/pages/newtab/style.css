@@ -148,14 +148,6 @@ body {
   letter-spacing: 0.06em;
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.logo-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
 }
 
 .search-wrap {
@@ -2513,12 +2505,19 @@ html.is-dragging * {
 
 .icon-preview-row {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.icon-status-text {
+  font-size: 11px;
+  color: var(--text3);
+  flex: 1;
 }
 
 .icon-search-input {
-  margin-top: 4px;
+  margin-bottom: 10px;
 }
 
 /* 按链接自动获取：图标源一行 + 预览 */
