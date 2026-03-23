@@ -73,7 +73,6 @@ export class AddCardModal {
               <div class="icon-preview-label">Favicon</div>
             </div>
           </div>
-          <div class="icon-status-text" id="iconStatusText"></div>
           <input class="form-input icon-search-input" id="iconSearchInput" placeholder="${t('iconSearchPlaceholder')}" autocomplete="off">
           <div class="remix-icon-grid" id="remixIconGrid"></div>
         </div>
@@ -141,12 +140,10 @@ export class AddCardModal {
 
   private tryAutoMatchIcon(container: ParentNode): void {
     const nameInput = container.querySelector<HTMLInputElement>('#cardNameInput')
-    const statusText = container.querySelector<HTMLElement>('#iconStatusText')
     if (!nameInput) return
     
     const name = nameInput.value.trim()
     if (!name) {
-      if (statusText) statusText.textContent = ''
       this.matchedRemixIcon = null
       this.updateDualPreview()
       return
@@ -161,7 +158,6 @@ export class AddCardModal {
       this.selectedRemixIcon = this.matchedRemixIcon
       this.iconMode = 'remix'
       this.updateDualPreview()
-      if (statusText) statusText.textContent = t('iconAutoMatched')
     } else {
       // No Remix match
       this.matchedRemixIcon = null
@@ -169,13 +165,11 @@ export class AddCardModal {
         // Keep favicon (already loaded)
         this.iconMode = 'auto'
         this.updateDualPreview()
-        if (statusText) statusText.textContent = t('iconFaviconLoaded')
       } else {
         // No favicon either, show letter
         this.iconMode = 'remix'
         this.selectedRemixIcon = DEFAULT_REMIX_ICON
         this.updateDualPreview()
-        if (statusText) statusText.textContent = t('iconNoMatch')
       }
     }
   }
@@ -183,14 +177,12 @@ export class AddCardModal {
   private async tryAutoFetchFavicon(container: ParentNode): Promise<void> {
     const urlInput = container.querySelector<HTMLInputElement>('#cardUrlInput')
     const nameInput = container.querySelector<HTMLInputElement>('#cardNameInput')
-    const statusText = container.querySelector<HTMLElement>('#iconStatusText')
     
     if (!urlInput || !nameInput) return
     
     const url = urlInput.value.trim()
     
     if (!url) {
-      if (statusText && this.iconMode === 'auto') statusText.textContent = ''
       this.loadedFaviconUrl = null
       this.updateDualPreview()
       return
@@ -198,8 +190,6 @@ export class AddCardModal {
     
     // Try multiple favicon sources in order (most reliable first)
     const sources: FaviconSource[] = ['favicon_is', 'favicon_im', 'iconhorse', 'google_www', 'google_s2']
-    
-    if (statusText) statusText.textContent = t('iconFetching')
     
     for (const source of sources) {
       const faviconUrl = getFaviconUrl(url, source)
@@ -221,7 +211,6 @@ export class AddCardModal {
           this.iconMode = 'auto'
         }
         this.updateDualPreview()
-        if (statusText) statusText.textContent = t('iconFaviconLoaded')
         return
       }
     }
@@ -229,7 +218,6 @@ export class AddCardModal {
     // All sources failed
     this.loadedFaviconUrl = null
     this.updateDualPreview()
-    if (statusText) statusText.textContent = t('iconFaviconFailed')
   }
 
   private getSelectedRemixIcon(): string {
@@ -272,8 +260,6 @@ export class AddCardModal {
         btn.classList.add('active')
         this.iconMode = 'remix'
         this.updatePreview(opt.value)
-        const statusText = this.el.querySelector<HTMLElement>('#iconStatusText')
-        if (statusText) statusText.textContent = t('iconAutoMatched')
       })
       grid.appendChild(btn)
     })
@@ -419,9 +405,6 @@ export class AddCardModal {
     const grid = this.el.querySelector('#remixIconGrid')!
     const countEl = this.el.querySelector('#iconCountLabel') as HTMLElement | null
     this.renderIconGridWithOptions(grid, countEl)
-    
-    const statusText = this.el.querySelector<HTMLElement>('#iconStatusText')
-    if (statusText) statusText.textContent = ''
     
     this.updateDualPreview()
 
