@@ -2307,21 +2307,6 @@ html.is-dragging * {
   padding: 18px 28px;
 }
 
-.countdown-modal-form-grid {
-  display: grid;
-  grid-template-columns: 1fr 200px;
-  gap: 16px;
-  align-items: end;
-}
-
-.countdown-modal-form-grid .form-group {
-  margin-bottom: 0;
-}
-
-.countdown-modal-form-grid .form-group label {
-  margin-bottom: 6px;
-}
-
 .modal-footer {
   display: flex;
   gap: 10px;
@@ -2380,6 +2365,20 @@ html.is-dragging * {
   margin-bottom: 8px;
   text-transform: uppercase;
   letter-spacing: 0.07em;
+}
+
+.form-hint {
+  display: block;
+  font-size: 12px;
+  color: var(--text3);
+  margin-top: 6px;
+  line-height: 1.4;
+}
+
+.form-hint i {
+  margin-right: 4px;
+  font-size: 14px;
+  vertical-align: -2px;
 }
 
 .form-input {
@@ -3631,16 +3630,6 @@ html.is-dragging * {
   text-align: right;
 }
 
-/* Grid mode: show only number (top-right). */
-.countdown-days-grid-number {
-  display: inline;
-}
-
-/* List mode: show full string instead. */
-.countdown-days-list-text {
-  display: none;
-}
-
 .countdown-unit {
   grid-column: 2;
   grid-row: 2;
@@ -3651,40 +3640,64 @@ html.is-dragging * {
   white-space: nowrap;
 }
 
+.countdown-full-text {
+  display: none;
+}
+
+/* 列表模式 */
+.countdown-list .countdown-item {
+  display: flex;
+}
+
+.countdown-list .countdown-content {
+  flex: 1;
+  min-width: 0;
+}
+
 .countdown-list .countdown-days {
-  grid-column: auto;
-  grid-row: auto;
-  font-size: 16px;
-  font-weight: 600;
-  margin: 0 8px 0 0;
-  padding: 0;
-  min-width: 70px;
-  text-align: right;
-  flex-shrink: 0;
+  display: none;
 }
 
 .countdown-list .countdown-unit {
   display: none;
 }
 
-.countdown-list .countdown-days-grid-number {
-  display: inline;
+.countdown-list .countdown-full-text {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--accent);
+  margin: 0 8px 0 0;
+  min-width: 70px;
+  text-align: right;
+  flex-shrink: 0;
 }
 
-.countdown-list .countdown-days-list-text {
-  display: none;
+/* 今天特殊样式 */
+.countdown-item.is-today .countdown-unit {
+  grid-row: 1 / 3;
+  align-self: center;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--bg3);
+  padding: 5px 10px;
+  border-radius: 100px;
 }
 
-.countdown-item.is-past .countdown-days {
+.countdown-list .countdown-item.is-today .countdown-full-text {
+  font-size: 14px;
+  font-weight: 500;
+  background: var(--bg3);
+  padding: 5px 10px;
+  border-radius: 100px;
+  min-width: auto;
+}
+
+.countdown-item.is-past .countdown-days,
+.countdown-item.is-past .countdown-unit,
+.countdown-item.is-past .countdown-full-text {
   color: var(--text3);
-}
-
-.countdown-list .countdown-item.is-today .countdown-unit {
-  grid-row: 1;
-}
-
-.countdown-item.is-today .countdown-days-grid-number {
-  display: none;
 }
 
 .countdown-delete {

@@ -22,7 +22,7 @@ export class CountdownModal {
     overlay.className = 'modal-overlay'
 
     overlay.innerHTML = `
-      <div class="modal-box countdown-modal-box" style="max-width: 560px;">
+      <div class="modal-box countdown-modal-box" style="width: 480px;">
         <div class="modal-header">
           <h3 id="cdModalTitle">${t('countdownAdd')}</h3>
           <button type="button" class="modal-close" id="cdModalClose">
@@ -30,15 +30,14 @@ export class CountdownModal {
           </button>
         </div>
         <div class="modal-body">
-          <div class="countdown-modal-form-grid">
-            <div class="form-group">
-              <label>${t('countdownName')}</label>
-              <input type="text" id="cdNameInput" class="form-input" placeholder="${t('countdownNamePlaceholder')}" required />
-            </div>
-            <div class="form-group">
-              <label>${t('countdownDate')}</label>
-              <input type="date" id="cdDateInput" class="form-input" required />
-            </div>
+          <div class="form-group">
+            <label>${t('countdownName')}</label>
+            <input type="text" id="cdNameInput" class="form-input" placeholder="${t('countdownNamePlaceholder')}" required />
+            <small class="form-hint" id="cdNameHint"></small>
+          </div>
+          <div class="form-group">
+            <label>${t('countdownDate')}</label>
+            <input type="date" id="cdDateInput" class="form-input" required />
           </div>
         </div>
         <div class="modal-footer">
@@ -47,6 +46,22 @@ export class CountdownModal {
         </div>
       </div>
     `
+
+    const nameInput = overlay.querySelector<HTMLInputElement>('#cdNameInput')!
+    const nameHint = overlay.querySelector<HTMLElement>('#cdNameHint')!
+
+    nameInput.addEventListener('input', () => {
+      const len = nameInput.value.length
+      if (len > 10) {
+        nameHint.innerHTML = `<i class="ri-alert-line"></i> ${t('countdownNameTooLong')}`
+        nameHint.style.color = 'var(--warning)'
+      } else if (len > 0) {
+        nameHint.textContent = t('countdownNameHint')
+        nameHint.style.color = 'var(--text3)'
+      } else {
+        nameHint.textContent = ''
+      }
+    })
 
     overlay.querySelector('#cdModalClose')!.addEventListener('click', () => this.close())
     overlay.querySelector('#cdModalCancel')!.addEventListener('click', () => this.close())

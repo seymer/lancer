@@ -11,19 +11,11 @@ import { CityPickerModal } from '../../components/CityPickerModal'
 import { CountdownModal } from '../../components/CountdownModal'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { QuotesModal } from '../../components/QuotesModal'
-import { getLocale } from '../../i18n'
+import { t, getLocale } from '../../i18n'
 import { getQuotesForEditing, getDefaultQuotesByLocale, saveQuotes } from '../../data/dailyWisdom'
 import Sortable from 'sortablejs'
 
 const ALL_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater', 'worldClock', 'countdown']
-
-function calculateCountdownDays(dateStr: string): number {
-  const target = new Date(dateStr + 'T00:00:00')
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const diff = target.getTime() - today.getTime()
-  return Math.round(diff / (1000 * 60 * 60 * 24))
-}
 
 export interface SidebarDeps {
   getAppData: () => AppData
@@ -94,13 +86,41 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
       viewMode: deps.getAppData().settings.countdownViewMode || 'grid',
       onAdd: () => countdownModal.open(),
       onEdit: (item) => countdownModal.open(item),
-      onClearExpired: async () => {
+      onDelete: async (id) => {
         const appData = deps.getAppData()
-        appData.settings.countdowns = appData.settings.countdowns.filter(c => calculateCountdownDays(c.date) >= 0)
+        appData.settings.countdowns = appData.settings.countdowns.filter(c => c.id !== id)
         await saveData(appData)
         mountSidebarWidgets()
       },
-      confirm: (opts) => deps.confirmModal.open(opts),
+      onClearExpired: async () => {
+        const appData = deps.getAppData()
+        const expiredCount = appData.settings.countdowns.filter(c => {
+          const target = new Date(c.date + 'T00:00:00')
+          const today = new Date()
+          today.setHours(0, 0, 0, 0)
+          return target < today
+        }).length
+        
+        if (expiredCount === 0) return
+        
+        const confirmed = await deps.confirmModal.open({
+          title: t('countdownClearExpired'),
+          message: t('countdownClearExpiredConfirm').replace('{count}', String(expiredCount)),
+          confirmText: t('delete'),
+          danger: true
+        })
+        
+        if (confirmed) {
+          appData.settings.countdowns = appData.settings.countdowns.filter(c => {
+            const target = new Date(c.date + 'T00:00:00')
+            const today = new Date()
+            today.setHours(0, 0, 0, 0)
+            return target >= today
+          })
+          await saveData(appData)
+          mountSidebarWidgets()
+        }
+      },
       onReorder: (countdowns) => {
         const appData = deps.getAppData()
         appData.settings.countdowns = countdowns

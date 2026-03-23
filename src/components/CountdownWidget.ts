@@ -7,10 +7,8 @@ export interface CountdownWidgetOptions {
   viewMode: 'grid' | 'list'
   onAdd?: () => void
   onEdit?: (item: CountdownItem) => void
-  /** Remove all expired countdown items (days < 0). */
+  onDelete?: (id: string) => void
   onClearExpired?: () => void
-  /** Optional confirm dialog, used for destructive actions. */
-  confirm?: (opts: { title?: string; message: string; confirmText?: string; cancelText?: string; danger?: boolean }) => Promise<boolean>
   onReorder?: (items: CountdownItem[]) => void
   onViewModeChange?: (mode: 'grid' | 'list') => void
 }
@@ -26,10 +24,10 @@ export class CountdownWidget {
     this.options = options
     this.viewMode = options.viewMode
     this.build()
-    this.timer = setInterval(() => this.tick(), 60000 * 60) // 每小时更新
+    this.timer = setInterval(() => this.tick(), 60000 * 60)
   }
 
-  private build(): HTMLElement {
+  private build(): void {
     const el = document.createElement('div')
     el.className = 'widget-countdown'
 
@@ -41,13 +39,7 @@ export class CountdownWidget {
         <button type="button" class="widget-action" id="cdViewModeBtn" title="${t('countdownViewMode')}">
           <i class="ri-${this.viewMode === 'grid' ? 'list-check' : 'layout-grid-line'}"></i>
         </button>
-        ${
-          this.options.onClearExpired
-            ? `<button type="button" class="widget-action widget-action-danger" id="cdClearExpiredBtn" title="${t('countdownClearExpired')}">
-                <i class="ri-alarm-warning-line" aria-hidden="true"></i>
-              </button>`
-            : ''
-        }
+        ${this.options.onClearExpired ? `<button type="button" class="widget-action widget-action-danger" id="cdClearExpiredBtn" title="${t('countdownClearExpired')}"><i class="ri-delete-bin-line"></i></button>` : ''}
         ${this.options.onAdd ? `<button type="button" class="widget-action" id="cdAddBtn" title="${t('countdownAdd')}"><i class="ri-add-line"></i></button>` : ''}
       </div>
     `
@@ -71,32 +63,15 @@ export class CountdownWidget {
 
     const clearExpiredBtn = header.querySelector('#cdClearExpiredBtn')
     if (clearExpiredBtn && this.options.onClearExpired) {
-      clearExpiredBtn.addEventListener('click', async () => {
-        const expiredCount = this.options.countdowns.filter(c => this.calculateDays(c.date) < 0).length
-        if (expiredCount === 0) return
-
-        if (this.options.confirm) {
-          const ok = await this.options.confirm({
-            title: t('countdownClearExpired'),
-            message: t('countdownClearExpiredConfirm').replace('{count}', String(expiredCount)),
-            confirmText: t('delete'),
-            cancelText: t('cancel'),
-            danger: true,
-          })
-          if (!ok) return
-        }
-        this.options.onClearExpired!()
-      })
+      clearExpiredBtn.addEventListener('click', () => this.options.onClearExpired!())
     }
 
     const container = document.createElement('div')
     container.id = 'countdownContainer'
     el.appendChild(container)
 
-    // 先赋值 this.el，再调用 render
     this.el = el
     this.render()
-    return el
   }
 
   private render(): void {
@@ -121,69 +96,42 @@ export class CountdownWidget {
       return fa - fb
     })
 
-    const extractUnitFromTemplate = (template: string): string => {
-      // Templates contain `{days}` placeholder. We show the "right/bottom unit"
-      // part (typically after `{days}`) for a more compact grid layout.
-      const parts = template.split('{days}')
-      if (parts.length >= 2) return parts.slice(1).join('{days}').trim()
-      return template.trim()
-    }
-
     container.innerHTML = sorted.map(item => {
       const days = this.calculateDays(item.date)
       const isPast = days < 0
       const isToday = days === 0
       const absDays = Math.abs(days)
 
+      let numberText = ''
+      let unitText = ''
+      let fullText = ''
+
       if (isToday) {
-        const fullText = t('countdownToday')
-        const unitText = fullText
-        return `
-          <div class="countdown-item is-today" data-cd-id="${item.id}">
-            <div class="countdown-content">
-              <div class="countdown-name">${item.name}</div>
-              <div class="countdown-date">${this.formatDate(item.date)}</div>
-            </div>
-            <div class="countdown-days">
-              <span class="countdown-days-grid-number"></span>
-              <span class="countdown-days-list-text">${fullText}</span>
-            </div>
-            <div class="countdown-unit">${unitText}</div>
-          </div>
-        `
+        numberText = ''
+        unitText = t('countdownToday')
+        fullText = t('countdownToday')
       } else if (days > 0) {
-        const fullText = t('countdownFuture').replace('{days}', String(days))
-        const unitText = extractUnitFromTemplate(t('countdownFuture'))
-        return `
-          <div class="countdown-item ${isPast ? 'is-past' : ''}" data-cd-id="${item.id}">
-            <div class="countdown-content">
-              <div class="countdown-name">${item.name}</div>
-              <div class="countdown-date">${this.formatDate(item.date)}</div>
-            </div>
-            <div class="countdown-days">
-              <span class="countdown-days-grid-number">${days}</span>
-              <span class="countdown-days-list-text">${fullText}</span>
-            </div>
-            <div class="countdown-unit">${unitText}</div>
-          </div>
-        `
+        numberText = String(days)
+        unitText = t('countdownFutureUnit')
+        fullText = t('countdownFuture').replace('{days}', String(days))
       } else {
-        const fullText = t('countdownPast').replace('{days}', String(absDays))
-        const unitText = extractUnitFromTemplate(t('countdownPast'))
-        return `
-          <div class="countdown-item is-past" data-cd-id="${item.id}">
-            <div class="countdown-content">
-              <div class="countdown-name">${item.name}</div>
-              <div class="countdown-date">${this.formatDate(item.date)}</div>
-            </div>
-            <div class="countdown-days">
-              <span class="countdown-days-grid-number">${absDays}</span>
-              <span class="countdown-days-list-text">${fullText}</span>
-            </div>
-            <div class="countdown-unit">${unitText}</div>
-          </div>
-        `
+        numberText = String(absDays)
+        unitText = t('countdownPastUnit')
+        fullText = t('countdownPast').replace('{days}', String(absDays))
       }
+
+      return `
+        <div class="countdown-item ${isPast ? 'is-past' : ''} ${isToday ? 'is-today' : ''}" data-cd-id="${item.id}">
+          <div class="countdown-content">
+            <div class="countdown-name" title="${item.name}">${item.name}</div>
+            <div class="countdown-date">${this.formatDate(item.date)}</div>
+          </div>
+          <div class="countdown-days">${numberText}</div>
+          <div class="countdown-unit">${unitText}</div>
+          <div class="countdown-full-text">${fullText}</div>
+          ${this.options.onDelete ? `<button type="button" class="countdown-delete" data-cd-id="${item.id}" title="${t('delete')}"><i class="ri-close-line"></i></button>` : ''}
+        </div>
+      `
     }).join('')
 
     // 事件监听
@@ -195,12 +143,18 @@ export class CountdownWidget {
       })
     })
 
+    if (this.options.onDelete) {
+      container.querySelectorAll('.countdown-delete').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation()
+          const id = (btn as HTMLElement).dataset.cdId!
+          this.options.onDelete!(id)
+        })
+      })
+    }
+
     if (this.options.onReorder) {
       this.sortable = Sortable.create(container, {
-        draggable: '.countdown-item',
-        // Prevent dragging countdown items into other Sortable containers.
-        // Local reordering still works because it's within the same list.
-        group: { name: 'countdown-items', pull: false, put: false },
         animation: 150,
         forceFallback: true,
         ghostClass: 'sortable-ghost',
@@ -228,10 +182,9 @@ export class CountdownWidget {
 
   private formatDate(dateStr: string): string {
     const d = new Date(dateStr + 'T00:00:00')
-    const year = d.getFullYear()
     const month = String(d.getMonth() + 1).padStart(2, '0')
     const day = String(d.getDate()).padStart(2, '0')
-    return `${year}-${month}-${day}`
+    return `${month}/${day}`
   }
 
   private tick(): void {
