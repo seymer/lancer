@@ -595,8 +595,22 @@ export class ReadLaterWidget {
         })
         .map((t) => ({ id: genId(), url: t.url, title: t.title || t.url }))
       if (groupItems.length === 0) {
+        if (typeof chrome !== 'undefined' && chrome.tabs) {
+          const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
+          const allWindowTabs = await chrome.tabs.query({ currentWindow: true })
+          const newtabTabs = allWindowTabs.filter(wt => wt.url?.startsWith(newtabUrl))
+          if (newtabTabs.length === 0) {
+            await ReadLaterWidget.retryTabOperation(() => chrome.tabs.create({ url: newtabUrl }))
+          }
+          const keepId = newtabTabs.length > 0 ? newtabTabs[0].id : undefined
+          const idsToClose = allWindowTabs
+            .filter(wt => wt.id !== keepId && wt.url && !ReadLaterWidget.BLOCKED_SCHEMES.some(s => wt.url!.startsWith(s)))
+            .map(wt => wt.id)
+            .filter((id): id is number => id != null)
+          if (idsToClose.length > 0) await ReadLaterWidget.retryTabOperation(() => chrome.tabs.remove(idsToClose))
+        }
         this.closeAddAllOverlay()
-        this.options.onToast?.(t('readLaterAddAll') + ': ' + t('readLaterAddAllNoNew'))
+        this.options.onToast?.(t('readLaterNoNewTabsClosed'))
         return
       }
       const group: ReadLaterGroup = {
@@ -665,6 +679,10 @@ export class ReadLaterWidget {
           <label class="read-later-select-label">${t('readLaterGroupName')}</label>
           <input type="text" class="form-input read-later-select-input" id="rlSelectGroupName" placeholder="${t('readLaterGroupNamePlaceholder')}" autocomplete="off">
         </div>
+        <label class="read-later-addall-dedupe">
+          <input type="checkbox" class="read-later-addall-dedupe-cb" id="rlSelectDedupe" checked>
+          <span>${t('readLaterAddAllDedupe')}</span>
+        </label>
         <div class="read-later-select-toolbar">
           <button type="button" class="read-later-select-toolbtn" id="rlSelectAllBtn" title="${t('readLaterSelectAll')} (⌘A)">${t('readLaterSelectAll')}</button>
           <button type="button" class="read-later-select-toolbtn" id="rlSelectNoneBtn" title="${t('readLaterSelectNone')} (⌘⇧A)">${t('readLaterSelectNone')}</button>
@@ -739,11 +757,40 @@ export class ReadLaterWidget {
       if (selected.length === 0) return
       const nameInput = overlay.querySelector<HTMLInputElement>('#rlSelectGroupName')
       const groupName = (nameInput?.value ?? '').trim() || undefined
+      const dedupeInput = overlay.querySelector<HTMLInputElement>('#rlSelectDedupe')
+      const dedupe = dedupeInput?.checked ?? true
+
+      let toSave = selected
+      if (dedupe) {
+        const existingUrls = new Set([
+          ...this.data.ungrouped.map((x) => x.url),
+          ...this.data.groups.flatMap((g) => g.items.map((x) => x.url)),
+        ])
+        toSave = selected.filter((t) => !existingUrls.has(t.url))
+      }
+      // 当前 tabs 去重（总是执行）
+      const seenUrls = new Set<string>()
+      const dedupedToSave = toSave.filter((t) => {
+        if (seenUrls.has(t.url)) return false
+        seenUrls.add(t.url)
+        return true
+      })
+
+      if (dedupedToSave.length === 0) {
+        const ids = selected.map((t) => t.id).filter((id): id is number => id != null)
+        if (typeof chrome !== 'undefined' && chrome.tabs && ids.length > 0) {
+          await ReadLaterWidget.retryTabOperation(() => chrome.tabs.remove(ids))
+        }
+        this.closeSelectOverlay()
+        this.options.onToast?.(t('readLaterNoNewTabsClosed'))
+        return
+      }
+
       const group: ReadLaterGroup = {
         id: genId(),
         addedAt: Date.now(),
         name: groupName,
-        items: selected.map((t) => ({ id: genId(), url: t.url, title: t.title || t.url })),
+        items: dedupedToSave.map((t) => ({ id: genId(), url: t.url, title: t.title || t.url })),
       }
       this.data.groups.push(group)
       await this.persist()
