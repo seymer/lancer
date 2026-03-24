@@ -444,9 +444,9 @@ export class ReadLaterWidget {
       cancelText: t('cancel'),
     })
     if (!ok) return
-    await this.openUrls(urls)
     this.data = { ungrouped: [], groups: [] }
     await this.persist()
+    await this.openUrls(urls)
     this.options.onToast?.(`${t('readLaterRestoreAll')} ✓`)
   }
 
@@ -464,11 +464,13 @@ export class ReadLaterWidget {
       })
       if (!ok) return
     }
-    await this.openUrls(urls)
     const label = group.name || this.formatAddedAt(group.addedAt)
     if (removeAfter) {
       this.data.groups = this.data.groups.filter((g) => g.id !== groupId)
       await this.persist()
+    }
+    await this.openUrls(urls)
+    if (removeAfter) {
       this.options.onToast?.(`${t('readLaterRestoreAndRemove')}: ${label} ✓`)
     } else {
       this.options.onToast?.(`${t('readLaterRestoreKeep')}: ${label} ✓`)
@@ -488,11 +490,13 @@ export class ReadLaterWidget {
       })
       if (!ok) return
     }
-    await this.openUrls(urls)
     const label = t('readLaterUngrouped')
     if (removeAfter) {
       this.data.ungrouped = []
       await this.persist()
+    }
+    await this.openUrls(urls)
+    if (removeAfter) {
       this.options.onToast?.(`${t('readLaterRestoreAndRemove')}: ${label} ✓`)
     } else {
       this.options.onToast?.(`${t('readLaterRestoreKeep')}: ${label} ✓`)
