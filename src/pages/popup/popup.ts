@@ -288,7 +288,20 @@ async function saveAll() {
     })),
   }
   data.groups.push(group)
-  await saveReadLaterData(data)
+
+  const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
+  const newtabTabs = tabs.filter(tab => tab.url?.startsWith(newtabUrl))
+  const keepId = newtabTabs.length > 0 ? newtabTabs[0].id : undefined
+  const idsToClose = tabs
+    .filter(tab => tab.id !== keepId)
+    .map(tab => tab.id)
+    .filter((id): id is number => id != null)
+
+  // save + open newtab in parallel, then close tabs without waiting
+  await Promise.all([
+    saveReadLaterData(data),
+    newtabTabs.length === 0 ? chrome.tabs.create({ url: newtabUrl }) : Promise.resolve(),
+  ])
 
   btnAll.classList.add('is-success')
   const icon = btnAll.querySelector('i')!
@@ -296,18 +309,8 @@ async function saveAll() {
   lblAll.textContent = t('popupSaved')
   lblAllSub.textContent = ''
 
-  const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
-  const newtabTabs = tabs.filter(tab => tab.url?.startsWith(newtabUrl))
-  if (newtabTabs.length === 0) {
-    await chrome.tabs.create({ url: newtabUrl })
-  }
-  const keepId = newtabTabs.length > 0 ? newtabTabs[0].id : undefined
-  const idsToClose = tabs
-    .filter(tab => tab.id !== keepId)
-    .map(tab => tab.id)
-    .filter((id): id is number => id != null)
-  if (idsToClose.length > 0) await chrome.tabs.remove(idsToClose)
-  setTimeout(() => window.close(), 350)
+  if (idsToClose.length > 0) chrome.tabs.remove(idsToClose)  // fire and forget
+  window.close()
 }
 
 /* ── Select tabs view ── */
@@ -410,8 +413,8 @@ async function saveSelected() {
   lblSaveSelected.textContent = t('popupSaved')
 
   const ids = selected.map(tab => tab.id)
-  await chrome.tabs.remove(ids)
-  setTimeout(() => window.close(), 350)
+  chrome.tabs.remove(ids)  // fire and forget
+  window.close()
 }
 
 function goBack() {

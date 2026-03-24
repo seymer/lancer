@@ -3,7 +3,7 @@ import { escHtml } from '../../utils/escHtml'
 import { initLocale, t, getLocale, resolveLocale } from '../../i18n'
 import { formatCalendarMini } from '../../utils/time'
 import { filterNavItems } from '../../components/SearchBar'
-import { createGroupBlock, destroyGroupSortables } from '../../components/GroupBlock'
+import { createGroupBlock, destroyGroupSortables, refreshGroupBlock } from '../../components/GroupBlock'
 import { createNavCard } from '../../components/NavCard'
 import { AddCardModal } from '../../components/AddCardModal'
 import { ConfirmModal } from '../../components/ConfirmModal'
@@ -96,7 +96,7 @@ async function handleSettingsChange(settings: typeof appData.settings): Promise<
   if (appearanceChanged) { applyTheme(); renderGroups() }
   if (prev.openLinkIn !== settings.openLinkIn) renderQuickLinksBar()
   if (prev.clockVisible !== settings.clockVisible ||
-    JSON.stringify(prev.sidebarHidden ?? []) !== JSON.stringify(settings.sidebarHidden ?? [])) {
+    (prev.sidebarHidden ?? []).join() !== (settings.sidebarHidden ?? []).join()) {
     mountSidebarWidgets()
   }
   settingsPanel.refresh(settings)
@@ -159,40 +159,58 @@ function initKeyboardShortcuts(): void {
 
   document.addEventListener('keydown', e => {
     const tag = (document.activeElement as HTMLElement).tagName
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return
-    if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key === 'k')) {
-      e.preventDefault()
-      searchInput.focus()
-    }
-  })
-
-  document.addEventListener('keydown', e => {
     const el = e.target as HTMLElement
+
+    // Focus search
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+      if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key === 'k')) {
+        e.preventDefault()
+        searchInput.focus()
+        return
+      }
+    }
+
+    // Role=button keyboard activation
     if (el.getAttribute('role') === 'button' && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault()
       el.click()
+      return
     }
-  })
 
-  document.addEventListener('keydown', e => {
-    if (e.key !== 'Tab') return
-    const overlay = document.querySelector('.modal-overlay.visible') as HTMLElement | null
-    if (!overlay) return
-    const focusable = overlay.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-    )
-    if (focusable.length === 0) return
-    const first = focusable[0]
-    const last = focusable[focusable.length - 1]
-    if (e.shiftKey) {
-      if (document.activeElement === first) { e.preventDefault(); last.focus() }
-    } else {
-      if (document.activeElement === last) { e.preventDefault(); first.focus() }
+    // Modal focus trap
+    if (e.key === 'Tab') {
+      const overlay = document.querySelector('.modal-overlay.visible') as HTMLElement | null
+      if (!overlay) return
+      const focusable = overlay.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+      if (focusable.length === 0) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (e.shiftKey) {
+        if (document.activeElement === first) { e.preventDefault(); last.focus() }
+      } else {
+        if (document.activeElement === last) { e.preventDefault(); first.focus() }
+      }
     }
   })
 }
 
 // ── Render ─────────────────────────────────────────────────────────
+
+/** Shared callbacks passed to every group block */
+function groupBlockCallbacks() {
+  return {
+    onAddCard: (groupId: string) => openAddCardModal(groupId),
+    onToggleCollapse: (groupId: string) => toggleGroupCollapse(groupId),
+    onRenameGroup: (groupId: string) => renameGroup(groupId),
+    onDeleteGroup: (groupId: string) => deleteGroup(groupId),
+    onCardDrop: (from: string, itemId: string, to: string, idx: number) => handleCardDrop(from, itemId, to, idx),
+    onEdit: (item: NavItem) => openEditCardModal(item),
+    onDelete: cardDeleteCallback,
+    onGroupDrop: (groupId: string, newIndex: number) => handleGroupDrop(groupId, newIndex),
+  }
+}
 
 async function cardDeleteCallback(item: NavItem): Promise<void> {
   const ok = await confirmModal.open({
@@ -203,9 +221,18 @@ async function cardDeleteCallback(item: NavItem): Promise<void> {
     danger: true,
   })
   if (!ok) return
-  appData.groups.forEach(g => { g.items = g.items.filter(x => x.id !== item.id) })
+  let affectedGroupId: string | undefined
+  appData.groups.forEach(g => {
+    if (g.items.some(x => x.id === item.id)) affectedGroupId = g.id
+    g.items = g.items.filter(x => x.id !== item.id)
+  })
   await saveData(appData)
-  renderGroups()
+  if (affectedGroupId) {
+    const group = appData.groups.find(g => g.id === affectedGroupId)
+    if (!group || !refreshGroupBlock(group, appData.settings, groupBlockCallbacks())) renderGroups()
+  } else {
+    renderGroups()
+  }
   showToast(t('toastDeleted', { name: item.name }))
 }
 
@@ -214,17 +241,9 @@ function renderGroups(): void {
   const area = document.getElementById('groupsArea')!
   area.innerHTML = ''
   const fragment = document.createDocumentFragment()
+  const cbs = groupBlockCallbacks()
   appData.groups.forEach(group => {
-    fragment.appendChild(createGroupBlock(group, appData.settings, {
-      onAddCard: (groupId) => openAddCardModal(groupId),
-      onToggleCollapse: (groupId) => toggleGroupCollapse(groupId),
-      onRenameGroup: (groupId) => renameGroup(groupId),
-      onDeleteGroup: (groupId) => deleteGroup(groupId),
-      onCardDrop: (from, itemId, to, idx) => handleCardDrop(from, itemId, to, idx),
-      onEdit: (item) => openEditCardModal(item),
-      onDelete: cardDeleteCallback,
-      onGroupDrop: (groupId, newIndex) => handleGroupDrop(groupId, newIndex),
-    }))
+    fragment.appendChild(createGroupBlock(group, appData.settings, cbs))
   })
   area.appendChild(fragment)
 
@@ -311,19 +330,25 @@ async function openAddCardModal(groupId: string): Promise<void> {
     createdAt: Date.now(),
   })
   await saveData(appData)
-  renderGroups()
+  if (!refreshGroupBlock(group, appData.settings, groupBlockCallbacks())) renderGroups()
   showToast(t('toastCardAdded', { name: result.name }))
 }
 
 async function openEditCardModal(item: NavItem): Promise<void> {
   const result = await modal.open('edit', item)
   if (!result) return
+  let affectedGroupId: string | undefined
   appData.groups.forEach(g => {
     const idx = g.items.findIndex(x => x.id === item.id)
-    if (idx !== -1) g.items[idx] = { ...g.items[idx], ...result }
+    if (idx !== -1) { g.items[idx] = { ...g.items[idx], ...result }; affectedGroupId = g.id }
   })
   await saveData(appData)
-  renderGroups()
+  if (affectedGroupId) {
+    const group = appData.groups.find(g => g.id === affectedGroupId)
+    if (!group || !refreshGroupBlock(group, appData.settings, groupBlockCallbacks())) renderGroups()
+  } else {
+    renderGroups()
+  }
   showToast(t('toastCardUpdated', { name: result.name }))
 }
 
@@ -348,7 +373,11 @@ async function renameGroup(groupId: string): Promise<void> {
   if (!name) return
   group.name = name
   await saveData(appData)
-  renderGroups()
+  // Only update the name text in DOM, no full re-render needed
+  const block = document.querySelector(`[data-group-id="${CSS.escape(groupId)}"]`)
+  const nameEl = block?.querySelector('.group-name')
+  if (nameEl) nameEl.textContent = name
+  else renderGroups()
   showToast(t('toastGroupRenamed', { name }))
 }
 

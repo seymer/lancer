@@ -14,6 +14,7 @@ export interface GroupBlockCallbacks extends NavCardCallbacks {
 }
 
 let activeSortables: Sortable[] = []
+const groupSortableMap = new Map<string, Sortable>()
 
 /** Destroy all Sortable instances created by previous createGroupBlock calls. */
 export function destroyGroupSortables(): void {
@@ -21,6 +22,77 @@ export function destroyGroupSortables(): void {
     try { s.destroy() } catch { /* already destroyed or detached */ }
   }
   activeSortables = []
+  groupSortableMap.clear()
+}
+
+/**
+ * Refresh a single group block in-place (cards only, no full re-render).
+ * Returns false if the block doesn't exist in the DOM.
+ */
+export function refreshGroupBlock(
+  group: NavGroup,
+  settings: AppSettings,
+  cbs: GroupBlockCallbacks,
+): boolean {
+  const block = document.querySelector<HTMLElement>(`[data-group-id="${CSS.escape(group.id)}"]`)
+  if (!block) return false
+
+  // Update count badge
+  const countEl = block.querySelector('.group-count')
+  if (countEl) countEl.textContent = String(group.items.length)
+
+  const grid = block.querySelector<HTMLElement>(`#grid_${group.id}`)
+  if (!grid) return false
+
+  // Destroy old sortable for this grid
+  const oldSortable = groupSortableMap.get(group.id)
+  if (oldSortable) {
+    try { oldSortable.destroy() } catch { /* ignore */ }
+    activeSortables = activeSortables.filter(s => s !== oldSortable)
+    groupSortableMap.delete(group.id)
+  }
+
+  grid.innerHTML = ''
+  group.items.forEach(item => {
+    grid.appendChild(createNavCard(item, settings, cbs, { groupId: group.id }))
+  })
+
+  const addCard = document.createElement('div')
+  addCard.className = 'nav-card-add-placeholder'
+  addCard.innerHTML = `<i class="ri-add-line" aria-hidden="true"></i><span>${t('addNav')}</span>`
+  addCard.addEventListener('click', () => cbs.onAddCard(group.id))
+  grid.appendChild(addCard)
+
+  if (cbs.onCardDrop) {
+    const sortable = Sortable.create(grid, {
+      draggable: '.nav-card',
+      group: { name: 'nav-cards', pull: true, put: true },
+      forceFallback: true,
+      animation: 200,
+      ghostClass: 'sortable-ghost',
+      chosenClass: 'sortable-chosen',
+      dragClass: 'sortable-drag',
+      onMove(evt: unknown) {
+        const dragged = (evt as { dragged?: HTMLElement }).dragged
+        const related = (evt as { related?: HTMLElement }).related
+        if (related?.classList?.contains('nav-card-add-placeholder')) return false
+        return dragged?.classList?.contains('nav-card') ?? false
+      },
+      onStart() { document.documentElement.classList.add('is-dragging') },
+      onEnd(evt: Sortable.SortableEvent) {
+        document.documentElement.classList.remove('is-dragging')
+        const fromGroupId = (evt.from as HTMLElement).dataset.groupId
+        const toGroupId = (evt.to as HTMLElement).dataset.groupId
+        const itemId = (evt.item as HTMLElement).dataset.id
+        if (!fromGroupId || !toGroupId || !itemId) return
+        cbs.onCardDrop!(fromGroupId, itemId, toGroupId, evt.newIndex ?? 0)
+      },
+    })
+    activeSortables.push(sortable)
+    groupSortableMap.set(group.id, sortable)
+  }
+
+  return true
 }
 
 export function createGroupBlock(
@@ -123,6 +195,7 @@ export function createGroupBlock(
       },
     })
     activeSortables.push(sortable)
+    groupSortableMap.set(group.id, sortable)
   }
 
   gridWrap.appendChild(grid)
