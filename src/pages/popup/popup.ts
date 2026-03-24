@@ -241,6 +241,8 @@ function showToast(msg: string, type: 'success' | 'error' = 'success') {
 
 /* ── Save current tab ── */
 async function saveCurrent() {
+  if (btnCurrent.classList.contains('is-disabled')) return
+  btnCurrent.classList.add('is-disabled')
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
   if (!tab?.id || !tab.url || isBlockedUrl(tab.url)) return
 
@@ -266,6 +268,8 @@ async function saveCurrent() {
 
 /* ── Save all tabs ── */
 async function saveAll() {
+  if (btnAll.classList.contains('is-disabled')) return
+  btnAll.classList.add('is-disabled')
   const tabs = await chrome.tabs.query({ currentWindow: true })
   const valid = tabs.filter(tab => tab.url && !isBlockedUrl(tab.url))
   if (valid.length === 0) {
@@ -380,6 +384,8 @@ function updateSaveLabel() {
 
 async function saveSelected() {
   if (selectedIds.size === 0) return
+  if (btnSaveSelected.classList.contains('is-disabled')) return
+  btnSaveSelected.classList.add('is-disabled')
 
   const selected = allTabs.filter(tab => selectedIds.has(tab.id))
   const data = await getReadLaterData()
