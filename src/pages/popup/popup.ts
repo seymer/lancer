@@ -309,7 +309,7 @@ async function saveAll() {
   lblAll.textContent = t('popupSaved')
   lblAllSub.textContent = ''
 
-  if (idsToClose.length > 0) chrome.tabs.remove(idsToClose)  // fire and forget
+  if (idsToClose.length > 0) await chrome.tabs.remove(idsToClose)
   window.close()
 }
 
@@ -413,7 +413,7 @@ async function saveSelected() {
   lblSaveSelected.textContent = t('popupSaved')
 
   const ids = selected.map(tab => tab.id)
-  chrome.tabs.remove(ids)  // fire and forget
+  await chrome.tabs.remove(ids)
   window.close()
 }
 
