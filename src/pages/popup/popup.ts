@@ -301,13 +301,28 @@ async function saveAll() {
     ...data.groups.flatMap(g => g.items.map(x => x.url)),
   ])
   const toSave = valid.filter(tab => !existingUrls.has(tab.url!))
-  if (toSave.length === 0) {
+  // 对当前 tabs 也去重（相同 URL 只保存一个）
+  const seenUrls = new Set<string>()
+  const dedupedToSave = toSave.filter(tab => {
+    if (seenUrls.has(tab.url!)) return false
+    seenUrls.add(tab.url!)
+    return true
+  })
+  if (dedupedToSave.length === 0) {
     const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
     const newtabTabs = tabs.filter(tab => tab.url?.startsWith(newtabUrl))
     const keepId = newtabTabs.length > 0 ? newtabTabs[0].id : undefined
-    const idsToClose = tabs.filter(tab => tab.id !== keepId).map(tab => tab.id).filter((id): id is number => id != null)
-    if (newtabTabs.length === 0) await retryTabOperation(() => chrome.tabs.create({ url: newtabUrl }))
-    if (idsToClose.length > 0) await retryTabOperation(() => chrome.tabs.remove(idsToClose))
+    const idsToClose = tabs
+      .filter(tab => tab.id !== keepId && tab.url && !isBlockedUrl(tab.url))
+      .map(tab => tab.id)
+      .filter((id): id is number => id != null)
+    console.log('[saveAll] keepId:', keepId, 'idsToClose:', idsToClose)
+    try {
+      if (newtabTabs.length === 0) await retryTabOperation(() => chrome.tabs.create({ url: newtabUrl }))
+      if (idsToClose.length > 0) await retryTabOperation(() => chrome.tabs.remove(idsToClose))
+    } catch (err) {
+      console.error('[saveAll] tab operation failed:', err)
+    }
     window.close()
     return
   }
@@ -315,7 +330,7 @@ async function saveAll() {
   const group: ReadLaterGroup = {
     id: genId(),
     addedAt: Date.now(),
-    items: toSave.map(tab => ({
+    items: dedupedToSave.map(tab => ({
       id: genId(),
       url: tab.url!,
       title: tab.title || tab.url!,
@@ -325,13 +340,9 @@ async function saveAll() {
 
   const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
   const newtabTabs = tabs.filter(tab => tab.url?.startsWith(newtabUrl))
-  const keepId = newtabTabs.length > 0 ? newtabTabs[0].id : undefined
-  const idsToClose = tabs
-    .filter(tab => tab.id !== keepId)
-    .map(tab => tab.id)
-    .filter((id): id is number => id != null)
+  const idsToClose = toSave.map(tab => tab.id).filter((id): id is number => id != null)
 
-  // save + open newtab in parallel, then close tabs without waiting
+  // save + open newtab in parallel, then close tabs
   await Promise.all([
     saveReadLaterData(data),
     newtabTabs.length === 0 ? retryTabOperation(() => chrome.tabs.create({ url: newtabUrl })) : Promise.resolve(),
@@ -343,7 +354,9 @@ async function saveAll() {
   lblAll.textContent = t('popupSaved')
   lblAllSub.textContent = ''
 
-  if (idsToClose.length > 0) await retryTabOperation(() => chrome.tabs.remove(idsToClose))
+  if (idsToClose.length > 0) {
+    await retryTabOperation(() => chrome.tabs.remove(idsToClose))
+  }
   window.close()
 }
 
