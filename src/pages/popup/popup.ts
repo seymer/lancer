@@ -47,6 +47,23 @@ interface TabInfo { id: number; url: string; title: string; favIconUrl?: string 
 let allTabs: TabInfo[] = []
 let selectedIds = new Set<number>()
 
+/* ── Retry wrapper for tab operations ── */
+async function retryTabOperation<T>(fn: () => Promise<T>, maxRetries = 3, delay = 100): Promise<T> {
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      return await fn()
+    } catch (err) {
+      const msg = (err as Error).message || ''
+      if (msg.includes('user may be dragging') && i < maxRetries - 1) {
+        await new Promise(resolve => setTimeout(resolve, delay * (i + 1)))
+        continue
+      }
+      throw err
+    }
+  }
+  throw new Error('Tab operation failed after retries')
+}
+
 /* ── Time ago ── */
 function timeAgo(ts: number): string {
   const diff = Math.floor((Date.now() - ts) / 1000)
@@ -212,10 +229,10 @@ async function restoreLast() {
   if (!last) return
 
   if (last.type === 'group') {
-    await Promise.all(last.group.items.filter(item => isSafeUrl(item.url)).map(item => chrome.tabs.create({ url: item.url, active: false })))
+    await retryTabOperation(() => Promise.all(last.group.items.filter(item => isSafeUrl(item.url)).map(item => chrome.tabs.create({ url: item.url, active: false }))))
     data.groups = data.groups.filter(g => g.id !== last.group.id)
   } else {
-    if (isSafeUrl(last.item.url)) await chrome.tabs.create({ url: last.item.url, active: false })
+    if (isSafeUrl(last.item.url)) await retryTabOperation(() => chrome.tabs.create({ url: last.item.url, active: false }))
     data.ungrouped = data.ungrouped.filter(item => item.id !== last.item.id)
   }
 
@@ -263,7 +280,7 @@ async function saveCurrent() {
   lblCurrent.textContent = t('popupSaved')
   lblCurrentSub.textContent = ''
 
-  await chrome.tabs.remove(tab.id)
+  await retryTabOperation(() => chrome.tabs.remove(tab.id!))
   setTimeout(() => window.close(), 350)
 }
 
@@ -289,8 +306,8 @@ async function saveAll() {
     const newtabTabs = tabs.filter(tab => tab.url?.startsWith(newtabUrl))
     const keepId = newtabTabs.length > 0 ? newtabTabs[0].id : undefined
     const idsToClose = tabs.filter(tab => tab.id !== keepId).map(tab => tab.id).filter((id): id is number => id != null)
-    if (newtabTabs.length === 0) await chrome.tabs.create({ url: newtabUrl })
-    if (idsToClose.length > 0) await chrome.tabs.remove(idsToClose)
+    if (newtabTabs.length === 0) await retryTabOperation(() => chrome.tabs.create({ url: newtabUrl }))
+    if (idsToClose.length > 0) await retryTabOperation(() => chrome.tabs.remove(idsToClose))
     window.close()
     return
   }
@@ -317,7 +334,7 @@ async function saveAll() {
   // save + open newtab in parallel, then close tabs without waiting
   await Promise.all([
     saveReadLaterData(data),
-    newtabTabs.length === 0 ? chrome.tabs.create({ url: newtabUrl }) : Promise.resolve(),
+    newtabTabs.length === 0 ? retryTabOperation(() => chrome.tabs.create({ url: newtabUrl })) : Promise.resolve(),
   ])
 
   btnAll.classList.add('is-success')
@@ -326,7 +343,7 @@ async function saveAll() {
   lblAll.textContent = t('popupSaved')
   lblAllSub.textContent = ''
 
-  if (idsToClose.length > 0) await chrome.tabs.remove(idsToClose)
+  if (idsToClose.length > 0) await retryTabOperation(() => chrome.tabs.remove(idsToClose))
   window.close()
 }
 
@@ -445,7 +462,7 @@ async function saveSelected() {
   lblSaveSelected.textContent = t('popupSaved')
 
   const ids = toSave.map(tab => tab.id)
-  await chrome.tabs.remove(ids)
+  await retryTabOperation(() => chrome.tabs.remove(ids))
   window.close()
 }
 

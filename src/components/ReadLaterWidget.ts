@@ -422,10 +422,26 @@ export class ReadLaterWidget {
     return sanitizeHref(url) !== '#'
   }
 
+  private static async retryTabOperation<T>(fn: () => Promise<T>, maxRetries = 3, delay = 100): Promise<T> {
+    for (let i = 0; i < maxRetries; i++) {
+      try {
+        return await fn()
+      } catch (err) {
+        const msg = (err as Error).message || ''
+        if (msg.includes('user may be dragging') && i < maxRetries - 1) {
+          await new Promise(resolve => setTimeout(resolve, delay * (i + 1)))
+          continue
+        }
+        throw err
+      }
+    }
+    throw new Error('Tab operation failed after retries')
+  }
+
   private async openUrls(urls: string[]): Promise<void> {
     const safe = urls.filter(u => ReadLaterWidget.isSafeUrl(u))
     if (typeof chrome !== 'undefined' && chrome.tabs) {
-      await Promise.all(safe.map(url => chrome.tabs.create({ url, active: false })))
+      await ReadLaterWidget.retryTabOperation(() => Promise.all(safe.map(url => chrome.tabs.create({ url, active: false }))))
     } else {
       for (const url of safe) window.open(url, '_blank', 'noopener,noreferrer')
     }
@@ -596,14 +612,14 @@ export class ReadLaterWidget {
         const allWindowTabs = await chrome.tabs.query({ currentWindow: true })
         const newtabTabs = allWindowTabs.filter(wt => wt.url?.startsWith(newtabUrl))
         if (newtabTabs.length === 0) {
-          await chrome.tabs.create({ url: newtabUrl })
+          await ReadLaterWidget.retryTabOperation(() => chrome.tabs.create({ url: newtabUrl }))
         }
         const keepId = newtabTabs.length > 0 ? newtabTabs[0].id : undefined
         const idsToClose = allWindowTabs
           .filter(wt => wt.id !== keepId)
           .map(wt => wt.id)
           .filter((id): id is number => id != null)
-        if (idsToClose.length > 0) await chrome.tabs.remove(idsToClose)
+        if (idsToClose.length > 0) await ReadLaterWidget.retryTabOperation(() => chrome.tabs.remove(idsToClose))
       }
       this.closeAddAllOverlay()
       this.options.onToast?.(`${t('readLaterAddAll')} ✓`)
@@ -733,7 +749,7 @@ export class ReadLaterWidget {
       await this.persist()
       const ids = selected.map((t) => t.id).filter((id): id is number => id != null)
       if (typeof chrome !== 'undefined' && chrome.tabs && ids.length > 0) {
-        await chrome.tabs.remove(ids)
+        await ReadLaterWidget.retryTabOperation(() => chrome.tabs.remove(ids))
       }
       this.closeSelectOverlay()
       this.options.onToast?.(`${t('readLaterSelectSome')} ✓`)
