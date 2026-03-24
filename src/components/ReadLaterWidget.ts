@@ -425,7 +425,7 @@ export class ReadLaterWidget {
   private async openUrls(urls: string[]): Promise<void> {
     const safe = urls.filter(u => ReadLaterWidget.isSafeUrl(u))
     if (typeof chrome !== 'undefined' && chrome.tabs) {
-      for (const url of safe) await chrome.tabs.create({ url })
+      await Promise.all(safe.map(url => chrome.tabs.create({ url, active: false })))
     } else {
       for (const url of safe) window.open(url, '_blank', 'noopener,noreferrer')
     }
@@ -586,7 +586,7 @@ export class ReadLaterWidget {
         items: groupItems,
       }
       this.data.groups.push(group)
-      this.persist()
+      await this.persist()
       if (typeof chrome !== 'undefined' && chrome.tabs) {
         const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
         const allWindowTabs = await chrome.tabs.query({ currentWindow: true })
@@ -711,7 +711,7 @@ export class ReadLaterWidget {
       })
     })
 
-    overlay.querySelector('#rlSelectAdd')!.addEventListener('click', () => {
+    overlay.querySelector('#rlSelectAdd')!.addEventListener('click', async () => {
       const checked = overlay.querySelectorAll<HTMLInputElement>('.read-later-select-cb:checked')
       const selected = Array.from(checked)
         .map((cb) => tabs[Number((cb as HTMLInputElement).dataset.i)])
@@ -726,10 +726,10 @@ export class ReadLaterWidget {
         items: selected.map((t) => ({ id: genId(), url: t.url, title: t.title || t.url })),
       }
       this.data.groups.push(group)
-      this.persist()
+      await this.persist()
       const ids = selected.map((t) => t.id).filter((id): id is number => id != null)
       if (typeof chrome !== 'undefined' && chrome.tabs && ids.length > 0) {
-        chrome.tabs.remove(ids)
+        await chrome.tabs.remove(ids)
       }
       this.closeSelectOverlay()
       this.options.onToast?.(`${t('readLaterSelectSome')} ✓`)

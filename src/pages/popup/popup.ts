@@ -209,9 +209,7 @@ async function restoreLast() {
   if (!last) return
 
   if (last.type === 'group') {
-    for (const item of last.group.items) {
-      if (isSafeUrl(item.url)) await chrome.tabs.create({ url: item.url, active: false })
-    }
+    await Promise.all(last.group.items.filter(item => isSafeUrl(item.url)).map(item => chrome.tabs.create({ url: item.url, active: false })))
     data.groups = data.groups.filter(g => g.id !== last.group.id)
   } else {
     if (isSafeUrl(last.item.url)) await chrome.tabs.create({ url: last.item.url, active: false })
