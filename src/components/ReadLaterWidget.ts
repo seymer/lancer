@@ -595,7 +595,13 @@ export class ReadLaterWidget {
         })
         .map((t) => ({ id: genId(), url: t.url, title: t.title || t.url }))
       if (groupItems.length === 0) {
-        if (typeof chrome !== 'undefined' && chrome.tabs) {
+        const shouldClose = await this.options.confirm({
+          title: t('readLaterNoNewConfirmTitle'),
+          message: t('readLaterNoNewConfirmMessage'),
+          confirmText: t('readLaterNoNewConfirmClose'),
+          cancelText: t('cancel'),
+        })
+        if (shouldClose && typeof chrome !== 'undefined' && chrome.tabs) {
           const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
           const allWindowTabs = await chrome.tabs.query({ currentWindow: true })
           const newtabTabs = allWindowTabs.filter(wt => wt.url?.startsWith(newtabUrl))
@@ -608,9 +614,9 @@ export class ReadLaterWidget {
             .map(wt => wt.id)
             .filter((id): id is number => id != null)
           if (idsToClose.length > 0) await ReadLaterWidget.retryTabOperation(() => chrome.tabs.remove(idsToClose))
+          this.options.onToast?.(t('readLaterNoNewTabsClosed'))
         }
         this.closeAddAllOverlay()
-        this.options.onToast?.(t('readLaterNoNewTabsClosed'))
         return
       }
       const group: ReadLaterGroup = {
@@ -777,12 +783,20 @@ export class ReadLaterWidget {
       })
 
       if (dedupedToSave.length === 0) {
-        const ids = selected.map((t) => t.id).filter((id): id is number => id != null)
-        if (typeof chrome !== 'undefined' && chrome.tabs && ids.length > 0) {
-          await ReadLaterWidget.retryTabOperation(() => chrome.tabs.remove(ids))
+        const shouldClose = await this.options.confirm({
+          title: t('readLaterNoNewConfirmTitle'),
+          message: t('readLaterNoNewConfirmMessage'),
+          confirmText: t('readLaterNoNewConfirmClose'),
+          cancelText: t('cancel'),
+        })
+        if (shouldClose) {
+          const ids = selected.map((t) => t.id).filter((id): id is number => id != null)
+          if (typeof chrome !== 'undefined' && chrome.tabs && ids.length > 0) {
+            await ReadLaterWidget.retryTabOperation(() => chrome.tabs.remove(ids))
+          }
+          this.options.onToast?.(t('readLaterNoNewTabsClosed'))
         }
         this.closeSelectOverlay()
-        this.options.onToast?.(t('readLaterNoNewTabsClosed'))
         return
       }
 
