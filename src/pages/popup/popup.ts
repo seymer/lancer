@@ -279,10 +279,26 @@ async function saveAll() {
   }
 
   const data = await getReadLaterData()
+  const existingUrls = new Set([
+    ...data.ungrouped.map(x => x.url),
+    ...data.groups.flatMap(g => g.items.map(x => x.url)),
+  ])
+  const toSave = valid.filter(tab => !existingUrls.has(tab.url!))
+  if (toSave.length === 0) {
+    const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
+    const newtabTabs = tabs.filter(tab => tab.url?.startsWith(newtabUrl))
+    const keepId = newtabTabs.length > 0 ? newtabTabs[0].id : undefined
+    const idsToClose = tabs.filter(tab => tab.id !== keepId).map(tab => tab.id).filter((id): id is number => id != null)
+    if (newtabTabs.length === 0) await chrome.tabs.create({ url: newtabUrl })
+    if (idsToClose.length > 0) await chrome.tabs.remove(idsToClose)
+    window.close()
+    return
+  }
+
   const group: ReadLaterGroup = {
     id: genId(),
     addedAt: Date.now(),
-    items: valid.map(tab => ({
+    items: toSave.map(tab => ({
       id: genId(),
       url: tab.url!,
       title: tab.title || tab.url!,
