@@ -36,6 +36,8 @@ const lblSelectTitle = $<HTMLSpanElement>('lblSelectTitle')
 const btnSelAll = $<HTMLButtonElement>('btnSelAll')
 const btnSelInvert = $<HTMLButtonElement>('btnSelInvert')
 const groupNameInput = $<HTMLInputElement>('groupNameInput')
+const chkDedupe = $<HTMLInputElement>('chkDedupe')
+const lblDedupe = $<HTMLSpanElement>('lblDedupe')
 const tabList = $<HTMLUListElement>('tabList')
 const btnSaveSelected = $<HTMLButtonElement>('btnSaveSelected')
 const lblSaveSelected = $<HTMLSpanElement>('lblSaveSelected')
@@ -92,6 +94,7 @@ async function applyLabels() {
   btnSelAll.textContent = t('readLaterSelectAll')
   btnSelInvert.textContent = t('readLaterSelectInvert')
   groupNameInput.placeholder = t('readLaterGroupNamePlaceholder')
+  lblDedupe.textContent = t('readLaterAddAllDedupe')
   lblSaveSelected.textContent = t('popupSaveSelected', { count: 0 })
 
   if (typeof chrome !== 'undefined' && chrome.tabs) {
@@ -392,11 +395,26 @@ async function saveSelected() {
   const data = await getReadLaterData()
   const groupName = groupNameInput.value.trim()
 
+  let toSave = selected
+  if (chkDedupe.checked) {
+    const existingUrls = new Set([
+      ...data.ungrouped.map(x => x.url),
+      ...data.groups.flatMap(g => g.items.map(x => x.url)),
+    ])
+    toSave = selected.filter(tab => !existingUrls.has(tab.url))
+  }
+
+  if (toSave.length === 0) {
+    btnSaveSelected.classList.remove('is-disabled')
+    window.close()
+    return
+  }
+
   const group: ReadLaterGroup = {
     id: genId(),
     name: groupName || undefined,
     addedAt: Date.now(),
-    items: selected.map(tab => ({
+    items: toSave.map(tab => ({
       id: genId(),
       url: tab.url,
       title: tab.title,
@@ -410,7 +428,7 @@ async function saveSelected() {
   icon.className = 'ri-check-line'
   lblSaveSelected.textContent = t('popupSaved')
 
-  const ids = selected.map(tab => tab.id)
+  const ids = toSave.map(tab => tab.id)
   await chrome.tabs.remove(ids)
   window.close()
 }
