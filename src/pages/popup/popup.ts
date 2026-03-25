@@ -449,32 +449,35 @@ async function saveSelected() {
     ])
     toSave = selected.filter(tab => !existingUrls.has(tab.url))
   }
+  // 当前 tabs 去重（总是执行）
+  const seenUrls = new Set<string>()
+  const dedupedToSave = toSave.filter(tab => {
+    if (seenUrls.has(tab.url)) return false
+    seenUrls.add(tab.url)
+    return true
+  })
 
-  if (toSave.length === 0) {
-    btnSaveSelected.classList.remove('is-disabled')
-    window.close()
-    return
-  }
-
-  const group: ReadLaterGroup = {
-    id: genId(),
-    name: groupName || undefined,
-    addedAt: Date.now(),
-    items: toSave.map(tab => ({
+  if (dedupedToSave.length > 0) {
+    const group: ReadLaterGroup = {
       id: genId(),
-      url: tab.url,
-      title: tab.title,
-    })),
+      name: groupName || undefined,
+      addedAt: Date.now(),
+      items: dedupedToSave.map(tab => ({
+        id: genId(),
+        url: tab.url,
+        title: tab.title,
+      })),
+    }
+    data.groups.push(group)
+    await saveReadLaterData(data)
   }
-  data.groups.push(group)
-  await saveReadLaterData(data)
 
   btnSaveSelected.classList.add('is-success')
   const icon = btnSaveSelected.querySelector('i')!
   icon.className = 'ri-check-line'
   lblSaveSelected.textContent = t('popupSaved')
 
-  const ids = toSave.map(tab => tab.id)
+  const ids = selected.map(tab => tab.id)
   await retryTabOperation(() => chrome.tabs.remove(ids))
   window.close()
 }
