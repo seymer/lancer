@@ -311,18 +311,12 @@ async function saveAll() {
   if (dedupedToSave.length === 0) {
     const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
     const newtabTabs = tabs.filter(tab => tab.url?.startsWith(newtabUrl))
-    const keepId = newtabTabs.length > 0 ? newtabTabs[0].id : undefined
     const idsToClose = tabs
-      .filter(tab => tab.id !== keepId && tab.url && !isBlockedUrl(tab.url))
+      .filter(tab => tab.url && !isBlockedUrl(tab.url) && !tab.url.startsWith(newtabUrl))
       .map(tab => tab.id)
       .filter((id): id is number => id != null)
-    console.log('[saveAll] keepId:', keepId, 'idsToClose:', idsToClose)
-    try {
-      if (newtabTabs.length === 0) await retryTabOperation(() => chrome.tabs.create({ url: newtabUrl }))
-      if (idsToClose.length > 0) await retryTabOperation(() => chrome.tabs.remove(idsToClose))
-    } catch (err) {
-      console.error('[saveAll] tab operation failed:', err)
-    }
+    if (newtabTabs.length === 0) await retryTabOperation(() => chrome.tabs.create({ url: newtabUrl }))
+    if (idsToClose.length > 0) await retryTabOperation(() => chrome.tabs.remove(idsToClose))
     window.close()
     return
   }
