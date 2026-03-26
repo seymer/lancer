@@ -12,9 +12,18 @@ const VALID_CLOCK_FORMATS: ClockFormat[] = ['auto', '12h', '24h']
 const VALID_THEMES = ['dark', 'light', 'auto'] as const
 const VALID_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater', 'worldClock', 'countdown']
 
+/** Allowlist of known safe search engine URL prefixes */
+const VALID_SEARCH_ENGINES = [
+  'https://www.google.com/search?q=',
+  'https://duckduckgo.com/?q=',
+  'https://kagi.com/search?q=',
+  'https://yandex.com/search/?text=',
+  'https://www.baidu.com/s?wd=',
+]
+
 function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): AppSettings {
   return {
-    searchEngine: typeof raw.searchEngine === 'string' && /^https?:\/\//i.test(raw.searchEngine) ? raw.searchEngine : defaults.searchEngine,
+    searchEngine: typeof raw.searchEngine === 'string' && VALID_SEARCH_ENGINES.includes(raw.searchEngine) ? raw.searchEngine : defaults.searchEngine,
     theme: VALID_THEMES.includes(raw.theme as 'dark' | 'light' | 'auto') ? raw.theme as 'dark' | 'light' | 'auto' : defaults.theme,
     gridBg: typeof raw.gridBg === 'boolean' ? raw.gridBg : defaults.gridBg,
     cardSize: VALID_CARD_SIZES.includes(raw.cardSize as CardSize) ? raw.cardSize as CardSize : defaults.cardSize,
@@ -47,6 +56,10 @@ function sanitizeIcon(raw: unknown): NavItem['icon'] {
 
   if (type === 'upload') {
     if (!SAFE_UPLOAD_PREFIX.some(p => value.startsWith(p))) return fallback
+    // Reject SVG (can contain embedded JavaScript)
+    if (value.toLowerCase().includes('svg')) return fallback
+    // Enforce 500KB max to prevent storage exhaustion
+    if (value.length > 500_000) return fallback
     return { type: 'upload', value, color }
   }
   if (type === 'remix') {
@@ -102,6 +115,11 @@ export async function importData(deps: DataIODeps): Promise<void> {
     const file = input.files?.[0]
     if (!file) return
     const text = await file.text()
+    // Guard against oversized imports (5MB limit)
+    if (text.length > 5_000_000) {
+      deps.showToast(t('toastImportFailed'))
+      return
+    }
     try {
       const imported = JSON.parse(text) as Partial<AppData>
       if (!imported.groups || !Array.isArray(imported.groups)) throw new Error('Invalid format')

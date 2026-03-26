@@ -31,7 +31,9 @@ const DEFAULT_SETTINGS = {
 }
 
 export function genId(prefix = 'i'): string {
-  return prefix + '_' + Math.random().toString(36).slice(2, 10)
+  const arr = new Uint8Array(8)
+  crypto.getRandomValues(arr)
+  return prefix + '_' + Array.from(arr, b => b.toString(36).padStart(2, '0')).join('').slice(0, 10)
 }
 
 type ItemTemplate = { name: string; url: string; desc: string; icon: string; color: string }

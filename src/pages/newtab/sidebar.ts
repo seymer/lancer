@@ -61,7 +61,7 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
         appData.settings.worldClocks = appData.settings.worldClocks.filter(c => c.id !== id)
         await saveData(appData)
         // 手动移除 DOM 元素
-        const btn = document.querySelector(`[data-tz-id="${id}"]`)
+        const btn = document.querySelector(`[data-tz-id="${CSS.escape(id)}"]`)
         const item = btn?.closest('.world-clock-item') as HTMLElement
         if (item) {
           item.style.transition = 'opacity .2s, transform .2s'

@@ -1,7 +1,7 @@
 import type { ReadLaterData, ReadLaterGroup, ReadLaterItem } from '../types'
 import { genId, getReadLaterData, saveReadLaterData, subscribeReadLaterStorage } from '../store/storage'
 import { t } from '../i18n'
-import { escHtml, escAttr, sanitizeHref } from '../utils/escHtml'
+import { escHtml, escAttr, sanitizeHref, validateUrl } from '../utils/escHtml'
 
 type OpenLinkIn = 'newTab' | 'currentTab'
 
@@ -73,10 +73,11 @@ export class ReadLaterWidget {
   }
 
   private openUrl(url: string): void {
-    if (!ReadLaterWidget.isSafeUrl(url)) return
+    const safeUrl = validateUrl(url)
+    if (!safeUrl) return
     const mode = this.options.getOpenLinkIn()
-    if (mode === 'newTab') window.open(url, '_blank', 'noopener,noreferrer')
-    else window.location.href = url
+    if (mode === 'newTab') window.open(safeUrl, '_blank', 'noopener,noreferrer')
+    else window.location.href = safeUrl
   }
 
   private formatAddedAt(ts: number): string {
@@ -419,7 +420,7 @@ export class ReadLaterWidget {
   }
 
   private static isSafeUrl(url: string): boolean {
-    return sanitizeHref(url) !== '#'
+    return validateUrl(url) !== null
   }
 
   private static async retryTabOperation<T>(fn: () => Promise<T>, maxRetries = 3, delay = 100): Promise<T> {

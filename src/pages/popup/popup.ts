@@ -150,7 +150,7 @@ async function showCurrentTab() {
       }
     }
 
-    if (tab.favIconUrl) {
+    if (tab.favIconUrl && /^(https?:|chrome:|chrome-extension:)/i.test(tab.favIconUrl)) {
       tabFavicon.src = tab.favIconUrl
       tabFavicon.onerror = () => {
         tabFavicon.style.display = 'none'

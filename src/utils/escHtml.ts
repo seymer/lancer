@@ -20,8 +20,21 @@ export function escAttr(str: string): string {
 
 /** Sanitize URL for use in href: only allow http(s) and same-origin paths */
 export function sanitizeHref(url: string): string {
-  const trimmed = url.trim()
-  if (/^https?:\/\//i.test(trimmed)) return escHtml(trimmed)
-  if ((trimmed.startsWith('/') && !trimmed.startsWith('//')) || trimmed.startsWith('#')) return escHtml(trimmed)
+  // Strip NULL bytes and control characters to prevent scheme-bypass tricks
+  const cleaned = url.replace(/[\x00-\x1f\x7f]/g, '').trim()
+  if (/^https?:\/\//i.test(cleaned)) return escHtml(cleaned)
+  if ((cleaned.startsWith('/') && !cleaned.startsWith('//')) || cleaned.startsWith('#')) return escHtml(cleaned)
   return '#'
+}
+
+/**
+ * Validate a URL for programmatic navigation (window.open, location.href).
+ * Returns the cleaned URL string if safe, or null if rejected.
+ * Unlike sanitizeHref(), this does NOT HTML-escape the result.
+ */
+export function validateUrl(url: string): string | null {
+  const cleaned = url.replace(/[\x00-\x1f\x7f]/g, '').trim()
+  if (/^https?:\/\//i.test(cleaned)) return cleaned
+  if ((cleaned.startsWith('/') && !cleaned.startsWith('//')) || cleaned.startsWith('#')) return cleaned
+  return null
 }

@@ -83,6 +83,8 @@ export class QuickLinkModal {
       icon: icon.replace(/^ri-/, ''),
       favorite: false,
     }
+    // Final safety check: only allow http(s) URLs
+    if (!/^https?:\/\//i.test(link.url)) { urlEl.classList.add('shake'); setTimeout(() => urlEl.classList.remove('shake'), 400); return }
     this.close(link)
   }
 

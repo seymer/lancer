@@ -31,6 +31,8 @@ export class AddCardModal {
   /** Matched Remix icon (for dual preview) */
   private matchedRemixIcon: string | null = null
   private getSettings: () => AppSettings
+  /** Generation counter to cancel stale favicon probes */
+  private _faviconGeneration = 0
 
   constructor(getSettings: () => AppSettings) {
     this.getSettings = getSettings
@@ -206,13 +208,19 @@ export class AddCardModal {
       return
     }
     
+    // Increment generation to cancel any in-flight probes
+    const gen = ++this._faviconGeneration
+    
     const success = await new Promise<boolean>((resolve) => {
       const img = new Image()
       img.onload = () => resolve(true)
       img.onerror = () => resolve(false)
       img.src = faviconUrl
-      setTimeout(() => resolve(false), 3000)
+      setTimeout(() => { img.src = ''; resolve(false) }, 3000)
     })
+    
+    // Stale probe — a newer one has started, discard result
+    if (gen !== this._faviconGeneration) return
     
     if (success) {
       this.selectedFaviconSource = 'favicon_im'
@@ -432,6 +440,8 @@ export class AddCardModal {
 
     if (!name) { this.shake('cardNameInput'); return }
     if (!url) { this.shake('cardUrlInput'); return }
+    // Validate URL scheme (only allow http/https)
+    if (!/^https?:\/\//i.test(url)) { this.shake('cardUrlInput'); return }
 
     if (this.iconMode === 'auto') {
       const letter = name.charAt(0).toUpperCase() || '?'
