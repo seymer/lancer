@@ -38,6 +38,7 @@ function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): App
     worldClockViewMode: raw.worldClockViewMode === 'list' || raw.worldClockViewMode === 'grid' ? raw.worldClockViewMode : defaults.worldClockViewMode,
     countdowns: Array.isArray(raw.countdowns) ? raw.countdowns.filter(c => c && typeof c === 'object' && typeof c.id === 'string' && typeof c.name === 'string' && typeof c.date === 'string') : defaults.countdowns,
     countdownViewMode: raw.countdownViewMode === 'list' || raw.countdownViewMode === 'grid' ? raw.countdownViewMode : defaults.countdownViewMode,
+    countdownSortMode: raw.countdownSortMode === 'manual' || raw.countdownSortMode === 'date' ? raw.countdownSortMode : defaults.countdownSortMode,
   }
 }
 

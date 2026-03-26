@@ -28,6 +28,7 @@ const DEFAULT_SETTINGS = {
   worldClockViewMode: 'grid' as const,
   countdowns: [],
   countdownViewMode: 'grid' as const,
+  countdownSortMode: 'date' as const,
 }
 
 export function genId(prefix = 'i'): string {
@@ -219,8 +220,8 @@ export async function loadData(): Promise<AppData> {
     const settings = { ...DEFAULT_SETTINGS, ...parsed.settings }
     
     return {
-      ...getDefaultData(detectBrowserLocale()),
-      ...parsed,
+      version: parsed.version ?? '1.0.0',
+      groups: parsed.groups ?? [],
       settings,
     }
   } catch {

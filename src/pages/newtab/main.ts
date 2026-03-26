@@ -57,7 +57,10 @@ async function init(): Promise<void> {
   initSearch()
   initKeyboardShortcuts()
 
-  document.getElementById('settingsBtn')!.addEventListener('click', () => settingsPanel.toggle())
+  document.getElementById('settingsBtn')!.addEventListener('click', () => {
+    settingsPanel.refresh(appData.settings)
+    settingsPanel.toggle()
+  })
   document.getElementById('addGroupBtn')!.addEventListener('click', () => addGroup())
 
   applyTheme()
@@ -65,6 +68,7 @@ async function init(): Promise<void> {
 
   if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('lancerReopenSettings')) {
     try { sessionStorage.removeItem('lancerReopenSettings') } catch { /* ignore */ }
+    settingsPanel.refresh(appData.settings)
     settingsPanel.toggle()
   }
 }

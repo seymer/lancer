@@ -82,6 +82,7 @@ export interface AppSettings {
   worldClockViewMode?: 'grid' | 'list'
   countdowns: CountdownItem[]
   countdownViewMode?: 'grid' | 'list'
+  countdownSortMode?: 'date' | 'manual'
 }
 
 export interface AppData {

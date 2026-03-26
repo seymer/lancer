@@ -84,6 +84,7 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
     case 'countdown': return new CountdownWidget({
       countdowns: deps.getAppData().settings.countdowns,
       viewMode: deps.getAppData().settings.countdownViewMode || 'grid',
+      sortMode: deps.getAppData().settings.countdownSortMode || 'date',
       onAdd: () => countdownModal.open(),
       onEdit: (item) => countdownModal.open(item),
       onDelete: async (id) => {
@@ -121,14 +122,19 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
           mountSidebarWidgets()
         }
       },
-      onReorder: (countdowns) => {
-        const appData = deps.getAppData()
-        appData.settings.countdowns = countdowns
-        saveData(appData).catch(() => { })
-      },
       onViewModeChange: (mode) => {
         const appData = deps.getAppData()
         appData.settings.countdownViewMode = mode
+        saveData(appData).catch(() => { })
+      },
+      onSortModeChange: (mode) => {
+        const appData = deps.getAppData()
+        appData.settings.countdownSortMode = mode
+        saveData(appData).catch(() => { })
+      },
+      onReorder: (countdowns) => {
+        const appData = deps.getAppData()
+        appData.settings.countdowns = countdowns
         saveData(appData).catch(() => { })
       }
     })

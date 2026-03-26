@@ -5,24 +5,28 @@ import Sortable from 'sortablejs'
 export interface CountdownWidgetOptions {
   countdowns: CountdownItem[]
   viewMode: 'grid' | 'list'
+  sortMode: 'date' | 'manual'
   onAdd?: () => void
   onEdit?: (item: CountdownItem) => void
   onDelete?: (id: string) => void
   onClearExpired?: () => void
-  onReorder?: (items: CountdownItem[]) => void
   onViewModeChange?: (mode: 'grid' | 'list') => void
+  onSortModeChange?: (mode: 'date' | 'manual') => void
+  onReorder?: (items: CountdownItem[]) => void
 }
 
 export class CountdownWidget {
   private el!: HTMLElement
   private options: CountdownWidgetOptions
-  private sortable: Sortable | null = null
   private timer: ReturnType<typeof setInterval> | null = null
   private viewMode: 'grid' | 'list'
+  private sortMode: 'date' | 'manual'
+  private sortable: Sortable | null = null
 
   constructor(options: CountdownWidgetOptions) {
     this.options = options
     this.viewMode = options.viewMode
+    this.sortMode = options.sortMode || 'date'
     this.build()
     this.timer = setInterval(() => this.tick(), 60000 * 60)
   }
@@ -36,6 +40,9 @@ export class CountdownWidget {
     header.innerHTML = `
       <span class="widget-title">// ${t('countdownTitle')}</span>
       <div class="widget-header-actions">
+        <button type="button" class="widget-action" id="cdSortModeBtn" title="${this.sortMode === 'date' ? t('countdownSortModeDate') : t('countdownSortModeManual')}">
+          <i class="ri-${this.sortMode === 'date' ? 'calendar-line' : 'sort-desc'}"></i>
+        </button>
         <button type="button" class="widget-action" id="cdViewModeBtn" title="${t('countdownViewMode')}">
           <i class="ri-${this.viewMode === 'grid' ? 'list-check' : 'layout-grid-line'}"></i>
         </button>
@@ -52,6 +59,18 @@ export class CountdownWidget {
         this.options.onViewModeChange!(this.viewMode)
         const icon = viewModeBtn.querySelector('i')!
         icon.className = `ri-${this.viewMode === 'grid' ? 'list-check' : 'layout-grid-line'}`
+        this.render()
+      })
+    }
+
+    const sortModeBtn = header.querySelector('#cdSortModeBtn')
+    if (sortModeBtn && this.options.onSortModeChange) {
+      sortModeBtn.addEventListener('click', () => {
+        this.sortMode = this.sortMode === 'date' ? 'manual' : 'date'
+        this.options.onSortModeChange!(this.sortMode)
+        const icon = sortModeBtn.querySelector('i')!
+        icon.className = `ri-${this.sortMode === 'date' ? 'calendar-line' : 'sort-desc'}`
+        sortModeBtn.setAttribute('title', this.sortMode === 'date' ? t('countdownSortModeDate') : t('countdownSortModeManual'))
         this.render()
       })
     }
@@ -77,7 +96,7 @@ export class CountdownWidget {
   private render(): void {
     const container = this.el.querySelector('#countdownContainer') as HTMLElement
     container.className = this.viewMode === 'grid' ? 'countdown-grid' : 'countdown-list'
-    
+
     if (this.sortable) {
       this.sortable.destroy()
       this.sortable = null
@@ -88,15 +107,18 @@ export class CountdownWidget {
       return
     }
 
-    const sorted = [...this.options.countdowns].sort((a, b) => {
-      const da = this.calculateDays(a.date)
-      const db = this.calculateDays(b.date)
-      const fa = da >= 0 ? da : 1e9 + Math.abs(da)
-      const fb = db >= 0 ? db : 1e9 + Math.abs(db)
-      return fa - fb
-    })
+    let renderedItems = this.options.countdowns
+    if (this.sortMode === 'date') {
+      renderedItems = [...this.options.countdowns].sort((a, b) => {
+        const da = this.calculateDays(a.date)
+        const db = this.calculateDays(b.date)
+        const fa = da >= 0 ? da : 1e9 + Math.abs(da)
+        const fb = db >= 0 ? db : 1e9 + Math.abs(db)
+        return fa - fb
+      })
+    }
 
-    container.innerHTML = sorted.map(item => {
+    container.innerHTML = renderedItems.map(item => {
       const days = this.calculateDays(item.date)
       const isPast = days < 0
       const isToday = days === 0
@@ -144,7 +166,7 @@ export class CountdownWidget {
       })
     })
 
-    if (this.options.onReorder) {
+    if (this.sortMode === 'manual' && this.options.onReorder) {
       this.sortable = Sortable.create(container, {
         animation: 150,
         forceFallback: true,

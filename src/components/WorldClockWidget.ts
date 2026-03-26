@@ -90,6 +90,8 @@ export class WorldClockWidget {
                 btn.addEventListener('click', (e) => {
                     e.stopPropagation()
                     const tzId = (btn as HTMLElement).dataset.tzId!
+                    // Synchronize internal state BEFORE notifying parent
+                    this.options.clocks = this.options.clocks.filter(c => c.id !== tzId)
                     this.options.onDelete!(tzId)
                 })
             })
