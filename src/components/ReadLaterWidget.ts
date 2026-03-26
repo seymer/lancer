@@ -419,10 +419,6 @@ export class ReadLaterWidget {
     return li
   }
 
-  private static isSafeUrl(url: string): boolean {
-    return validateUrl(url) !== null
-  }
-
   private static async retryTabOperation<T>(fn: () => Promise<T>, maxRetries = 3, delay = 100): Promise<T> {
     for (let i = 0; i < maxRetries; i++) {
       try {
@@ -440,7 +436,7 @@ export class ReadLaterWidget {
   }
 
   private async openUrls(urls: string[]): Promise<void> {
-    const safe = urls.filter(u => ReadLaterWidget.isSafeUrl(u))
+    const safe = urls.map(u => validateUrl(u)).filter((u): u is string => u !== null)
     if (typeof chrome !== 'undefined' && chrome.tabs) {
       await ReadLaterWidget.retryTabOperation(() => Promise.all(safe.map(url => chrome.tabs.create({ url, active: false }))))
     } else {
