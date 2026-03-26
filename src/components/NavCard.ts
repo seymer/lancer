@@ -117,7 +117,7 @@ export function createNavCard(
 
   const iconEl = document.createElement('div')
   iconEl.className = 'card-icon'
-  renderIconEl(iconEl, item.icon, item.faviconSource ?? settings.faviconSource, item.url, {
+  renderIconEl(iconEl, item.icon, item.faviconSource ?? 'favicon_im', item.url, {
     noBackground: true,
     iconStyle: settings.iconStyle ?? 'line',
     fallbackLetter: item.name.trim().charAt(0).toUpperCase() || '?',

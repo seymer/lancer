@@ -15,7 +15,6 @@ const VALID_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'd
 function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): AppSettings {
   return {
     searchEngine: typeof raw.searchEngine === 'string' && /^https?:\/\//i.test(raw.searchEngine) ? raw.searchEngine : defaults.searchEngine,
-    faviconSource: VALID_FAVICON_SOURCES.includes(raw.faviconSource as FaviconSource) ? raw.faviconSource as FaviconSource : defaults.faviconSource,
     theme: VALID_THEMES.includes(raw.theme as 'dark' | 'light' | 'auto') ? raw.theme as 'dark' | 'light' | 'auto' : defaults.theme,
     gridBg: typeof raw.gridBg === 'boolean' ? raw.gridBg : defaults.gridBg,
     cardSize: VALID_CARD_SIZES.includes(raw.cardSize as CardSize) ? raw.cardSize as CardSize : defaults.cardSize,

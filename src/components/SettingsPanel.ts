@@ -243,6 +243,7 @@ export class SettingsPanel {
         this.cbs.onSettingsChange(this.settings)
       })
     })
+
     panel.querySelectorAll<HTMLButtonElement>('.card-size-btn[data-open-link]').forEach(btn => {
       btn.addEventListener('click', () => {
         panel.querySelectorAll('.card-size-btn[data-open-link]').forEach(b => b.classList.remove('active'))

@@ -62,8 +62,6 @@ export interface CountdownItem {
 
 export interface AppSettings {
   searchEngine: string
-  /** Card favicon source (user can switch) */
-  faviconSource: FaviconSource
   theme: 'dark' | 'light' | 'auto'
   gridBg: boolean
   cardSize: CardSize

@@ -301,46 +301,35 @@ async function saveAll() {
     ...data.groups.flatMap(g => g.items.map(x => x.url)),
   ])
   const toSave = valid.filter(tab => !existingUrls.has(tab.url!))
-  // 对当前 tabs 也去重（相同 URL 只保存一个）
   const seenUrls = new Set<string>()
   const dedupedToSave = toSave.filter(tab => {
     if (seenUrls.has(tab.url!)) return false
     seenUrls.add(tab.url!)
     return true
   })
-  if (dedupedToSave.length === 0) {
-    const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
-    const newtabTabs = tabs.filter(tab => tab.url?.startsWith(newtabUrl))
-    const idsToClose = tabs
-      .filter(tab => tab.url && !isBlockedUrl(tab.url) && !tab.url.startsWith(newtabUrl))
-      .map(tab => tab.id)
-      .filter((id): id is number => id != null)
-    if (newtabTabs.length === 0) await retryTabOperation(() => chrome.tabs.create({ url: newtabUrl }))
-    if (idsToClose.length > 0) await retryTabOperation(() => chrome.tabs.remove(idsToClose))
-    window.close()
-    return
-  }
-
-  const group: ReadLaterGroup = {
-    id: genId(),
-    addedAt: Date.now(),
-    items: dedupedToSave.map(tab => ({
-      id: genId(),
-      url: tab.url!,
-      title: tab.title || tab.url!,
-    })),
-  }
-  data.groups.push(group)
 
   const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
   const newtabTabs = tabs.filter(tab => tab.url?.startsWith(newtabUrl))
-  const idsToClose = toSave.map(tab => tab.id).filter((id): id is number => id != null)
+  const keepNewtabId = newtabTabs.length > 0 ? newtabTabs[0].id : null
+  
+  const idsToClose = tabs
+    .filter(tab => tab.id !== keepNewtabId && tab.url && !isBlockedUrl(tab.url))
+    .map(tab => tab.id)
+    .filter((id): id is number => id != null)
 
-  // save + open newtab in parallel, then close tabs
-  await Promise.all([
-    saveReadLaterData(data),
-    newtabTabs.length === 0 ? retryTabOperation(() => chrome.tabs.create({ url: newtabUrl })) : Promise.resolve(),
-  ])
+  if (dedupedToSave.length > 0) {
+    const group: ReadLaterGroup = {
+      id: genId(),
+      addedAt: Date.now(),
+      items: dedupedToSave.map(tab => ({
+        id: genId(),
+        url: tab.url!,
+        title: tab.title || tab.url!,
+      })),
+    }
+    data.groups.push(group)
+    await saveReadLaterData(data)
+  }
 
   btnAll.classList.add('is-success')
   const icon = btnAll.querySelector('i')!
@@ -350,6 +339,9 @@ async function saveAll() {
 
   if (idsToClose.length > 0) {
     await retryTabOperation(() => chrome.tabs.remove(idsToClose))
+  }
+  if (newtabTabs.length === 0) {
+    await retryTabOperation(() => chrome.tabs.create({ url: newtabUrl }))
   }
   window.close()
 }

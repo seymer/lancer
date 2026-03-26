@@ -32,7 +32,18 @@ export function getFaviconUrl(
   domainOverride?: string,
 ): string | null {
   try {
-    const hostname = domainOverride?.trim() || new URL(url).hostname
+    let hostname: string
+    if (domainOverride?.trim()) {
+      // Extract hostname from domainOverride (support both domain and full URL)
+      try {
+        hostname = new URL(domainOverride.trim().startsWith('http') ? domainOverride.trim() : `https://${domainOverride.trim()}`).hostname
+      } catch {
+        hostname = domainOverride.trim()
+      }
+    } else {
+      hostname = new URL(url).hostname
+    }
+    
     const intranet = isIntranetHost(hostname)
     const enc = encodeURIComponent(hostname)
     switch (source) {
@@ -47,10 +58,10 @@ export function getFaviconUrl(
         return `https://www.google.com/s2/favicons?domain=${enc}&sz=64`
       case 'favicon_is':
         if (intranet) return null
-        return `https://favicon.is/${enc}?larger=true`
+        return `https://favicon.is/${enc}`
       case 'favicon_im':
         if (intranet) return null
-        return `https://favicon.im/${enc}?larger=true`
+        return `https://favicon.im/${enc}`
       default:
         return null
     }

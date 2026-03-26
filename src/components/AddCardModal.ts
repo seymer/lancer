@@ -34,7 +34,7 @@ export class AddCardModal {
 
   constructor(getSettings: () => AppSettings) {
     this.getSettings = getSettings
-    this.selectedFaviconSource = getSettings().faviconSource
+    this.selectedFaviconSource = 'favicon_im'
     this.el = this.build()
     document.body.appendChild(this.el)
   }
@@ -54,6 +54,10 @@ export class AddCardModal {
         <div class="form-row">
           <label class="form-label" for="cardUrlInput">${t('urlLabel')}</label>
           <input class="form-input" id="cardUrlInput" placeholder="${t('urlPlaceholder')}" autocomplete="off">
+        </div>
+        <div class="form-row">
+          <label class="form-label" for="cardFaviconDomainInput">${t('faviconDomainLabel')}</label>
+          <input class="form-input" id="cardFaviconDomainInput" placeholder="${t('faviconDomainPlaceholder')}" autocomplete="off">
         </div>
         <div class="form-row">
           <label class="form-label" for="cardDescInput">${t('descLabel')}</label>
@@ -135,6 +139,11 @@ export class AddCardModal {
       this.tryAutoFetchFavicon(overlay)
     })
 
+    // Auto-fetch favicon when domain override changes
+    overlay.querySelector('#cardFaviconDomainInput')!.addEventListener('input', () => {
+      this.tryAutoFetchFavicon(overlay)
+    })
+
     return overlay
   }
 
@@ -176,11 +185,13 @@ export class AddCardModal {
 
   private async tryAutoFetchFavicon(container: ParentNode): Promise<void> {
     const urlInput = container.querySelector<HTMLInputElement>('#cardUrlInput')
+    const domainInput = container.querySelector<HTMLInputElement>('#cardFaviconDomainInput')
     const nameInput = container.querySelector<HTMLInputElement>('#cardNameInput')
     
     if (!urlInput || !nameInput) return
     
     const url = urlInput.value.trim()
+    const domainOverride = domainInput?.value.trim() || undefined
     
     if (!url) {
       this.loadedFaviconUrl = null
@@ -188,36 +199,32 @@ export class AddCardModal {
       return
     }
     
-    // Try multiple favicon sources in order (most reliable first)
-    const sources: FaviconSource[] = ['favicon_is', 'favicon_im', 'iconhorse', 'google_www', 'google_s2']
-    
-    for (const source of sources) {
-      const faviconUrl = getFaviconUrl(url, source)
-      if (!faviconUrl) continue
-      
-      const success = await new Promise<boolean>((resolve) => {
-        const img = new Image()
-        img.onload = () => resolve(true)
-        img.onerror = () => resolve(false)
-        img.src = faviconUrl
-        setTimeout(() => resolve(false), 3000) // 3s timeout
-      })
-      
-      if (success) {
-        this.selectedFaviconSource = source
-        this.loadedFaviconUrl = faviconUrl
-        // If no Remix icon matched, auto-select favicon
-        if (!this.matchedRemixIcon) {
-          this.iconMode = 'auto'
-        }
-        this.updateDualPreview()
-        return
-      }
+    const faviconUrl = getFaviconUrl(url, 'favicon_im', domainOverride)
+    if (!faviconUrl) {
+      this.loadedFaviconUrl = null
+      this.updateDualPreview()
+      return
     }
     
-    // All sources failed
-    this.loadedFaviconUrl = null
-    this.updateDualPreview()
+    const success = await new Promise<boolean>((resolve) => {
+      const img = new Image()
+      img.onload = () => resolve(true)
+      img.onerror = () => resolve(false)
+      img.src = faviconUrl
+      setTimeout(() => resolve(false), 3000)
+    })
+    
+    if (success) {
+      this.selectedFaviconSource = 'favicon_im'
+      this.loadedFaviconUrl = faviconUrl
+      if (!this.matchedRemixIcon) {
+        this.iconMode = 'auto'
+      }
+      this.updateDualPreview()
+    } else {
+      this.loadedFaviconUrl = null
+      this.updateDualPreview()
+    }
   }
 
   private getSelectedRemixIcon(): string {
@@ -386,16 +393,18 @@ export class AddCardModal {
 
     const nameInput = this.el.querySelector<HTMLInputElement>('#cardNameInput')!
     const urlInput = this.el.querySelector<HTMLInputElement>('#cardUrlInput')!
+    const domainInput = this.el.querySelector<HTMLInputElement>('#cardFaviconDomainInput')!
     const descInput = this.el.querySelector<HTMLInputElement>('#cardDescInput')!
 
     nameInput.value = prefill?.name ?? ''
     urlInput.value = prefill?.url ?? ''
+    domainInput.value = prefill?.faviconDomain ?? ''
     descInput.value = prefill?.desc ?? ''
     ;(this.el.querySelector('#iconSearchInput') as HTMLInputElement).value = ''
 
     const isAuto = prefill?.icon?.type === 'auto'
     this.iconMode = isAuto ? 'auto' : 'remix'
-    this.selectedFaviconSource = (prefill?.faviconSource ?? this.getSettings().faviconSource)
+    this.selectedFaviconSource = prefill?.faviconSource ?? 'favicon_im'
     this.loadedFaviconUrl = null
     this.matchedRemixIcon = null
     const style: IconStyle = this.getSettings().iconStyle ?? 'line'
@@ -418,6 +427,7 @@ export class AddCardModal {
   private save(): void {
     const name = this.el.querySelector<HTMLInputElement>('#cardNameInput')!.value.trim()
     const url = this.el.querySelector<HTMLInputElement>('#cardUrlInput')!.value.trim()
+    const faviconDomain = this.el.querySelector<HTMLInputElement>('#cardFaviconDomainInput')!.value.trim()
     const desc = this.el.querySelector<HTMLInputElement>('#cardDescInput')!.value.trim()
 
     if (!name) { this.shake('cardNameInput'); return }
@@ -429,6 +439,7 @@ export class AddCardModal {
         name, url, desc,
         icon: { type: 'auto', value: letter, color: randomColor() },
         faviconSource: this.selectedFaviconSource,
+        faviconDomain: faviconDomain || undefined,
       })
       return
     }
@@ -436,6 +447,8 @@ export class AddCardModal {
     this.close({
       name, url, desc,
       icon: { type: 'remix', value: iconClass, color: randomColor() },
+      faviconSource: this.selectedFaviconSource,
+      faviconDomain: faviconDomain || undefined,
     })
   }
 
