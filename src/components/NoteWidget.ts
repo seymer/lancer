@@ -52,12 +52,15 @@ export class NoteWidget {
       const item = document.createElement('div')
       item.className = 'note-item'
       item.dataset.idx = String(i)
-      item.innerHTML = `
-        <div class="note-checkbox${note.done ? ' done' : ''}" data-idx="${i}"></div>
-        <span class="note-text${note.done ? ' done' : ''}">${escHtml(note.text)}</span>
-        <span class="note-del" data-idx="${i}" role="button" tabindex="0"><i class="ri-close-line" aria-hidden="true"></i></span>
-      `
-      item.querySelector('.note-checkbox')!.addEventListener('click', () => this.toggle(i))
+      const isQuote = note.text.startsWith('> ')
+      const displayText = isQuote ? note.text.slice(2) : note.text
+      item.innerHTML = isQuote
+        ? `<blockquote class="note-blockquote${note.done ? ' done' : ''}">${escHtml(displayText)}</blockquote>
+           <span class="note-del" data-idx="${i}" role="button" tabindex="0"><i class="ri-close-line" aria-hidden="true"></i></span>`
+        : `<div class="note-checkbox${note.done ? ' done' : ''}" data-idx="${i}"></div>
+           <span class="note-text${note.done ? ' done' : ''}">${escHtml(displayText)}</span>
+           <span class="note-del" data-idx="${i}" role="button" tabindex="0"><i class="ri-close-line" aria-hidden="true"></i></span>`
+      item.querySelector('.note-checkbox')?.addEventListener('click', () => this.toggle(i))
       item.querySelector('.note-del')!.addEventListener('click', () => this.delete(i))
       container.appendChild(item)
     })
