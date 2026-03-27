@@ -1,4 +1,4 @@
-import type { AppData, NavGroup, NoteItem, QuickLink, QuickLinksMode, ReadLaterData, SidebarWidgetId } from '../types'
+import type { AppData, NavGroup, NoteItem, QuickLink, QuickLinksMode, ReadLaterData, SidebarWidgetId, Workspace, WorkspaceData } from '../types'
 import type { LocaleCode } from '../i18n'
 import { detectBrowserLocale } from '../i18n'
 
@@ -6,6 +6,9 @@ const DATA_KEY = 'lancer_data'
 const NOTES_KEY = 'lancer_notes'
 const QUICK_LINKS_KEY = 'lancer_quick_links'
 const READ_LATER_KEY = 'lancer_read_later'
+const WORKSPACES_KEY = 'lancer_workspaces'
+const CURRENT_WORKSPACE_KEY = 'lancer_current_workspace'
+const WORKSPACE_DATA_PREFIX = 'lancer_workspace_'
 
 const DEFAULT_SETTINGS = {
   searchEngine: 'https://www.google.com/search?q=',
@@ -329,4 +332,70 @@ export function subscribeReadLaterStorage(callback: () => void): () => void {
   }
   chrome.storage.onChanged.addListener(handler)
   return () => chrome.storage.onChanged.removeListener(handler)
+}
+
+// ============ Workspace Management ============
+
+export async function getWorkspaces(): Promise<Workspace[]> {
+  const raw = await chromeGet(WORKSPACES_KEY)
+  if (!raw) return []
+  try {
+    return JSON.parse(raw) as Workspace[]
+  } catch {
+    return []
+  }
+}
+
+export async function saveWorkspaces(workspaces: Workspace[]): Promise<void> {
+  await chromeSet(WORKSPACES_KEY, JSON.stringify(workspaces))
+}
+
+export async function getCurrentWorkspaceId(): Promise<string | null> {
+  return await chromeGet(CURRENT_WORKSPACE_KEY)
+}
+
+export async function setCurrentWorkspaceId(id: string): Promise<void> {
+  await chromeSet(CURRENT_WORKSPACE_KEY, id)
+}
+
+export async function loadWorkspaceData(workspaceId: string): Promise<WorkspaceData> {
+  const raw = await chromeGet(WORKSPACE_DATA_PREFIX + workspaceId)
+  if (!raw) return { groups: [] }
+  try {
+    const parsed = JSON.parse(raw) as WorkspaceData
+    return { groups: parsed.groups ?? [] }
+  } catch {
+    return { groups: [] }
+  }
+}
+
+export async function saveWorkspaceData(workspaceId: string, data: WorkspaceData): Promise<void> {
+  await chromeSet(WORKSPACE_DATA_PREFIX + workspaceId, JSON.stringify(data))
+}
+
+export async function deleteWorkspaceData(workspaceId: string): Promise<void> {
+  if (typeof chrome !== 'undefined' && chrome.storage) {
+    return new Promise(resolve => {
+      chrome.storage.local.remove(WORKSPACE_DATA_PREFIX + workspaceId, resolve)
+    })
+  }
+  localStorage.removeItem(WORKSPACE_DATA_PREFIX + workspaceId)
+}
+
+/** Migrate existing data to default workspace */
+export async function migrateToWorkspaces(): Promise<void> {
+  const workspaces = await getWorkspaces()
+  if (workspaces.length > 0) return // Already migrated
+  
+  const oldData = await loadData()
+  const defaultWorkspace: Workspace = {
+    id: genId('ws'),
+    name: 'Default',
+    icon: 'ri-home-line',
+    createdAt: Date.now()
+  }
+  
+  await saveWorkspaces([defaultWorkspace])
+  await setCurrentWorkspaceId(defaultWorkspace.id)
+  await saveWorkspaceData(defaultWorkspace.id, { groups: oldData.groups })
 }

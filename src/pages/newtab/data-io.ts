@@ -1,5 +1,5 @@
 import type { AppData, AppSettings, NavItem, FaviconSource, CardSize, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId } from '../../types'
-import { saveData, genId } from '../../store/storage'
+import { genId } from '../../store/storage'
 import { t } from '../../i18n'
 import { ImportModeModal } from '../../components/ImportModeModal'
 
@@ -92,6 +92,7 @@ export interface DataIODeps {
   importModeModal: ImportModeModal
   showToast: (msg: string) => void
   onDataChanged: () => void
+  saveCurrentWorkspace: () => Promise<void>
 }
 
 export async function exportData(deps: DataIODeps): Promise<void> {
@@ -167,7 +168,7 @@ export async function importData(deps: DataIODeps): Promise<void> {
       }
 
       deps.setAppData(newData)
-      await saveData(newData)
+      await deps.saveCurrentWorkspace()
       deps.onDataChanged()
       deps.showToast(t('toastImported'))
     } catch {

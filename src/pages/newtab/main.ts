@@ -1,4 +1,4 @@
-import { loadData, saveData, getPresetGroups, genId } from '../../store/storage'
+import { loadData, saveData, getPresetGroups, genId, getWorkspaces, saveWorkspaces, getCurrentWorkspaceId, setCurrentWorkspaceId, loadWorkspaceData, saveWorkspaceData, deleteWorkspaceData, migrateToWorkspaces } from '../../store/storage'
 import { escHtml } from '../../utils/escHtml'
 import { initLocale, t, getLocale, resolveLocale } from '../../i18n'
 import { formatCalendarMini } from '../../utils/time'
@@ -10,30 +10,88 @@ import { ConfirmModal } from '../../components/ConfirmModal'
 import { GroupModal } from '../../components/GroupModal'
 import { ImportModeModal } from '../../components/ImportModeModal'
 import { SettingsPanel } from '../../components/SettingsPanel'
+import { WorkspaceSelector } from '../../components/WorkspaceSelector'
+import { WorkspaceModal } from '../../components/WorkspaceModal'
 import { renderQuickLinks } from '../../components/QuickLinks'
 import { initSidebar, mountSidebarWidgets } from './sidebar'
 import { exportData, importData } from './data-io'
-import type { AppData, NavItem, NavGroup } from '../../types'
+import type { AppData, NavItem, NavGroup, Workspace } from '../../types'
 import Sortable from 'sortablejs'
 
 let appData: AppData
+let workspaces: Workspace[] = []
+let currentWorkspaceId: string = ''
 let modal: AddCardModal
 let confirmModal: ConfirmModal
 let groupModal: GroupModal
 let importModeModal: ImportModeModal
 let settingsPanel: SettingsPanel
+let workspaceSelector: WorkspaceSelector | null = null
+let isInitializing = true
 
 // ── Boot ──────────────────────────────────────────────────────────
 
 async function init(): Promise<void> {
+  // Migrate old data to workspace structure
+  await migrateToWorkspaces()
+  
+  // Load workspaces
+  workspaces = await getWorkspaces()
+  
+  // Check URL hash for workspace
+  const hash = location.hash.slice(1) // Remove #
+  const hashWorkspaceId = hash.startsWith('ws-') ? hash.slice(3) : null
+  
+  // Determine current workspace
+  if (hashWorkspaceId && workspaces.some(w => w.id === hashWorkspaceId)) {
+    currentWorkspaceId = hashWorkspaceId
+  } else {
+    currentWorkspaceId = await getCurrentWorkspaceId() || workspaces[0]?.id || ''
+  }
+  
+  // Set initial hash
+  if (!hash && currentWorkspaceId) {
+    if (workspaces.length > 1) {
+      // Create full history stack
+      const currentIdx = workspaces.findIndex(w => w.id === currentWorkspaceId)
+      
+      // Build history from start to end
+      history.replaceState(null, '', `#ws-${workspaces[0].id}`)
+      for (let i = 1; i < workspaces.length; i++) {
+        history.pushState(null, '', `#ws-${workspaces[i].id}`)
+      }
+      
+      // Navigate to current position
+      if (currentIdx > 0) {
+        history.go(currentIdx - (workspaces.length - 1))
+      }
+    } else {
+      history.replaceState(null, '', `#ws-${currentWorkspaceId}`)
+    }
+  }
+  
+  // Mark initialization complete after history navigation settles
+  setTimeout(() => {
+    isInitializing = false
+  }, 200)
+  
+  // Load global settings
   const loadedData = await loadData()
   appData = loadedData
+  
+  // Load current workspace data
+  if (currentWorkspaceId) {
+    const wsData = await loadWorkspaceData(currentWorkspaceId)
+    appData.groups = wsData.groups
+  }
+  
   initLocale(appData.settings.language ?? 'auto')
   updateUILocale()
   updateDateMini()
   setInterval(updateDateMini, 60000)
 
   renderQuickLinksBar()
+  renderWorkspaceSelector()
 
   modal = new AddCardModal(() => appData.settings)
   confirmModal = new ConfirmModal()
@@ -56,6 +114,7 @@ async function init(): Promise<void> {
 
   initSearch()
   initKeyboardShortcuts()
+  initWorkspaceHistory()
 
   document.getElementById('settingsBtn')!.addEventListener('click', () => {
     settingsPanel.refresh(appData.settings)
@@ -75,6 +134,172 @@ async function init(): Promise<void> {
 
 init().catch(console.error)
 
+// ── Workspace ─────────────────────────────────────────────────────
+
+function renderWorkspaceSelector(): void {
+  const container = document.getElementById('workspaceContainer')
+  if (!container) return
+  
+  if (workspaceSelector) {
+    workspaceSelector.update(workspaces, currentWorkspaceId)
+  } else {
+    workspaceSelector = new WorkspaceSelector({
+      workspaces,
+      currentId: currentWorkspaceId,
+      onSwitch: switchWorkspace,
+      onCreate: createWorkspace,
+      onManage: manageWorkspaces,
+    })
+    container.appendChild(workspaceSelector.getElement())
+  }
+  
+  renderWorkspaceIndicator()
+}
+
+function renderWorkspaceIndicator(): void {
+  const indicator = document.getElementById('workspaceIndicator')
+  if (!indicator) return
+  
+  indicator.innerHTML = workspaces.map(ws => {
+    const isActive = ws.id === currentWorkspaceId
+    const iconDisplay = ws.icon?.startsWith('ri-') ? ws.icon.replace('ri-', '').replace('-line', '').replace('-fill', '') : ws.icon || 'folder'
+    return `<button class="ws-dot ${isActive ? 'active' : ''}" data-id="${ws.id}" title="${iconDisplay} - ${ws.name}"></button>`
+  }).join('')
+  
+  indicator.querySelectorAll('.ws-dot').forEach(dot => {
+    dot.addEventListener('click', () => {
+      const id = (dot as HTMLElement).dataset.id!
+      switchWorkspace(id)
+    })
+  })
+}
+
+async function switchWorkspace(id: string): Promise<void> {
+  if (id === currentWorkspaceId) return
+  
+  // Add transition class
+  const groupsArea = document.getElementById('groupsArea')
+  if (groupsArea) {
+    groupsArea.style.opacity = '0'
+    groupsArea.style.transform = 'translateX(-20px)'
+  }
+  
+  // Save current workspace data
+  await saveWorkspaceData(currentWorkspaceId, { groups: appData.groups })
+  
+  // Load new workspace data
+  currentWorkspaceId = id
+  await setCurrentWorkspaceId(id)
+  const wsData = await loadWorkspaceData(id)
+  appData.groups = wsData.groups
+  
+  // Update URL hash (creates history entry)
+  history.pushState(null, '', `#ws-${id}`)
+  
+  // Re-render
+  renderGroups()
+  renderWorkspaceSelector()
+  
+  // Fade in
+  if (groupsArea) {
+    setTimeout(() => {
+      groupsArea.style.opacity = '1'
+      groupsArea.style.transform = 'translateX(0)'
+    }, 50)
+  }
+}
+
+function createWorkspace(): void {
+  const modal = new WorkspaceModal({
+    mode: 'create',
+    workspaces,
+    currentId: currentWorkspaceId,
+    onSave: async (workspace) => {
+      workspaces.push(workspace)
+      await saveWorkspaces(workspaces)
+      await saveWorkspaceData(workspace.id, { groups: [] })
+      await switchWorkspace(workspace.id)
+    }
+  })
+  modal.show()
+}
+
+function manageWorkspaces(): void {
+  const modal = new WorkspaceModal({
+    mode: 'manage',
+    workspaces,
+    currentId: currentWorkspaceId,
+    onDelete: async (id) => {
+      if (workspaces.length === 1) return
+      workspaces = workspaces.filter(w => w.id !== id)
+      await saveWorkspaces(workspaces)
+      await deleteWorkspaceData(id)
+      if (id === currentWorkspaceId) {
+        await switchWorkspace(workspaces[0].id)
+      }
+    },
+    onRename: async (id, name, icon) => {
+      const ws = workspaces.find(w => w.id === id)
+      if (!ws) return
+      ws.name = name
+      ws.icon = icon
+      await saveWorkspaces(workspaces)
+      renderWorkspaceSelector()
+    }
+  })
+  modal.show()
+}
+
+function switchToPreviousWorkspace(): void {
+  if (workspaces.length <= 1) return
+  const idx = workspaces.findIndex(w => w.id === currentWorkspaceId)
+  if (idx <= 0) return
+  switchWorkspace(workspaces[idx - 1].id)
+}
+
+function switchToNextWorkspace(): void {
+  if (workspaces.length <= 1) return
+  const idx = workspaces.findIndex(w => w.id === currentWorkspaceId)
+  if (idx === -1 || idx >= workspaces.length - 1) return
+  switchWorkspace(workspaces[idx + 1].id)
+}
+
+function initWorkspaceHistory(): void {
+  window.addEventListener('hashchange', async () => {
+    if (isInitializing) return
+    
+    const hash = location.hash.slice(1)
+    if (!hash.startsWith('ws-')) return
+    
+    const targetId = hash.slice(3)
+    if (!workspaces.some(w => w.id === targetId)) return
+    if (targetId === currentWorkspaceId) return
+    
+    // Load workspace without creating new history entry
+    const groupsArea = document.getElementById('groupsArea')
+    if (groupsArea) {
+      groupsArea.style.opacity = '0'
+      groupsArea.style.transform = 'translateX(-20px)'
+    }
+    
+    await saveWorkspaceData(currentWorkspaceId, { groups: appData.groups })
+    currentWorkspaceId = targetId
+    await setCurrentWorkspaceId(targetId)
+    const wsData = await loadWorkspaceData(targetId)
+    appData.groups = wsData.groups
+    
+    renderGroups()
+    renderWorkspaceSelector()
+    
+    if (groupsArea) {
+      setTimeout(() => {
+        groupsArea.style.opacity = '1'
+        groupsArea.style.transform = 'translateX(0)'
+      }, 50)
+    }
+  })
+}
+
 // ── Settings ──────────────────────────────────────────────────────
 
 async function handleSettingsChange(settings: typeof appData.settings): Promise<void> {
@@ -85,7 +310,7 @@ async function handleSettingsChange(settings: typeof appData.settings): Promise<
     sidebarOrder: [...(settings.sidebarOrder ?? appData.settings.sidebarOrder)],
     sidebarHidden: [...(settings.sidebarHidden ?? [])],
   }
-  await saveData(appData)
+  await saveData(appData) // Only save global settings
 
   if (langChanged) {
     initLocale(settings.language ?? 'auto')
@@ -121,10 +346,15 @@ async function restoreFromPreset(): Promise<void> {
   })
   if (!ok) return
   appData.groups = presetGroups
-  await saveData(appData)
+  await saveCurrentWorkspace()
   renderGroups()
   showToast(t('restorePresetToast'))
   settingsPanel.toggle()
+}
+
+async function saveCurrentWorkspace(): Promise<void> {
+  await saveWorkspaceData(currentWorkspaceId, { groups: appData.groups })
+  await saveData(appData) // Save global settings
 }
 
 // ── Search ────────────────────────────────────────────────────────
@@ -163,6 +393,20 @@ function initKeyboardShortcuts(): void {
   document.addEventListener('keydown', e => {
     const tag = (document.activeElement as HTMLElement).tagName
     const el = e.target as HTMLElement
+
+    // Workspace navigation: Alt + Arrow Left/Right
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        switchToPreviousWorkspace()
+        return
+      }
+      if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        switchToNextWorkspace()
+        return
+      }
+    }
 
     // Focus search
     if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
@@ -229,7 +473,7 @@ async function cardDeleteCallback(item: NavItem): Promise<void> {
     if (g.items.some(x => x.id === item.id)) affectedGroupId = g.id
     g.items = g.items.filter(x => x.id !== item.id)
   })
-  await saveData(appData)
+  await saveCurrentWorkspace()
   if (affectedGroupId) {
     const group = appData.groups.find(g => g.id === affectedGroupId)
     if (!group || !refreshGroupBlock(group, appData.settings, groupBlockCallbacks())) renderGroups()
@@ -274,7 +518,7 @@ function toggleGroupCollapse(groupId: string): void {
   const g = appData.groups.find(x => x.id === groupId)
   if (!g) return
   g.collapsed = !g.collapsed
-  saveData(appData).catch(() => { /* storage write failed silently */ })
+  saveCurrentWorkspace().catch(() => { /* storage write failed silently */ })
   const block = document.querySelector(`[data-group-id="${CSS.escape(groupId)}"]`)
   if (!block) return
   block.querySelector('.group-collapse-btn')?.classList.toggle('collapsed', g.collapsed)
@@ -332,7 +576,7 @@ async function openAddCardModal(groupId: string): Promise<void> {
     faviconDomain: result.faviconDomain,
     createdAt: Date.now(),
   })
-  await saveData(appData)
+  await saveCurrentWorkspace()
   if (!refreshGroupBlock(group, appData.settings, groupBlockCallbacks())) renderGroups()
   showToast(t('toastCardAdded', { name: result.name }))
 }
@@ -345,7 +589,7 @@ async function openEditCardModal(item: NavItem): Promise<void> {
     const idx = g.items.findIndex(x => x.id === item.id)
     if (idx !== -1) { g.items[idx] = { ...g.items[idx], ...result }; affectedGroupId = g.id }
   })
-  await saveData(appData)
+  await saveCurrentWorkspace()
   if (affectedGroupId) {
     const group = appData.groups.find(g => g.id === affectedGroupId)
     if (!group || !refreshGroupBlock(group, appData.settings, groupBlockCallbacks())) renderGroups()
@@ -364,7 +608,7 @@ async function addGroup(): Promise<void> {
   const newGroup: NavGroup = { id: genId('g'), name, collapsed: false, order: maxOrder + 1, items: [] }
   appData.groups.push(newGroup)
   appData.groups.sort((a, b) => a.order - b.order)
-  await saveData(appData)
+  await saveCurrentWorkspace()
   renderGroups()
   showToast(t('toastGroupCreated', { name }))
 }
@@ -375,7 +619,7 @@ async function renameGroup(groupId: string): Promise<void> {
   const name = await groupModal.open('rename', group.name)
   if (!name) return
   group.name = name
-  await saveData(appData)
+  await saveCurrentWorkspace()
   // Only update the name text in DOM, no full re-render needed
   const block = document.querySelector(`[data-group-id="${CSS.escape(groupId)}"]`)
   const nameEl = block?.querySelector('.group-name')
@@ -398,7 +642,7 @@ async function deleteGroup(groupId: string): Promise<void> {
   })
   if (!ok) return
   appData.groups = appData.groups.filter(g => g.id !== groupId)
-  await saveData(appData)
+  await saveCurrentWorkspace()
   renderGroups()
   showToast(t('toastGroupDeleted', { name: group.name }))
 }
@@ -411,7 +655,7 @@ async function handleCardDrop(fromGroupId: string, itemId: string, toGroupId: st
   if (idx === -1) return
   const [item] = fromGroup.items.splice(idx, 1)
   toGroup.items.splice(Math.min(toIndex, toGroup.items.length), 0, item)
-  await saveData(appData)
+  await saveCurrentWorkspace()
 }
 
 async function handleGroupDrop(groupId: string, newIndex: number): Promise<void> {
@@ -420,7 +664,7 @@ async function handleGroupDrop(groupId: string, newIndex: number): Promise<void>
   const [group] = appData.groups.splice(oldIndex, 1)
   appData.groups.splice(newIndex, 0, group)
   appData.groups.forEach((g, i) => { g.order = i })
-  await saveData(appData)
+  await saveCurrentWorkspace()
 }
 
 // ── Utilities ─────────────────────────────────────────────────────
@@ -486,5 +730,6 @@ function dataIODeps() {
     importModeModal,
     showToast,
     onDataChanged: () => { renderGroups(); applyTheme(); settingsPanel.refresh(appData.settings) },
+    saveCurrentWorkspace,
   }
 }

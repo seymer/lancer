@@ -85,6 +85,17 @@ export interface AppSettings {
   countdownSortMode?: 'date' | 'manual'
 }
 
+export interface Workspace {
+  id: string
+  name: string
+  icon?: string  // emoji or remix icon class
+  createdAt: number
+}
+
+export interface WorkspaceData {
+  groups: NavGroup[]
+}
+
 export interface AppData {
   version: string
   groups: NavGroup[]
