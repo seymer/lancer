@@ -49,32 +49,6 @@ async function init(): Promise<void> {
     currentWorkspaceId = await getCurrentWorkspaceId() || workspaces[0]?.id || ''
   }
   
-  // Set initial hash
-  if (!hash && currentWorkspaceId) {
-    if (workspaces.length > 1) {
-      // Create full history stack
-      const currentIdx = workspaces.findIndex(w => w.id === currentWorkspaceId)
-      
-      // Build history from start to end
-      history.replaceState(null, '', `#ws-${workspaces[0].id}`)
-      for (let i = 1; i < workspaces.length; i++) {
-        history.pushState(null, '', `#ws-${workspaces[i].id}`)
-      }
-      
-      // Navigate to current position
-      if (currentIdx > 0) {
-        history.go(currentIdx - (workspaces.length - 1))
-      }
-    } else {
-      history.replaceState(null, '', `#ws-${currentWorkspaceId}`)
-    }
-  }
-  
-  // Mark initialization complete after history navigation settles
-  setTimeout(() => {
-    isInitializing = false
-  }, 200)
-  
   // Load global settings
   const loadedData = await loadData()
   appData = loadedData
@@ -84,6 +58,33 @@ async function init(): Promise<void> {
     const wsData = await loadWorkspaceData(currentWorkspaceId)
     appData.groups = wsData.groups
   }
+  
+  // Build history stack AFTER loading data
+  if (!hash && currentWorkspaceId && workspaces.length > 0) {
+    const currentIdx = workspaces.findIndex(w => w.id === currentWorkspaceId)
+    
+    // Replace current state with first workspace
+    history.replaceState(null, '', `#ws-${workspaces[0].id}`)
+    
+    // Push all subsequent workspaces to build history stack
+    for (let i = 1; i < workspaces.length; i++) {
+      history.pushState(null, '', `#ws-${workspaces[i].id}`)
+    }
+    
+    // If current workspace is not the last one, go back to it
+    if (currentIdx < workspaces.length - 1) {
+      const stepsBack = workspaces.length - 1 - currentIdx
+      history.go(-stepsBack)
+    }
+  } else if (!hash && currentWorkspaceId) {
+    // Single workspace or hash already set
+    history.replaceState(null, '', `#ws-${currentWorkspaceId}`)
+  }
+  
+  // Mark initialization complete after history navigation settles
+  setTimeout(() => {
+    isInitializing = false
+  }, 100)
   
   initLocale(appData.settings.language ?? 'auto')
   updateUILocale()
@@ -124,6 +125,9 @@ async function init(): Promise<void> {
 
   applyTheme()
   renderGroups()
+
+  // Auto-focus page to enable trackpad gestures immediately
+  document.body.focus()
 
   if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('lancerReopenSettings')) {
     try { sessionStorage.removeItem('lancerReopenSettings') } catch { /* ignore */ }
