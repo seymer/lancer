@@ -13,6 +13,7 @@ import { SettingsPanel } from '../../components/SettingsPanel'
 import { WorkspaceSelector } from '../../components/WorkspaceSelector'
 import { WorkspaceModal } from '../../components/WorkspaceModal'
 import { renderQuickLinks } from '../../components/QuickLinks'
+import { WorkspaceSwipeGesture } from '../../components/WorkspaceSwipeGesture'
 import { initSidebar, mountSidebarWidgets } from './sidebar'
 import { exportData, importData } from './data-io'
 import type { AppData, NavItem, NavGroup, Workspace } from '../../types'
@@ -27,6 +28,7 @@ let groupModal: GroupModal
 let importModeModal: ImportModeModal
 let settingsPanel: SettingsPanel
 let workspaceSelector: WorkspaceSelector | null = null
+let swipeGesture: WorkspaceSwipeGesture | null = null
 let isInitializing = true
 
 // ── Boot ──────────────────────────────────────────────────────────
@@ -59,32 +61,13 @@ async function init(): Promise<void> {
     appData.groups = wsData.groups
   }
   
-  // Build history stack AFTER loading data
-  if (!hash && currentWorkspaceId && workspaces.length > 0) {
-    const currentIdx = workspaces.findIndex(w => w.id === currentWorkspaceId)
-    
-    // Replace current state with first workspace
-    history.replaceState(null, '', `#ws-${workspaces[0].id}`)
-    
-    // Push all subsequent workspaces to build history stack
-    for (let i = 1; i < workspaces.length; i++) {
-      history.pushState(null, '', `#ws-${workspaces[i].id}`)
-    }
-    
-    // If current workspace is not the last one, go back to it
-    if (currentIdx < workspaces.length - 1) {
-      const stepsBack = workspaces.length - 1 - currentIdx
-      history.go(-stepsBack)
-    }
-  } else if (!hash && currentWorkspaceId) {
-    // Single workspace or hash already set
+  // Set URL hash to current workspace (simple approach - no history manipulation)
+  if (currentWorkspaceId) {
     history.replaceState(null, '', `#ws-${currentWorkspaceId}`)
   }
   
-  // Mark initialization complete after history navigation settles
-  setTimeout(() => {
-    isInitializing = false
-  }, 100)
+  // Mark initialization complete
+  isInitializing = false
   
   initLocale(appData.settings.language ?? 'auto')
   updateUILocale()
@@ -116,6 +99,7 @@ async function init(): Promise<void> {
   initSearch()
   initKeyboardShortcuts()
   initWorkspaceHistory()
+  initWorkspaceSwipeGesture()
 
   document.getElementById('settingsBtn')!.addEventListener('click', () => {
     settingsPanel.refresh(appData.settings)
@@ -301,6 +285,39 @@ function initWorkspaceHistory(): void {
         groupsArea.style.transform = 'translateX(0)'
       }, 50)
     }
+  })
+}
+
+function initWorkspaceSwipeGesture(): void {
+  if (swipeGesture) {
+    swipeGesture.destroy()
+  }
+  
+  swipeGesture = new WorkspaceSwipeGesture({
+    onSwipeLeft: () => {
+      // Swipe left = go to next workspace (reveal content on the right)
+      const idx = workspaces.findIndex(w => w.id === currentWorkspaceId)
+      if (idx === -1 || idx >= workspaces.length - 1 || workspaces.length <= 1) return false
+      switchWorkspace(workspaces[idx + 1].id)
+      return true
+    },
+    onSwipeRight: () => {
+      // Swipe right = go to previous workspace (reveal content on the left)
+      const idx = workspaces.findIndex(w => w.id === currentWorkspaceId)
+      if (idx <= 0 || workspaces.length <= 1) return false
+      switchWorkspace(workspaces[idx - 1].id)
+      return true
+    },
+    canSwipeLeft: () => {
+      if (workspaces.length <= 1) return false
+      const idx = workspaces.findIndex(w => w.id === currentWorkspaceId)
+      return idx !== -1 && idx < workspaces.length - 1
+    },
+    canSwipeRight: () => {
+      if (workspaces.length <= 1) return false
+      const idx = workspaces.findIndex(w => w.id === currentWorkspaceId)
+      return idx > 0
+    },
   })
 }
 
