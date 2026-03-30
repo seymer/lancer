@@ -6,6 +6,7 @@ interface WorkspaceModalOptions {
   mode: 'create' | 'manage'
   workspaces: Workspace[]
   currentId: string
+  getIconStyle?: () => 'line' | 'fill'
   onSave?: (workspace: Workspace) => void
   onDelete?: (id: string) => void
   onRename?: (id: string, name: string, icon: string) => void
@@ -31,8 +32,31 @@ export class WorkspaceModal {
   }
 
   private renderCreateMode(): void {
+    const iconOptions = [
+      'home',
+      'briefcase',
+      'book',
+      'palette',
+      'code',
+      'team',
+      'database',
+      'settings',
+      'inbox',
+      'bookmark',
+      'star',
+      'folder'
+    ]
+    
     const modal = document.createElement('div')
     modal.className = 'modal workspace-modal'
+    
+    const iconStyle = this.options.getIconStyle?.() || 'line'
+    const iconButtons = iconOptions.map(name => 
+      `<button class="icon-option" data-icon="${name}" title="${name}">
+        <i class="ri-${name}-${iconStyle}"></i>
+      </button>`
+    ).join('')
+    
     modal.innerHTML = `
       <div class="modal-header">
         <h3>${t('workspace.createTitle')}</h3>
@@ -45,8 +69,9 @@ export class WorkspaceModal {
         </div>
         <div class="form-group">
           <label>${t('workspace.icon')}</label>
-          <input type="text" class="workspace-icon-input" placeholder="ri-briefcase-line" />
-          <div class="icon-hint">例如：ri-briefcase-line, ri-home-line, ri-user-line</div>
+          <div class="icon-options">
+            ${iconButtons}
+          </div>
         </div>
       </div>
       <div class="modal-footer">
@@ -58,17 +83,27 @@ export class WorkspaceModal {
     this.overlay.appendChild(modal)
 
     const nameInput = modal.querySelector('.workspace-name-input') as HTMLInputElement
-    const iconInput = modal.querySelector('.workspace-icon-input') as HTMLInputElement
+    let selectedIcon = 'folder'
+    
     const saveBtn = modal.querySelector('.btn-primary') as HTMLButtonElement
     const cancelBtn = modal.querySelector('.btn-cancel') as HTMLButtonElement
     const closeBtn = modal.querySelector('.modal-close') as HTMLButtonElement
 
     nameInput.focus()
 
+    // Icon selection
+    modal.querySelectorAll('.icon-option').forEach(btn => {
+      btn.addEventListener('click', () => {
+        modal.querySelectorAll('.icon-option').forEach(b => b.classList.remove('selected'))
+        btn.classList.add('selected')
+        selectedIcon = (btn as HTMLElement).dataset.icon!
+      })
+    })
+
     saveBtn.addEventListener('click', () => {
       const name = nameInput.value.trim()
       if (!name) return
-      const icon = iconInput.value.trim() || 'ri-folder-line'
+      const icon = `ri-${selectedIcon}-${iconStyle}`
       const workspace: Workspace = {
         id: genId('ws'),
         name,

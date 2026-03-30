@@ -202,6 +202,7 @@ function createWorkspace(): void {
     mode: 'create',
     workspaces,
     currentId: currentWorkspaceId,
+    getIconStyle: () => appData.settings.iconStyle,
     onSave: async (workspace) => {
       workspaces.push(workspace)
       await saveWorkspaces(workspaces)
@@ -217,6 +218,7 @@ function manageWorkspaces(): void {
     mode: 'manage',
     workspaces,
     currentId: currentWorkspaceId,
+    getIconStyle: () => appData.settings.iconStyle,
     onDelete: async (id) => {
       if (workspaces.length === 1) return
       workspaces = workspaces.filter(w => w.id !== id)

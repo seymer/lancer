@@ -2594,6 +2594,38 @@ html.is-dragging * {
   font-family: var(--font-mono);
 }
 
+.icon-options {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.icon-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--bg3);
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all var(--duration-fast);
+  font-size: 24px;
+  color: var(--text);
+}
+
+.icon-option:hover {
+  border-color: var(--accent);
+  background: var(--bg4);
+}
+
+.icon-option.selected {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: white;
+}
+
 .workspace-modal.manage-mode .modal-body {
   padding: 12px;
 }
