@@ -2630,6 +2630,64 @@ html.is-dragging * {
   padding: 12px;
 }
 
+.confirm-modal .modal-body {
+  padding: 16px;
+}
+
+.confirm-modal .modal-body p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.confirm-modal .modal-body strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.btn-danger {
+  background: var(--red);
+  border-color: var(--red);
+  color: white;
+  padding: 8px 16px;
+  border: 1px solid;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity var(--duration-fast);
+}
+
+.btn-danger:hover {
+  opacity: 0.88;
+}
+
+.workspace-manage-toolbar {
+  margin-bottom: 12px;
+}
+
+.btn-create-workspace {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--text);
+  border: 1px solid var(--text);
+  border-radius: 6px;
+  color: var(--bg2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity var(--duration-fast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.btn-create-workspace:hover {
+  opacity: 0.85;
+}
+
 .workspace-manage-item {
   display: flex;
   align-items: center;
@@ -2749,6 +2807,18 @@ html.is-dragging * {
 .modal-footer .btn-primary:hover {
   opacity: .85;
   background: var(--text);
+}
+
+.modal-footer .btn-delete {
+  background: var(--red);
+  border-color: var(--red);
+  color: white;
+}
+
+.modal-footer .btn-delete:hover {
+  background: var(--red);
+  opacity: 1;
+  filter: brightness(0.9);
 }
 
 .form-group {

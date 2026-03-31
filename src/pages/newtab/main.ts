@@ -219,6 +219,10 @@ function manageWorkspaces(): void {
     workspaces,
     currentId: currentWorkspaceId,
     getIconStyle: () => appData.settings.iconStyle,
+    onCreateClick: () => {
+      modal.close()
+      createWorkspace()
+    },
     onDelete: async (id) => {
       if (workspaces.length === 1) return
       workspaces = workspaces.filter(w => w.id !== id)
@@ -227,6 +231,9 @@ function manageWorkspaces(): void {
       if (id === currentWorkspaceId) {
         await switchWorkspace(workspaces[0].id)
       }
+      // Update modal's workspaces reference
+      modal.options.workspaces = workspaces
+      modal.refreshManageList()
     },
     onRename: async (id, name, icon) => {
       const ws = workspaces.find(w => w.id === id)
@@ -235,6 +242,7 @@ function manageWorkspaces(): void {
       ws.icon = icon
       await saveWorkspaces(workspaces)
       renderWorkspaceSelector()
+      modal.refreshManageList()
     }
   })
   modal.show()

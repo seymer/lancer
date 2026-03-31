@@ -10,11 +10,13 @@ interface WorkspaceModalOptions {
   onSave?: (workspace: Workspace) => void
   onDelete?: (id: string) => void
   onRename?: (id: string, name: string, icon: string) => void
+  onCreateClick?: () => void
 }
 
 export class WorkspaceModal {
   private overlay: HTMLElement
-  private options: WorkspaceModalOptions
+  public options: WorkspaceModalOptions
+  private manageModal: HTMLElement | null = null
 
   constructor(options: WorkspaceModalOptions) {
     this.options = options
@@ -150,6 +152,9 @@ export class WorkspaceModal {
         <button class="modal-close"><i class="ri-close-line"></i></button>
       </div>
       <div class="modal-body">
+        <div class="workspace-manage-toolbar">
+          <button class="btn-create-workspace"><i class="ri-add-line"></i> ${t('workspace.createTitle') || 'New Workspace'}</button>
+        </div>
         ${workspaceItems || `<div class="empty-state">${t('workspace.empty')}</div>`}
       </div>
       <div class="modal-footer">
@@ -158,6 +163,7 @@ export class WorkspaceModal {
     `
 
     this.overlay.appendChild(modal)
+    this.manageModal = modal
 
     // Delete buttons
     modal.querySelectorAll('.btn-delete').forEach(btn => {
@@ -165,10 +171,7 @@ export class WorkspaceModal {
         const id = (btn as HTMLElement).dataset.id!
         const ws = this.options.workspaces.find(w => w.id === id)
         if (!ws) return
-        if (confirm(t('workspace.deleteConfirm').replace('{name}', ws.name))) {
-          this.options.onDelete?.(id)
-          this.close()
-        }
+        this.showDeleteConfirm(ws)
       })
     })
 
@@ -178,20 +181,155 @@ export class WorkspaceModal {
         const id = (btn as HTMLElement).dataset.id!
         const ws = this.options.workspaces.find(w => w.id === id)
         if (!ws) return
-        this.showRenameDialog(ws)
+        this.showEditDialog(ws)
       })
+    })
+
+    // Create button
+    modal.querySelector('.btn-create-workspace')?.addEventListener('click', () => {
+      this.options.onCreateClick?.()
     })
 
     modal.querySelector('.btn-cancel')?.addEventListener('click', () => this.close())
     modal.querySelector('.modal-close')?.addEventListener('click', () => this.close())
   }
 
-  private showRenameDialog(workspace: Workspace): void {
-    const name = prompt(t('workspace.name'), workspace.name)
-    if (!name || name === workspace.name) return
-    const icon = prompt(t('workspace.icon') + ' (ri-xxx-line)', workspace.icon || 'ri-folder-line')
-    this.options.onRename?.(workspace.id, name, icon || workspace.icon || 'ri-folder-line')
-    this.close()
+  private showEditDialog(workspace: Workspace): void {
+    const iconOptions = [
+      'home',
+      'briefcase',
+      'book',
+      'palette',
+      'code',
+      'team',
+      'database',
+      'settings',
+      'inbox',
+      'bookmark',
+      'star',
+      'folder'
+    ]
+    
+    const iconStyle = this.options.getIconStyle?.() || 'line'
+    const currentIconName = workspace.icon?.replace(`-${iconStyle}`, '').replace('ri-', '') || 'folder'
+    
+    const iconButtons = iconOptions.map(name => 
+      `<button class="icon-option ${name === currentIconName ? 'selected' : ''}" data-icon="${name}" title="${name}">
+        <i class="ri-${name}-${iconStyle}"></i>
+      </button>`
+    ).join('')
+    
+    const editModal = document.createElement('div')
+    editModal.className = 'modal workspace-modal'
+    editModal.innerHTML = `
+      <div class="modal-header">
+        <h3>${t('workspace.editTitle') || 'Edit Workspace'}</h3>
+        <button class="modal-close"><i class="ri-close-line"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>${t('workspace.name')}</label>
+          <input type="text" class="workspace-name-input" value="${workspace.name}" />
+        </div>
+        <div class="form-group">
+          <label>${t('workspace.icon')}</label>
+          <div class="icon-options">
+            ${iconButtons}
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-cancel">${t('cancel')}</button>
+        <button class="btn btn-primary">${t('save')}</button>
+      </div>
+    `
+    
+    const editOverlay = document.createElement('div')
+    editOverlay.className = 'modal-overlay'
+    editOverlay.appendChild(editModal)
+    document.body.appendChild(editOverlay)
+    editOverlay.classList.add('visible')
+    
+    const nameInput = editModal.querySelector('.workspace-name-input') as HTMLInputElement
+    let selectedIcon = currentIconName
+    
+    nameInput.focus()
+    nameInput.select()
+    
+    editModal.querySelectorAll('.icon-option').forEach(btn => {
+      btn.addEventListener('click', () => {
+        editModal.querySelectorAll('.icon-option').forEach(b => b.classList.remove('selected'))
+        btn.classList.add('selected')
+        selectedIcon = (btn as HTMLElement).dataset.icon!
+      })
+    })
+    
+    const saveBtn = editModal.querySelector('.btn-primary') as HTMLButtonElement
+    const cancelBtn = editModal.querySelector('.btn-cancel') as HTMLButtonElement
+    const closeBtn = editModal.querySelector('.modal-close') as HTMLButtonElement
+    
+    const closeEditModal = () => {
+      editOverlay.classList.remove('visible')
+      setTimeout(() => editOverlay.remove(), 200)
+    }
+    
+    saveBtn.addEventListener('click', () => {
+      const name = nameInput.value.trim()
+      if (!name) return
+      const icon = `ri-${selectedIcon}-${iconStyle}`
+      this.options.onRename?.(workspace.id, name, icon)
+      closeEditModal()
+    })
+    
+    cancelBtn.addEventListener('click', closeEditModal)
+    closeBtn.addEventListener('click', closeEditModal)
+    editOverlay.addEventListener('click', (e) => {
+      if (e.target === editOverlay) closeEditModal()
+    })
+  }
+
+  private showDeleteConfirm(workspace: Workspace): void {
+    const confirmModal = document.createElement('div')
+    confirmModal.className = 'modal confirm-modal'
+    confirmModal.innerHTML = `
+      <div class="modal-header">
+        <h3>${t('delete')}</h3>
+        <button class="modal-close"><i class="ri-close-line"></i></button>
+      </div>
+      <div class="modal-body">
+        <p>${t('workspace.deleteConfirm').replace('{name}', `<strong>${workspace.name}</strong>`)}</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-cancel">${t('cancel')}</button>
+        <button class="btn btn-delete">${t('delete')}</button>
+      </div>
+    `
+    
+    const confirmOverlay = document.createElement('div')
+    confirmOverlay.className = 'modal-overlay'
+    confirmOverlay.appendChild(confirmModal)
+    document.body.appendChild(confirmOverlay)
+    confirmOverlay.classList.add('visible')
+    
+    const deleteBtn = confirmModal.querySelector('.btn-delete') as HTMLButtonElement
+    const cancelBtn = confirmModal.querySelector('.btn-cancel') as HTMLButtonElement
+    const closeBtn = confirmModal.querySelector('.modal-close') as HTMLButtonElement
+    
+    const closeConfirmModal = () => {
+      confirmOverlay.classList.remove('visible')
+      setTimeout(() => confirmOverlay.remove(), 200)
+    }
+    
+    deleteBtn.addEventListener('click', () => {
+      this.options.onDelete?.(workspace.id)
+      closeConfirmModal()
+    })
+    
+    cancelBtn.addEventListener('click', closeConfirmModal)
+    closeBtn.addEventListener('click', closeConfirmModal)
+    confirmOverlay.addEventListener('click', (e) => {
+      if (e.target === confirmOverlay) closeConfirmModal()
+    })
   }
 
   show(): void {
@@ -199,6 +337,61 @@ export class WorkspaceModal {
     this.overlay.classList.add('visible')
     this.overlay.addEventListener('click', (e) => {
       if (e.target === this.overlay) this.close()
+    })
+  }
+
+  refreshManageList(): void {
+    if (this.options.mode !== 'manage' || !this.manageModal) return
+    
+    const workspaceItems = this.options.workspaces.map(ws => {
+      const isCurrent = ws.id === this.options.currentId
+      const icon = ws.icon?.startsWith('ri-') 
+        ? `<i class="${ws.icon}"></i>` 
+        : (ws.icon || '📁')
+      return `
+        <div class="workspace-manage-item ${isCurrent ? 'current' : ''}" data-id="${ws.id}">
+          <span class="workspace-icon">${icon}</span>
+          <span class="workspace-name">${ws.name}</span>
+          ${isCurrent ? `<span class="current-badge">${t('workspace.current')}</span>` : ''}
+          <div class="workspace-actions">
+            <button class="btn-icon btn-rename" data-id="${ws.id}" title="${t('renameGroup')}">
+              <i class="ri-edit-line"></i>
+            </button>
+            <button class="btn-icon btn-delete" data-id="${ws.id}" title="${t('delete')}" ${this.options.workspaces.length === 1 ? 'disabled' : ''}>
+              <i class="ri-delete-bin-line"></i>
+            </button>
+          </div>
+        </div>
+      `
+    }).join('')
+    
+    const body = this.manageModal.querySelector('.modal-body')
+    if (body) {
+      body.innerHTML = workspaceItems || `<div class="empty-state">${t('workspace.empty')}</div>`
+    }
+    
+    // Re-attach event listeners
+    this.manageModal.querySelectorAll('.btn-delete').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = (btn as HTMLElement).dataset.id!
+        const ws = this.options.workspaces.find(w => w.id === id)
+        if (!ws) return
+        this.showDeleteConfirm(ws)
+      })
+    })
+
+    this.manageModal.querySelectorAll('.btn-rename').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = (btn as HTMLElement).dataset.id!
+        const ws = this.options.workspaces.find(w => w.id === id)
+        if (!ws) return
+        this.showEditDialog(ws)
+      })
+    })
+
+    // Create button
+    this.manageModal.querySelector('.btn-create-workspace')?.addEventListener('click', () => {
+      this.options.onCreateClick?.()
     })
   }
 
