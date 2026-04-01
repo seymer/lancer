@@ -1,5 +1,6 @@
 import type { Workspace } from '../types'
 import { t } from '../i18n'
+import { escHtml, escAttr } from '../utils/escHtml'
 
 interface WorkspaceSelectorOptions {
   workspaces: Workspace[]
@@ -34,9 +35,9 @@ export class WorkspaceSelector {
   private render(): void {
     const current = this.options.workspaces.find(w => w.id === this.options.currentId)
     const icon = current?.icon?.startsWith('ri-') 
-      ? `<i class="${current.icon}"></i>` 
-      : (current?.icon || '📁')
-    const displayName = current ? `${icon} ${current.name}` : t('workspace.default')
+      ? `<i class="${escAttr(current.icon)}"></i>` 
+      : escHtml(current?.icon || '📁')
+    const displayName = current ? `${icon} ${escHtml(current.name)}` : t('workspace.default')
 
     this.container.innerHTML = `
       <button class="workspace-selector-btn" type="button">
@@ -67,12 +68,12 @@ export class WorkspaceSelector {
     const items = this.options.workspaces.map(ws => {
       const isActive = ws.id === this.options.currentId
       const icon = ws.icon?.startsWith('ri-') 
-        ? `<i class="${ws.icon}"></i>` 
-        : (ws.icon || '📁')
+        ? `<i class="${escAttr(ws.icon)}"></i>` 
+        : escHtml(ws.icon || '📁')
       return `
-        <div class="workspace-item ${isActive ? 'active' : ''}" data-id="${ws.id}">
+        <div class="workspace-item ${isActive ? 'active' : ''}" data-id="${escAttr(ws.id)}">
           <span class="workspace-icon">${icon}</span>
-          <span class="workspace-label">${ws.name}</span>
+          <span class="workspace-label">${escHtml(ws.name)}</span>
           ${isActive ? '<i class="ri-check-line"></i>' : ''}
         </div>
       `

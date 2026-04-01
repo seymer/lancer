@@ -1,6 +1,7 @@
 import type { Workspace } from '../types'
 import { t } from '../i18n'
 import { genId } from '../store/storage'
+import { escHtml, escAttr } from '../utils/escHtml'
 
 interface WorkspaceModalOptions {
   mode: 'create' | 'manage'
@@ -127,18 +128,18 @@ export class WorkspaceModal {
     const workspaceItems = this.options.workspaces.map(ws => {
       const isCurrent = ws.id === this.options.currentId
       const icon = ws.icon?.startsWith('ri-') 
-        ? `<i class="${ws.icon}"></i>` 
-        : (ws.icon || '📁')
+        ? `<i class="${escAttr(ws.icon)}"></i>` 
+        : escHtml(ws.icon || '📁')
       return `
-        <div class="workspace-manage-item ${isCurrent ? 'current' : ''}" data-id="${ws.id}">
+        <div class="workspace-manage-item ${isCurrent ? 'current' : ''}" data-id="${escAttr(ws.id)}">
           <span class="workspace-icon">${icon}</span>
-          <span class="workspace-name">${ws.name}</span>
+          <span class="workspace-name">${escHtml(ws.name)}</span>
           ${isCurrent ? `<span class="current-badge">${t('workspace.current')}</span>` : ''}
           <div class="workspace-actions">
-            <button class="btn-icon btn-rename" data-id="${ws.id}" title="${t('renameGroup')}">
+            <button class="btn-icon btn-rename" data-id="${escAttr(ws.id)}" title="${t('renameGroup')}">
               <i class="ri-edit-line"></i>
             </button>
-            <button class="btn-icon btn-delete" data-id="${ws.id}" title="${t('delete')}" ${this.options.workspaces.length === 1 ? 'disabled' : ''}>
+            <button class="btn-icon btn-delete" data-id="${escAttr(ws.id)}" title="${t('delete')}" ${this.options.workspaces.length === 1 ? 'disabled' : ''}>
               <i class="ri-delete-bin-line"></i>
             </button>
           </div>
@@ -229,7 +230,7 @@ export class WorkspaceModal {
       <div class="modal-body">
         <div class="form-group">
           <label>${t('workspace.name')}</label>
-          <input type="text" class="workspace-name-input" value="${workspace.name}" />
+          <input type="text" class="workspace-name-input" value="${escAttr(workspace.name)}" />
         </div>
         <div class="form-group">
           <label>${t('workspace.icon')}</label>
@@ -297,7 +298,7 @@ export class WorkspaceModal {
         <button class="modal-close"><i class="ri-close-line"></i></button>
       </div>
       <div class="modal-body">
-        <p>${t('workspace.deleteConfirm').replace('{name}', `<strong>${workspace.name}</strong>`)}</p>
+        <p>${t('workspace.deleteConfirm').replace('{name}', `<strong>${escHtml(workspace.name)}</strong>`)}</p>
       </div>
       <div class="modal-footer">
         <button class="btn btn-cancel">${t('cancel')}</button>
@@ -346,18 +347,18 @@ export class WorkspaceModal {
     const workspaceItems = this.options.workspaces.map(ws => {
       const isCurrent = ws.id === this.options.currentId
       const icon = ws.icon?.startsWith('ri-') 
-        ? `<i class="${ws.icon}"></i>` 
-        : (ws.icon || '📁')
+        ? `<i class="${escAttr(ws.icon)}"></i>` 
+        : escHtml(ws.icon || '📁')
       return `
-        <div class="workspace-manage-item ${isCurrent ? 'current' : ''}" data-id="${ws.id}">
+        <div class="workspace-manage-item ${isCurrent ? 'current' : ''}" data-id="${escAttr(ws.id)}">
           <span class="workspace-icon">${icon}</span>
-          <span class="workspace-name">${ws.name}</span>
+          <span class="workspace-name">${escHtml(ws.name)}</span>
           ${isCurrent ? `<span class="current-badge">${t('workspace.current')}</span>` : ''}
           <div class="workspace-actions">
-            <button class="btn-icon btn-rename" data-id="${ws.id}" title="${t('renameGroup')}">
+            <button class="btn-icon btn-rename" data-id="${escAttr(ws.id)}" title="${t('renameGroup')}">
               <i class="ri-edit-line"></i>
             </button>
-            <button class="btn-icon btn-delete" data-id="${ws.id}" title="${t('delete')}" ${this.options.workspaces.length === 1 ? 'disabled' : ''}>
+            <button class="btn-icon btn-delete" data-id="${escAttr(ws.id)}" title="${t('delete')}" ${this.options.workspaces.length === 1 ? 'disabled' : ''}>
               <i class="ri-delete-bin-line"></i>
             </button>
           </div>
