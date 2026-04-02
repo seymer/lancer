@@ -2565,7 +2565,7 @@ html.is-dragging * {
   max-width: 90%;
   max-height: 85vh;
   box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
-  animation: modalPop .2s cubic-bezier(.34,1.4,.64,1) both;
+  animation: modalPop .2s cubic-bezier(.16,1,.3,1) both; /* ease-out-expo */
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -3844,7 +3844,7 @@ html.is-dragging * {
 
 .toast {
   position: fixed;
-  bottom: 24px;
+  bottom: 72px; /* Above workspace indicator (24px + 48px) */
   left: 50%;
   transform: translateX(-50%) translateY(8px);
   background: var(--bg3);
@@ -3855,7 +3855,7 @@ html.is-dragging * {
   color: var(--text2);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
   opacity: 0;
-  transition: all .25s;
+  transition: all .25s ease-out;
   pointer-events: none;
   z-index: 400;
   white-space: nowrap;
