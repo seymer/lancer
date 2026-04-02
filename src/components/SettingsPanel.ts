@@ -18,6 +18,7 @@ export class SettingsPanel {
   private cbs: SettingsPanelCallbacks
 
   private overlay: HTMLElement
+  private focusTrapHandler: ((e: KeyboardEvent) => void) | null = null
   private static readonly SIDEBAR_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'worldClock', 'countdown', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater']
 
   constructor(settings: AppSettings, cbs: SettingsPanelCallbacks) {
@@ -62,10 +63,11 @@ export class SettingsPanel {
     if (!container) return
     container.innerHTML = SettingsPanel.SIDEBAR_WIDGET_IDS.map(id => {
       const on = this.isWidgetVisible(id)
+      const labelId = `widget-label-${id}`
       return `
       <div class="settings-row" data-widget-toggle="${id}">
-        <span class="settings-row-label">${this.getSidebarWidgetLabel(id)}</span>
-        <div class="toggle ${on ? 'on' : ''}" role="switch" aria-checked="${on}" tabindex="0"></div>
+        <span class="settings-row-label" id="${labelId}">${this.getSidebarWidgetLabel(id)}</span>
+        <div class="toggle ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-labelledby="${labelId}" tabindex="0"></div>
       </div>
     `}).join('')
 
@@ -111,8 +113,8 @@ export class SettingsPanel {
           </div>
         </div>
         <div class="settings-row">
-          <span class="settings-row-label">${t('gridBg')}</span>
-          <div class="toggle ${this.settings.gridBg ? 'on' : ''}" id="gridBgToggle" role="switch" aria-checked="${this.settings.gridBg}" tabindex="0"></div>
+          <span class="settings-row-label" id="gridBgLabel">${t('gridBg')}</span>
+          <div class="toggle ${this.settings.gridBg ? 'on' : ''}" id="gridBgToggle" role="switch" aria-checked="${this.settings.gridBg}" aria-labelledby="gridBgLabel" tabindex="0"></div>
         </div>
         <div class="settings-row">
           <span class="settings-row-label">${t('cardSize')}</span>
@@ -150,8 +152,8 @@ export class SettingsPanel {
           </select>
         </div>
         <div class="settings-row">
-          <span class="settings-row-label">${t('showQuickLinksBar')}</span>
-          <div class="toggle ${getQuickLinksMode() !== 'hidden' ? 'on' : ''}" id="quickLinksBarToggle" role="switch" aria-checked="${getQuickLinksMode() !== 'hidden'}" tabindex="0"></div>
+          <span class="settings-row-label" id="quickLinksBarLabel">${t('showQuickLinksBar')}</span>
+          <div class="toggle ${getQuickLinksMode() !== 'hidden' ? 'on' : ''}" id="quickLinksBarToggle" role="switch" aria-checked="${getQuickLinksMode() !== 'hidden'}" aria-labelledby="quickLinksBarLabel" tabindex="0"></div>
         </div>
         <div class="settings-row">
           <span class="settings-row-label">${t('openLinkIn')}</span>
@@ -275,14 +277,58 @@ export class SettingsPanel {
   }
 
   toggle(): void {
+    const wasOpen = this.overlay.classList.contains('open')
     this.overlay.classList.toggle('open')
     this.el.classList.toggle('open')
+    
     if (this.el.classList.contains('open')) {
       const tgl = this.el.querySelector('#quickLinksBarToggle') as HTMLElement | null
       if (tgl) {
         if (getQuickLinksMode() !== 'hidden') tgl.classList.add('on')
         else tgl.classList.remove('on')
       }
+      // Enable focus trap
+      this.enableFocusTrap()
+      // Focus the close button
+      const closeBtn = this.el.querySelector('#settingsCloseBtn') as HTMLElement | null
+      closeBtn?.focus()
+    } else if (wasOpen) {
+      // Disable focus trap
+      this.disableFocusTrap()
+    }
+  }
+
+  private enableFocusTrap(): void {
+    this.focusTrapHandler = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      
+      const focusable = this.el.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+      if (focusable.length === 0) return
+      
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      
+      if (e.shiftKey) {
+        if (document.activeElement === first) {
+          e.preventDefault()
+          last.focus()
+        }
+      } else {
+        if (document.activeElement === last) {
+          e.preventDefault()
+          first.focus()
+        }
+      }
+    }
+    document.addEventListener('keydown', this.focusTrapHandler)
+  }
+
+  private disableFocusTrap(): void {
+    if (this.focusTrapHandler) {
+      document.removeEventListener('keydown', this.focusTrapHandler)
+      this.focusTrapHandler = null
     }
   }
 

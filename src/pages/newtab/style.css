@@ -45,7 +45,7 @@
   --border-h: rgba(0, 0, 0, 0.18);
   --text: #1a1d23;
   --text2: #555c66;
-  --text3: #9099a8;
+  --text3: #6b7280; /* Improved contrast for placeholders (was #9099a8) */
   --accent: #3b82f6;
   --green: #16a34a;
   --red: #dc2626;
@@ -80,6 +80,29 @@ button {
 
 input {
   font-family: var(--font-body);
+}
+
+/* ── Skip link for keyboard navigation ── */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  padding: 12px 24px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  z-index: 9999;
+  transition: top 0.2s ease;
+}
+
+.skip-link:focus {
+  top: 8px;
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
 }
 
 /* ── Focus visible ── */
@@ -434,10 +457,10 @@ body.quick-links-hidden .main {
 /* Apple-style remove: small circle at top-right corner */
 .quick-link-remove {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 14px;
-  height: 14px;
+  top: -8px;
+  right: -8px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -450,6 +473,13 @@ body.quick-links-hidden .main {
   opacity: .9;
   transition: background .2s, opacity .2s, transform .15s;
   z-index: 2;
+}
+
+/* Invisible touch target extension */
+.quick-link-remove::before {
+  content: '';
+  position: absolute;
+  inset: -12px; /* Extends touch target to ~44px */
 }
 
 .quick-link-remove:hover {
@@ -890,8 +920,10 @@ body.quick-links-hidden .main {
 
 .group-add-btn {
   margin-left: auto;
-  width: 22px;
-  height: 22px;
+  width: 32px;
+  height: 32px;
+  min-width: 44px; /* Touch target */
+  min-height: 44px; /* Touch target */
   border: 1px dashed var(--border);
   border-radius: 5px;
   color: var(--text3);
@@ -914,8 +946,10 @@ body.quick-links-hidden .main {
 }
 
 .group-menu-btn {
-  width: 22px;
-  height: 22px;
+  width: 32px;
+  height: 32px;
+  min-width: 44px; /* Touch target */
+  min-height: 44px; /* Touch target */
   margin-left: 4px;
   border: 1px solid transparent;
   border-radius: 5px;
@@ -1243,10 +1277,12 @@ html.is-dragging * {
 /* Card more button (⋯) — hover to reveal */
 .card-more-btn {
   position: absolute;
-  right: 6px;
-  top: 6px;
-  width: 22px;
-  height: 22px;
+  right: 2px;
+  top: 2px;
+  width: 32px;
+  height: 32px;
+  min-width: 44px; /* Touch target */
+  min-height: 44px; /* Touch target */
   border-radius: 4px;
   border: 1px solid transparent;
   background: transparent;
@@ -1264,17 +1300,21 @@ html.is-dragging * {
 }
 
 [data-card-size="s"] .card-more-btn {
-  width: 20px;
-  height: 20px;
-  right: 4px;
-  top: 4px;
+  width: 28px;
+  height: 28px;
+  min-width: 44px; /* Touch target */
+  min-height: 44px; /* Touch target */
+  right: 0;
+  top: 0;
 }
 
 [data-card-size="l"] .card-more-btn {
-  width: 24px;
-  height: 24px;
-  right: 8px;
-  top: 8px;
+  width: 36px;
+  height: 36px;
+  min-width: 44px; /* Touch target */
+  min-height: 44px; /* Touch target */
+  right: 4px;
+  top: 4px;
 }
 
 .nav-card:hover .card-more-btn {
@@ -1983,6 +2023,13 @@ html.is-dragging * {
   cursor: pointer;
   opacity: 0;
   transition: opacity .15s;
+  min-width: 44px; /* Touch target */
+  min-height: 44px; /* Touch target */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: -10px; /* Compensate for larger touch area */
+  padding: 10px;
 }
 
 .note-item:hover .note-del {
