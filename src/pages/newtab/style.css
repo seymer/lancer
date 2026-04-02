@@ -33,6 +33,12 @@
   --card-bg: var(--bg2);
   --card-bg-hover: var(--bg3);
   --topbar-bg: color-mix(in srgb, var(--bg) 88%, transparent);
+  /* Night mode colors for world clock */
+  --night-bg-start: rgba(30, 58, 138, 0.15);
+  --night-bg-end: rgba(67, 56, 202, 0.15);
+  --night-border: rgba(99, 102, 241, 0.2);
+  --night-text: rgba(165, 180, 252, 0.9);
+  --night-text-strong: rgba(165, 180, 252, 1);
 }
 
 /* Light theme overrides */
@@ -55,6 +61,12 @@
   --card-bg: #f9f9f9;
   --card-bg-hover: #f0f0f0;
   --topbar-bg: color-mix(in srgb, var(--bg) 92%, transparent);
+  /* Night mode colors for world clock (same values, light theme) */
+  --night-bg-start: rgba(30, 58, 138, 0.15);
+  --night-bg-end: rgba(67, 56, 202, 0.15);
+  --night-border: rgba(99, 102, 241, 0.2);
+  --night-text: rgba(165, 180, 252, 0.9);
+  --night-text-strong: rgba(165, 180, 252, 1);
 }
 
 [data-theme="dark"] {
@@ -1604,7 +1616,7 @@ html.is-dragging * {
 }
 
 .world-clock-item.is-night .world-clock-icon {
-  color: rgba(165, 180, 252, 0.9);
+  color: var(--night-text);
 }
 
 .world-clock-label {
@@ -1637,8 +1649,8 @@ html.is-dragging * {
 }
 
 .world-clocks-list .world-clock-item.is-night .world-clock-offset {
-  background: rgba(99, 102, 241, 0.2);
-  color: rgba(165, 180, 252, 0.9);
+  background: var(--night-border);
+  color: var(--night-text);
 }
 
 .world-clock-time-container {
@@ -1667,31 +1679,33 @@ html.is-dragging * {
 
 /* 夜晚模式 */
 .world-clock-item.is-night {
-  background: linear-gradient(135deg, rgba(30, 58, 138, 0.15) 0%, rgba(67, 56, 202, 0.15) 100%);
-  border-color: rgba(99, 102, 241, 0.2);
+  background: linear-gradient(135deg, var(--night-bg-start) 0%, var(--night-bg-end) 100%);
+  border-color: var(--night-border);
 }
 
 .world-clock-item.is-night:hover {
-  background: linear-gradient(135deg, rgba(30, 58, 138, 0.25) 0%, rgba(67, 56, 202, 0.25) 100%);
-  border-color: rgba(99, 102, 241, 0.35);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--night-bg-start), transparent 40%) 0%, color-mix(in srgb, var(--night-bg-end), transparent 40%) 100%);
+  border-color: color-mix(in srgb, var(--night-border), var(--accent) 30%);
 }
 
 [data-theme="dark"] .world-clock-item.is-night {
-  background: linear-gradient(135deg, rgba(30, 58, 138, 0.3) 0%, rgba(67, 56, 202, 0.3) 100%);
-  border-color: rgba(99, 102, 241, 0.3);
+  --night-bg-start: rgba(30, 58, 138, 0.3);
+  --night-bg-end: rgba(67, 56, 202, 0.3);
+  --night-border: rgba(99, 102, 241, 0.3);
 }
 
 [data-theme="dark"] .world-clock-item.is-night:hover {
-  background: linear-gradient(135deg, rgba(30, 58, 138, 0.45) 0%, rgba(67, 56, 202, 0.45) 100%);
-  border-color: rgba(99, 102, 241, 0.5);
+  --night-bg-start: rgba(30, 58, 138, 0.45);
+  --night-bg-end: rgba(67, 56, 202, 0.45);
+  --night-border: rgba(99, 102, 241, 0.5);
 }
 
 .world-clock-item.is-night .world-clock-label {
-  color: rgba(165, 180, 252, 0.9);
+  color: var(--night-text);
 }
 
 .world-clock-item.is-night .world-clock-time {
-  color: rgba(165, 180, 252, 1);
+  color: var(--night-text-strong);
 }
 
 /* 列表模式 */
@@ -2646,13 +2660,13 @@ html.is-dragging * {
 }
 
 .workspace-modal input.input-error {
-  border-color: #e53e3e;
+  border-color: var(--red);
 }
 
 .workspace-modal .field-error {
   margin-top: 4px;
   font-size: 11px;
-  color: #e53e3e;
+  color: var(--red);
 }
 
 .workspace-modal .name-counter {
@@ -2664,7 +2678,7 @@ html.is-dragging * {
 }
 
 .workspace-modal .name-counter.at-limit {
-  color: #e53e3e;
+  color: var(--red);
 }
 
 .workspace-modal .icon-hint {
@@ -4124,7 +4138,7 @@ html.is-dragging * {
 }
 
 .countdown-item:hover {
-  background: #f8f9fa;
+  background: var(--bg3);
   border-color: var(--accent);
   transform: none;
   box-shadow: none;
