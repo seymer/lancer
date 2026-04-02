@@ -2703,14 +2703,14 @@ html.is-dragging * {
 .btn-create-workspace {
   width: 100%;
   padding: 10px 12px;
-  background: var(--text);
-  border: 1px solid var(--text);
+  background: var(--bg3);
+  border: 1px solid var(--border);
   border-radius: 6px;
-  color: var(--bg2);
+  color: var(--text2);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: opacity var(--duration-fast);
+  transition: all var(--duration-fast);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2718,7 +2718,9 @@ html.is-dragging * {
 }
 
 .btn-create-workspace:hover {
-  opacity: 0.85;
+  background: var(--bg4);
+  border-color: var(--border-h);
+  color: var(--text);
 }
 
 .workspace-manage-item {
