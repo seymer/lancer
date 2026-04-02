@@ -14,7 +14,6 @@ import { WorkspaceSelector } from '../../components/WorkspaceSelector'
 import { WorkspaceModal } from '../../components/WorkspaceModal'
 import { renderQuickLinks } from '../../components/QuickLinks'
 import { WorkspaceSwipeGesture } from '../../components/WorkspaceSwipeGesture'
-import { OnboardingModal } from '../../components/OnboardingModal'
 import { initSidebar, mountSidebarWidgets } from './sidebar'
 import { exportData, importData } from './data-io'
 import type { AppData, NavItem, NavGroup, Workspace } from '../../types'
@@ -30,7 +29,6 @@ let importModeModal: ImportModeModal
 let settingsPanel: SettingsPanel
 let workspaceSelector: WorkspaceSelector | null = null
 let swipeGesture: WorkspaceSwipeGesture | null = null
-let onboardingModal: OnboardingModal | null = null
 let isInitializing = true
 
 // ── Boot ──────────────────────────────────────────────────────────
@@ -121,24 +119,32 @@ async function init(): Promise<void> {
     settingsPanel.toggle()
   }
 
-  // Show onboarding for first-time users
+  // Show welcome banner for first-time users
   const firstRun = await isFirstRun()
   if (firstRun) {
-    onboardingModal = new OnboardingModal({
-      onComplete: () => {
-        markFirstRunComplete()
-      },
-      onAddFirstLink: () => {
-        markFirstRunComplete()
-        // Open add card modal for first group
-        const firstGroup = appData.groups[0]
-        if (firstGroup) {
-          openAddCardModal(firstGroup.id)
-        }
-      }
-    })
-    onboardingModal.show()
+    showWelcomeBanner()
   }
+}
+
+function showWelcomeBanner(): void {
+  const banner = document.createElement('div')
+  banner.className = 'welcome-banner'
+  banner.innerHTML = `
+    <div class="welcome-banner-content">
+      <i class="ri-information-line" aria-hidden="true"></i>
+      <span>${t('welcomeBannerText')}</span>
+    </div>
+    <button type="button" class="welcome-banner-close" aria-label="${t('close')}">
+      <i class="ri-close-line" aria-hidden="true"></i>
+    </button>
+  `
+  banner.querySelector('.welcome-banner-close')!.addEventListener('click', () => {
+    banner.classList.add('hiding')
+    setTimeout(() => banner.remove(), 200)
+    markFirstRunComplete()
+  })
+  document.body.appendChild(banner)
+  requestAnimationFrame(() => banner.classList.add('visible'))
 }
 
 init().catch(console.error)

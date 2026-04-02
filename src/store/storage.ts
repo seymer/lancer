@@ -191,23 +191,13 @@ export function getPresetGroups(locale: LocaleCode): NavGroup[] {
   return getDefaultData(locale).groups
 }
 
-// Chrome storage wrapper with sync support
-// Uses chrome.storage.sync for cross-device sync, falls back to local/localStorage
-
-const SYNC_KEYS = new Set([DATA_KEY, NOTES_KEY, QUICK_LINKS_KEY, WORKSPACES_KEY, CURRENT_WORKSPACE_KEY])
+// Chrome storage wrapper - local only (no sync to avoid 100KB limit issues)
 const FIRST_RUN_KEY = 'lancer_first_run'
 
-function getStorage(key: string): chrome.storage.StorageArea | null {
-  if (typeof chrome === 'undefined' || !chrome.storage) return null
-  // Use sync for main data, local for workspace data (larger)
-  return SYNC_KEYS.has(key) ? chrome.storage.sync : chrome.storage.local
-}
-
 function chromeGet(key: string): Promise<string | null> {
-  const storage = getStorage(key)
-  if (storage) {
+  if (typeof chrome !== 'undefined' && chrome.storage) {
     return new Promise(resolve => {
-      storage.get(key, result => {
+      chrome.storage.local.get(key, result => {
         resolve(result[key] ?? null)
       })
     })
@@ -216,10 +206,9 @@ function chromeGet(key: string): Promise<string | null> {
 }
 
 function chromeSet(key: string, value: string): Promise<void> {
-  const storage = getStorage(key)
-  if (storage) {
+  if (typeof chrome !== 'undefined' && chrome.storage) {
     return new Promise(resolve => {
-      storage.set({ [key]: value }, resolve)
+      chrome.storage.local.set({ [key]: value }, resolve)
     })
   }
   localStorage.setItem(key, value)
