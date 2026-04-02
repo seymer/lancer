@@ -71,11 +71,11 @@ const DEFAULT_GROUPS_BY_LOCALE: Record<LocaleCode, GroupTemplate[]> = {
       ],
     },
     {
-      name: '开发 / 内网',
+      name: '开发工具',
       items: [
-        { name: '内网 Wiki', url: 'http://wiki.local', desc: '团队文档', icon: 'ri-notion-line', color: '#0052cc' },
-        { name: 'Jenkins', url: 'http://jenkins.local', desc: 'CI/CD', icon: 'ri-github-line', color: '#e24329' },
+        { name: 'GitHub', url: 'https://github.com', desc: '代码仓库', icon: 'ri-github-line', color: '#7c6af7' },
         { name: 'GitLab', url: 'https://gitlab.com', desc: '私有仓库', icon: 'ri-gitlab-line', color: '#f56565' },
+        { name: 'Notion', url: 'https://notion.so', desc: '团队文档', icon: 'ri-notion-line', color: '#0052cc' },
         { name: 'Node.js', url: 'https://nodejs.org', desc: '运行时', icon: 'ri-nodejs-line', color: '#339933' },
         { name: 'Vue', url: 'https://vuejs.org', desc: '前端框架', icon: 'ri-html5-line', color: '#42b883' },
       ],
@@ -101,10 +101,11 @@ const DEFAULT_GROUPS_BY_LOCALE: Record<LocaleCode, GroupTemplate[]> = {
       ],
     },
     {
-      name: '開發 / 內網',
+      name: '開發工具',
       items: [
-        { name: '內網 Wiki', url: 'http://wiki.local', desc: '團隊文件', icon: 'ri-notion-line', color: '#0052cc' },
+        { name: 'GitHub', url: 'https://github.com', desc: '程式碼庫', icon: 'ri-github-line', color: '#7c6af7' },
         { name: 'GitLab', url: 'https://gitlab.com', desc: '私有倉庫', icon: 'ri-gitlab-line', color: '#f56565' },
+        { name: 'Notion', url: 'https://notion.so', desc: '團隊文件', icon: 'ri-notion-line', color: '#0052cc' },
         { name: 'Node.js', url: 'https://nodejs.org', desc: '執行環境', icon: 'ri-nodejs-line', color: '#339933' },
         { name: 'Vue', url: 'https://vuejs.org', desc: '前端框架', icon: 'ri-html5-line', color: '#42b883' },
       ],
