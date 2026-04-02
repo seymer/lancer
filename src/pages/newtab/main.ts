@@ -1,4 +1,4 @@
-import { loadData, saveData, getPresetGroups, genId, getWorkspaces, saveWorkspaces, getCurrentWorkspaceId, setCurrentWorkspaceId, loadWorkspaceData, saveWorkspaceData, deleteWorkspaceData, migrateToWorkspaces } from '../../store/storage'
+import { loadData, saveData, getPresetGroups, genId, getWorkspaces, saveWorkspaces, getCurrentWorkspaceId, setCurrentWorkspaceId, loadWorkspaceData, saveWorkspaceData, deleteWorkspaceData, migrateToWorkspaces, isFirstRun, markFirstRunComplete } from '../../store/storage'
 import { escHtml } from '../../utils/escHtml'
 import { initLocale, t, getLocale, resolveLocale } from '../../i18n'
 import { formatCalendarMini } from '../../utils/time'
@@ -14,6 +14,7 @@ import { WorkspaceSelector } from '../../components/WorkspaceSelector'
 import { WorkspaceModal } from '../../components/WorkspaceModal'
 import { renderQuickLinks } from '../../components/QuickLinks'
 import { WorkspaceSwipeGesture } from '../../components/WorkspaceSwipeGesture'
+import { OnboardingModal } from '../../components/OnboardingModal'
 import { initSidebar, mountSidebarWidgets } from './sidebar'
 import { exportData, importData } from './data-io'
 import type { AppData, NavItem, NavGroup, Workspace } from '../../types'
@@ -29,6 +30,7 @@ let importModeModal: ImportModeModal
 let settingsPanel: SettingsPanel
 let workspaceSelector: WorkspaceSelector | null = null
 let swipeGesture: WorkspaceSwipeGesture | null = null
+let onboardingModal: OnboardingModal | null = null
 let isInitializing = true
 
 // ── Boot ──────────────────────────────────────────────────────────
@@ -117,6 +119,25 @@ async function init(): Promise<void> {
     try { sessionStorage.removeItem('lancerReopenSettings') } catch { /* ignore */ }
     settingsPanel.refresh(appData.settings)
     settingsPanel.toggle()
+  }
+
+  // Show onboarding for first-time users
+  const firstRun = await isFirstRun()
+  if (firstRun) {
+    onboardingModal = new OnboardingModal({
+      onComplete: () => {
+        markFirstRunComplete()
+      },
+      onAddFirstLink: () => {
+        markFirstRunComplete()
+        // Open add card modal for first group
+        const firstGroup = appData.groups[0]
+        if (firstGroup) {
+          openAddCardModal(firstGroup.id)
+        }
+      }
+    })
+    onboardingModal.show()
   }
 }
 
@@ -418,12 +439,39 @@ function initSearch(): void {
 
 // ── Keyboard ──────────────────────────────────────────────────────
 
+function openQuickLinkByIndex(index: number): void {
+  const quickLinksEl = document.getElementById('quickLinks')
+  if (!quickLinksEl) return
+  const links = quickLinksEl.querySelectorAll<HTMLAnchorElement>('.quick-link[href]')
+  if (index < links.length) {
+    const link = links[index]
+    const url = link.getAttribute('href')
+    if (url) {
+      if (appData.settings.openLinkIn === 'newTab') {
+        window.open(url, '_blank', 'noopener,noreferrer')
+      } else {
+        window.location.href = url
+      }
+    }
+  }
+}
+
+function openFirstCardInGroup(groupIndex: number): void {
+  const groups = document.querySelectorAll('.group-block')
+  if (groupIndex < groups.length) {
+    const group = groups[groupIndex]
+    const firstCard = group.querySelector<HTMLElement>('.nav-card')
+    if (firstCard) firstCard.click()
+  }
+}
+
 function initKeyboardShortcuts(): void {
   const searchInput = document.getElementById('searchInput') as HTMLInputElement
 
   document.addEventListener('keydown', e => {
     const tag = (document.activeElement as HTMLElement).tagName
     const el = e.target as HTMLElement
+    const isInputFocused = tag === 'INPUT' || tag === 'TEXTAREA'
 
     // Workspace navigation: Alt + Arrow Left/Right
     if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
@@ -439,9 +487,55 @@ function initKeyboardShortcuts(): void {
       }
     }
 
-    // Focus search
-    if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+    // Skip shortcuts when typing in input
+    if (!isInputFocused) {
+      // Quick links: 1-9 opens quick links
+      if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        openQuickLinkByIndex(parseInt(e.key) - 1)
+        return
+      }
+
+      // G + number: open first card in group N
+      if (e.key.toLowerCase() === 'g' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        const handleGroupKey = (ev: KeyboardEvent) => {
+          document.removeEventListener('keydown', handleGroupKey)
+          if (/^[1-9]$/.test(ev.key)) {
+            ev.preventDefault()
+            openFirstCardInGroup(parseInt(ev.key) - 1)
+          }
+        }
+        document.addEventListener('keydown', handleGroupKey, { once: true })
+        setTimeout(() => document.removeEventListener('keydown', handleGroupKey), 1000)
+        return
+      }
+
+      // N: add new link (focus add button in first group)
+      if (e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        const firstAddBtn = document.querySelector<HTMLButtonElement>('.group-add-btn')
+        if (firstAddBtn) firstAddBtn.click()
+        return
+      }
+
+      // S: toggle settings
+      if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        settingsPanel.refresh(appData.settings)
+        settingsPanel.toggle()
+        return
+      }
+
+      // Focus search
       if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key === 'k')) {
+        e.preventDefault()
+        searchInput.focus()
+        return
+      }
+    } else {
+      // Only search shortcut works in input
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault()
         searchInput.focus()
         return
@@ -556,6 +650,16 @@ function toggleGroupCollapse(groupId: string): void {
   block.querySelector('.cards-grid-wrap')?.classList.toggle('collapsed', g.collapsed)
 }
 
+function getSearchEngineName(url: string): string {
+  if (url.includes('google.com')) return 'Google'
+  if (url.includes('duckduckgo.com')) return 'DuckDuckGo'
+  if (url.includes('bing.com')) return 'Bing'
+  if (url.includes('baidu.com')) return '百度'
+  if (url.includes('kagi.com')) return 'Kagi'
+  if (url.includes('yandex')) return 'Yandex'
+  return t('searchWeb')
+}
+
 function renderSearchResults(q: string): void {
   destroyGroupSortables()
   const area = document.getElementById('groupsArea')!
@@ -571,10 +675,29 @@ function renderSearchResults(q: string): void {
   `
   area.appendChild(head)
 
+  // Web search action - always show when searching
+  const searchAction = document.createElement('div')
+  searchAction.className = 'search-web-action'
+  const engineName = getSearchEngineName(appData.settings.searchEngine)
+  searchAction.innerHTML = `
+    <button type="button" class="search-web-btn">
+      <i class="ri-search-line" aria-hidden="true"></i>
+      <span>${t('searchWithEngine', { engine: engineName, query: escHtml(q) })}</span>
+      <kbd>Enter</kbd>
+    </button>
+  `
+  searchAction.querySelector('.search-web-btn')!.addEventListener('click', () => {
+    const engine = appData.settings.searchEngine
+    if (/^https?:\/\//i.test(engine)) {
+      window.location.href = engine + encodeURIComponent(q)
+    }
+  })
+  area.appendChild(searchAction)
+
   if (results.length === 0) {
     const empty = document.createElement('div')
-    empty.className = 'empty-state'
-    empty.innerHTML = `<p>${t('searchEmpty', { query: escHtml(q) })}</p><p class="empty-hint">${t('searchEmptyHint')}</p>`
+    empty.className = 'empty-state empty-state-compact'
+    empty.innerHTML = `<p>${t('searchEmpty', { query: escHtml(q) })}</p>`
     area.appendChild(empty)
     return
   }

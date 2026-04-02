@@ -20,13 +20,11 @@ const DEFAULT_SETTINGS = {
   openLinkIn: 'newTab' as const,
   clockVisible: true,
   clockFormat: 'auto' as const,
-  sidebarOrder: ['clock', 'readLater', 'note', 'worldClock', 'bookmarkPick', 'countdown', 'dailyWisdom'] as SidebarWidgetId[],
-  sidebarHidden: ['countdown', 'dailyWisdom'] as SidebarWidgetId[],
+  // Simplified default: only clock and notes visible
+  sidebarOrder: ['clock', 'note', 'readLater', 'worldClock', 'bookmarkPick', 'countdown', 'dailyWisdom'] as SidebarWidgetId[],
+  sidebarHidden: ['worldClock', 'bookmarkPick', 'countdown', 'dailyWisdom', 'readLater'] as SidebarWidgetId[],
   worldClocks: [
-    { id: 'london', label: 'London', timezone: 'Europe/London' },
-    { id: 'tokyo', label: 'Tokyo', timezone: 'Asia/Tokyo' },
-    { id: 'newyork', label: 'New York', timezone: 'America/New_York' },
-    { id: 'paris', label: 'Paris', timezone: 'Europe/Paris' },
+    { id: 'local', label: 'Local', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
   ],
   worldClockViewMode: 'grid' as const,
   countdowns: [],
@@ -193,11 +191,23 @@ export function getPresetGroups(locale: LocaleCode): NavGroup[] {
   return getDefaultData(locale).groups
 }
 
-// chrome.storage.local wrapper — falls back to localStorage in dev
+// Chrome storage wrapper with sync support
+// Uses chrome.storage.sync for cross-device sync, falls back to local/localStorage
+
+const SYNC_KEYS = new Set([DATA_KEY, NOTES_KEY, QUICK_LINKS_KEY, WORKSPACES_KEY, CURRENT_WORKSPACE_KEY])
+const FIRST_RUN_KEY = 'lancer_first_run'
+
+function getStorage(key: string): chrome.storage.StorageArea | null {
+  if (typeof chrome === 'undefined' || !chrome.storage) return null
+  // Use sync for main data, local for workspace data (larger)
+  return SYNC_KEYS.has(key) ? chrome.storage.sync : chrome.storage.local
+}
+
 function chromeGet(key: string): Promise<string | null> {
-  if (typeof chrome !== 'undefined' && chrome.storage) {
+  const storage = getStorage(key)
+  if (storage) {
     return new Promise(resolve => {
-      chrome.storage.local.get(key, result => {
+      storage.get(key, result => {
         resolve(result[key] ?? null)
       })
     })
@@ -206,13 +216,23 @@ function chromeGet(key: string): Promise<string | null> {
 }
 
 function chromeSet(key: string, value: string): Promise<void> {
-  if (typeof chrome !== 'undefined' && chrome.storage) {
+  const storage = getStorage(key)
+  if (storage) {
     return new Promise(resolve => {
-      chrome.storage.local.set({ [key]: value }, resolve)
+      storage.set({ [key]: value }, resolve)
     })
   }
   localStorage.setItem(key, value)
   return Promise.resolve()
+}
+
+export async function isFirstRun(): Promise<boolean> {
+  const raw = await chromeGet(FIRST_RUN_KEY)
+  return raw !== 'done'
+}
+
+export async function markFirstRunComplete(): Promise<void> {
+  await chromeSet(FIRST_RUN_KEY, 'done')
 }
 
 export async function loadData(): Promise<AppData> {
