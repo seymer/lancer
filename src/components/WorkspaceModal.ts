@@ -126,12 +126,17 @@ export class WorkspaceModal {
       }
     }
     nameInput.addEventListener('input', () => {
-      const truncated = truncateToWidth(nameInput.value, MAX_LEN)
-      if (truncated !== nameInput.value) nameInput.value = truncated
-      nameInput.classList.remove('input-error')
-      counter.classList.remove('field-error')
-      counter.textContent = `${strWidth(nameInput.value)} / ${MAX_LEN}`
-    })
+          const truncated = truncateToWidth(nameInput.value, MAX_LEN)
+          if (truncated !== nameInput.value) {
+            nameInput.value = truncated
+            nameInput.classList.add('shake')
+            counter.classList.add('at-limit')
+            setTimeout(() => { nameInput.classList.remove('shake'); counter.classList.remove('at-limit') }, 400)
+          }
+          nameInput.classList.remove('input-error')
+          counter.classList.remove('field-error')
+          counter.textContent = `${strWidth(nameInput.value)} / ${MAX_LEN}`
+        })
 
     saveBtn.addEventListener('click', () => {
       const name = nameInput.value.trim()
@@ -323,12 +328,17 @@ export class WorkspaceModal {
       }
     }
     nameInput.addEventListener('input', () => {
-      const truncated = truncateToWidth(nameInput.value, MAX_LEN)
-      if (truncated !== nameInput.value) nameInput.value = truncated
-      nameInput.classList.remove('input-error')
-      counter.classList.remove('field-error')
-      counter.textContent = `${strWidth(nameInput.value)} / ${MAX_LEN}`
-    })
+          const truncated = truncateToWidth(nameInput.value, MAX_LEN)
+          if (truncated !== nameInput.value) {
+            nameInput.value = truncated
+            nameInput.classList.add('shake')
+            counter.classList.add('at-limit')
+            setTimeout(() => { nameInput.classList.remove('shake'); counter.classList.remove('at-limit') }, 400)
+          }
+          nameInput.classList.remove('input-error')
+          counter.classList.remove('field-error')
+          counter.textContent = `${strWidth(nameInput.value)} / ${MAX_LEN}`
+        })
 
     saveBtn.addEventListener('click', () => {
       const name = nameInput.value.trim()

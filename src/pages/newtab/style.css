@@ -143,6 +143,13 @@ body {
   z-index: 100;
 }
 
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
 .logo {
   font-family: var(--font-display);
   font-weight: 800;
@@ -155,13 +162,16 @@ body {
 
 .workspace-container {
   flex-shrink: 0;
+  min-width: 0;
+  max-width: 200px;
 }
 
 .search-wrap {
-  flex: 1;
-  max-width: 440px;
-  margin: 0 auto;
-  position: relative;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 440px;
+  max-width: calc(100% - 480px);
 }
 
 .search-icon {
@@ -245,6 +255,7 @@ body {
   font-size: 13px;
   transition: all var(--duration-fast);
   min-width: 140px;
+  max-width: 200px;
   justify-content: space-between;
 }
 
@@ -2602,6 +2613,11 @@ html.is-dragging * {
   font-size: 11px;
   color: var(--text3);
   text-align: right;
+  transition: color 0.2s;
+}
+
+.workspace-modal .name-counter.at-limit {
+  color: #e53e3e;
 }
 
 .workspace-modal .icon-hint {
@@ -2953,7 +2969,8 @@ html.is-dragging * {
   border-color: var(--accent);
 }
 
-.form-input.shake {
+.form-input.shake,
+.workspace-name-input.shake {
   animation: shake .35s ease;
 }
 
