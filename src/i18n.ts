@@ -375,6 +375,7 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     'workspace.manageTitle': '管理工作区',
     'workspace.empty': '暂无工作区',
     'workspace.current': '当前',
+    'workspace.nameRequired': '请输入工作区名称',
   },
   // zh-TW: same key structure as zh-CN
   'zh-TW': {
@@ -736,6 +737,7 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     'workspace.manageTitle': '管理工作區',
     'workspace.empty': '暫無工作區',
     'workspace.current': '目前',
+    'workspace.nameRequired': '請輸入工作區名稱',
   },
   en: {
     confirm: 'Confirm',
@@ -1096,6 +1098,7 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     'workspace.manageTitle': 'Manage workspaces',
     'workspace.empty': 'No workspaces',
     'workspace.current': 'Current',
+    'workspace.nameRequired': 'Please enter a workspace name',
   },
   ja: {
     confirm: '確認',
@@ -1456,6 +1459,7 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     'workspace.manageTitle': 'ワークスペース管理',
     'workspace.empty': 'ワークスペースなし',
     'workspace.current': '現在',
+    'workspace.nameRequired': '名前を入力してください',
   },
 }
 

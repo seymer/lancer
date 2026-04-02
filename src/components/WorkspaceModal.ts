@@ -3,6 +3,14 @@ import { t } from '../i18n'
 import { genId } from '../store/storage'
 import { escHtml, escAttr } from '../utils/escHtml'
 
+const MAX_WIDTH = 20
+const strWidth = (s: string) => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 0x2E7F ? 2 : 1), 0)
+const truncateToWidth = (s: string, max: number) => {
+  let w = 0, i = 0
+  for (const c of s) { const cw = c.charCodeAt(0) > 0x2E7F ? 2 : 1; if (w + cw > max) break; w += cw; i += c.length }
+  return s.slice(0, i)
+}
+
 interface WorkspaceModalOptions {
   mode: 'create' | 'manage'
   workspaces: Workspace[]
@@ -68,7 +76,7 @@ export class WorkspaceModal {
       <div class="modal-body">
         <div class="form-group">
           <label>${t('workspace.name')}</label>
-          <input type="text" class="workspace-name-input" placeholder="${t('workspace.namePlaceholder')}" />
+          <input type="text" class="workspace-name-input" placeholder="${t('workspace.namePlaceholder')}" maxlength="20" />
         </div>
         <div class="form-group">
           <label>${t('workspace.icon')}</label>
@@ -92,6 +100,13 @@ export class WorkspaceModal {
     const cancelBtn = modal.querySelector('.btn-cancel') as HTMLButtonElement
     const closeBtn = modal.querySelector('.modal-close') as HTMLButtonElement
 
+    const MAX_LEN = MAX_WIDTH
+    nameInput.maxLength = MAX_LEN * 2 // allow browser input, we enforce width manually
+    const counter = document.createElement('div')
+    counter.className = 'name-counter'
+    counter.textContent = `0 / ${MAX_LEN}`
+    nameInput.insertAdjacentElement('afterend', counter)
+
     nameInput.focus()
 
     // Icon selection
@@ -103,9 +118,28 @@ export class WorkspaceModal {
       })
     })
 
+    const showNameError = () => {
+      nameInput.classList.add('input-error')
+      if (!counter.classList.contains('field-error')) {
+        counter.classList.add('field-error')
+        counter.textContent = t('workspace.nameRequired')
+      }
+    }
+    nameInput.addEventListener('input', () => {
+      const truncated = truncateToWidth(nameInput.value, MAX_LEN)
+      if (truncated !== nameInput.value) nameInput.value = truncated
+      nameInput.classList.remove('input-error')
+      counter.classList.remove('field-error')
+      counter.textContent = `${strWidth(nameInput.value)} / ${MAX_LEN}`
+    })
+
     saveBtn.addEventListener('click', () => {
       const name = nameInput.value.trim()
-      if (!name) return
+      if (!name) {
+        showNameError()
+        nameInput.focus()
+        return
+      }
       const icon = `ri-${selectedIcon}-${iconStyle}`
       const workspace: Workspace = {
         id: genId('ws'),
@@ -230,7 +264,7 @@ export class WorkspaceModal {
       <div class="modal-body">
         <div class="form-group">
           <label>${t('workspace.name')}</label>
-          <input type="text" class="workspace-name-input" value="${escAttr(workspace.name)}" />
+          <input type="text" class="workspace-name-input" value="${escAttr(workspace.name)}" maxlength="20" />
         </div>
         <div class="form-group">
           <label>${t('workspace.icon')}</label>
@@ -253,7 +287,14 @@ export class WorkspaceModal {
     
     const nameInput = editModal.querySelector('.workspace-name-input') as HTMLInputElement
     let selectedIcon = currentIconName
-    
+
+    const MAX_LEN = MAX_WIDTH
+    nameInput.maxLength = MAX_LEN * 2
+    const counter = document.createElement('div')
+    counter.className = 'name-counter'
+    counter.textContent = `${strWidth(nameInput.value)} / ${MAX_LEN}`
+    nameInput.insertAdjacentElement('afterend', counter)
+
     nameInput.focus()
     nameInput.select()
     
@@ -274,9 +315,28 @@ export class WorkspaceModal {
       setTimeout(() => editOverlay.remove(), 200)
     }
     
+    const showNameError = () => {
+      nameInput.classList.add('input-error')
+      if (!counter.classList.contains('field-error')) {
+        counter.classList.add('field-error')
+        counter.textContent = t('workspace.nameRequired')
+      }
+    }
+    nameInput.addEventListener('input', () => {
+      const truncated = truncateToWidth(nameInput.value, MAX_LEN)
+      if (truncated !== nameInput.value) nameInput.value = truncated
+      nameInput.classList.remove('input-error')
+      counter.classList.remove('field-error')
+      counter.textContent = `${strWidth(nameInput.value)} / ${MAX_LEN}`
+    })
+
     saveBtn.addEventListener('click', () => {
       const name = nameInput.value.trim()
-      if (!name) return
+      if (!name) {
+        showNameError()
+        nameInput.focus()
+        return
+      }
       const icon = `ri-${selectedIcon}-${iconStyle}`
       this.options.onRename?.(workspace.id, name, icon)
       closeEditModal()

@@ -2587,6 +2587,23 @@ html.is-dragging * {
   outline: none;
 }
 
+.workspace-modal input.input-error {
+  border-color: #e53e3e;
+}
+
+.workspace-modal .field-error {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #e53e3e;
+}
+
+.workspace-modal .name-counter {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text3);
+  text-align: right;
+}
+
 .workspace-modal .icon-hint {
   margin-top: 6px;
   font-size: 11px;
