@@ -24,7 +24,11 @@ const DEFAULT_SETTINGS = {
   sidebarOrder: ['clock', 'note', 'readLater', 'worldClock', 'bookmarkPick', 'countdown', 'dailyWisdom'] as SidebarWidgetId[],
   sidebarHidden: ['worldClock', 'bookmarkPick', 'countdown', 'dailyWisdom'] as SidebarWidgetId[],
   worldClocks: [
-    { id: 'local', label: 'Local', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+    { id: 'new_york', label: 'New York', timezone: 'America/New_York' },
+    { id: 'london', label: 'London', timezone: 'Europe/London' },
+    { id: 'paris', label: 'Paris', timezone: 'Europe/Paris' },
+    { id: 'beijing', label: 'Beijing', timezone: 'Asia/Shanghai' },
+    { id: 'tokyo', label: 'Tokyo', timezone: 'Asia/Tokyo' },
   ],
   worldClockViewMode: 'grid' as const,
   countdowns: [],
