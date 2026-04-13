@@ -22,6 +22,7 @@ export class CountdownWidget {
   private viewMode: 'grid' | 'list'
   private sortMode: 'date' | 'manual'
   private sortable: Sortable | null = null
+  private editMode = false
 
   constructor(options: CountdownWidgetOptions) {
     this.options = options
@@ -47,6 +48,7 @@ export class CountdownWidget {
           <i class="ri-${this.viewMode === 'grid' ? 'list-check' : 'layout-grid-line'}"></i>
         </button>
         ${this.options.onClearExpired ? `<button type="button" class="widget-action widget-action-danger" id="cdClearExpiredBtn" title="${t('countdownClearExpired')}"><i class="ri-alarm-warning-line"></i></button>` : ''}
+        ${this.options.onDelete ? `<button type="button" class="widget-action" id="cdEditModeBtn" title="${t('edit')}"><i class="ri-edit-line"></i></button>` : ''}
         ${this.options.onAdd ? `<button type="button" class="widget-action" id="cdAddBtn" title="${t('countdownAdd')}"><i class="ri-add-line"></i></button>` : ''}
       </div>
     `
@@ -80,6 +82,15 @@ export class CountdownWidget {
       addBtn.addEventListener('click', () => this.options.onAdd!())
     }
 
+    const editModeBtn = header.querySelector('#cdEditModeBtn')
+    if (editModeBtn && this.options.onDelete) {
+      editModeBtn.addEventListener('click', () => {
+        this.editMode = !this.editMode
+        editModeBtn.classList.toggle('is-active', this.editMode)
+        this.render()
+      })
+    }
+
     const clearExpiredBtn = header.querySelector('#cdClearExpiredBtn')
     if (clearExpiredBtn && this.options.onClearExpired) {
       clearExpiredBtn.addEventListener('click', () => this.options.onClearExpired!())
@@ -103,6 +114,7 @@ export class CountdownWidget {
     }
 
     if (this.options.countdowns.length === 0) {
+      container.className = ''
       container.innerHTML = `<div class="countdown-empty">${t('countdownEmpty')}</div>`
       return
     }
@@ -145,7 +157,8 @@ export class CountdownWidget {
       const isUrgent = days >= 0 && days <= 7
 
       return `
-        <div class="countdown-item ${isPast ? 'is-past' : ''} ${isToday ? 'is-today' : ''} ${isUrgent ? 'is-urgent' : ''}" data-cd-id="${item.id}">
+        <div class="countdown-item ${isPast ? 'is-past' : ''} ${isToday ? 'is-today' : ''} ${isUrgent ? 'is-urgent' : ''} ${this.editMode ? 'is-edit-mode' : ''}" data-cd-id="${item.id}">
+          ${this.editMode ? `<button type="button" class="countdown-delete-badge" data-cd-del="${item.id}" title="${t('delete')}"><i class="ri-subtract-line"></i></button>` : ''}
           <div class="countdown-content">
             <div class="countdown-name" title="${item.name}">${item.name}</div>
             <div class="countdown-date">${this.formatDate(item.date)}</div>
@@ -153,7 +166,6 @@ export class CountdownWidget {
           <div class="countdown-days">${numberText}</div>
           <div class="countdown-unit">${unitText}</div>
           <div class="countdown-full-text">${fullText}</div>
-          ${this.options.onDelete ? `<button type="button" class="countdown-delete" data-cd-del="${item.id}" title="${t('delete')}"><i class="ri-close-line"></i></button>` : ''}
         </div>
       `
     }).join('')
@@ -161,12 +173,13 @@ export class CountdownWidget {
     // 事件监听
     container.querySelectorAll('.countdown-name').forEach(el => {
       el.addEventListener('click', () => {
+        if (this.editMode) return
         const id = (el.parentElement?.parentElement as HTMLElement)?.dataset.cdId!
         const item = this.options.countdowns.find(c => c.id === id)
         if (item && this.options.onEdit) this.options.onEdit(item)
       })
     })
-    container.querySelectorAll<HTMLButtonElement>('.countdown-delete').forEach(btn => {
+    container.querySelectorAll<HTMLButtonElement>('.countdown-delete-badge').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation()
         this.options.onDelete!(btn.dataset.cdDel!)

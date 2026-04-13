@@ -2898,6 +2898,11 @@ html.is-dragging * {
   justify-content: flex-end;
   padding: 20px 28px 24px;
   border-top: 1px solid var(--border);
+}
+
+.modal-footer-left {
+  margin-right: auto;
+}
   flex-shrink: 0;
 }
 
@@ -4260,32 +4265,45 @@ html.is-dragging * {
   transition: background-color .15s, border-color .15s, box-shadow .15s, opacity .15s;
 }
 
-.countdown-delete {
-  display: none;
+@keyframes cd-wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-1.5deg); }
+  75% { transform: rotate(1.5deg); }
+}
+
+.countdown-item.is-edit-mode {
+  animation: cd-wiggle .4s ease-in-out infinite;
+  cursor: default;
+}
+
+.countdown-delete-badge {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: -7px;
+  left: -7px;
   width: 18px;
   height: 18px;
-  padding: 0;
+  border-radius: 50%;
+  background: #e53e3e;
+  color: #fff;
   border: none;
-  background: none;
-  color: var(--text3);
   cursor: pointer;
   font-size: 14px;
   line-height: 1;
-  border-radius: 4px;
+  display: flex;
   align-items: center;
   justify-content: center;
+  z-index: 1;
+  padding: 0;
+  box-shadow: 0 1px 3px rgba(0,0,0,.3);
+  transition: transform .1s;
 }
 
-.countdown-item:hover .countdown-delete {
-  display: flex;
+.countdown-delete-badge:hover {
+  transform: scale(1.15);
 }
 
-.countdown-delete:hover {
-  color: var(--danger, #e53e3e);
-}
+
+
 
 [data-theme="dark"] .countdown-item {
   background: var(--bg3);
