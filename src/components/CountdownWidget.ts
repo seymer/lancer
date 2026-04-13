@@ -153,6 +153,7 @@ export class CountdownWidget {
           <div class="countdown-days">${numberText}</div>
           <div class="countdown-unit">${unitText}</div>
           <div class="countdown-full-text">${fullText}</div>
+          ${this.options.onDelete ? `<button type="button" class="countdown-delete" data-cd-del="${item.id}" title="${t('delete')}"><i class="ri-close-line"></i></button>` : ''}
         </div>
       `
     }).join('')
@@ -163,6 +164,12 @@ export class CountdownWidget {
         const id = (el.parentElement?.parentElement as HTMLElement)?.dataset.cdId!
         const item = this.options.countdowns.find(c => c.id === id)
         if (item && this.options.onEdit) this.options.onEdit(item)
+      })
+    })
+    container.querySelectorAll<HTMLButtonElement>('.countdown-delete').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation()
+        this.options.onDelete!(btn.dataset.cdDel!)
       })
     })
 

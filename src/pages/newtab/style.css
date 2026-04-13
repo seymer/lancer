@@ -4260,6 +4260,33 @@ html.is-dragging * {
   transition: background-color .15s, border-color .15s, box-shadow .15s, opacity .15s;
 }
 
+.countdown-delete {
+  display: none;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text3);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  border-radius: 4px;
+  align-items: center;
+  justify-content: center;
+}
+
+.countdown-item:hover .countdown-delete {
+  display: flex;
+}
+
+.countdown-delete:hover {
+  color: var(--danger, #e53e3e);
+}
+
 [data-theme="dark"] .countdown-item {
   background: var(--bg3);
 }
