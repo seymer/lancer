@@ -22,7 +22,7 @@ const DEFAULT_SETTINGS = {
   clockFormat: 'auto' as const,
   // Simplified default: only clock and notes visible
   sidebarOrder: ['clock', 'note', 'readLater', 'worldClock', 'bookmarkPick', 'countdown', 'dailyWisdom'] as SidebarWidgetId[],
-  sidebarHidden: ['worldClock', 'bookmarkPick', 'countdown', 'dailyWisdom', 'readLater'] as SidebarWidgetId[],
+  sidebarHidden: ['worldClock', 'bookmarkPick', 'countdown', 'dailyWisdom'] as SidebarWidgetId[],
   worldClocks: [
     { id: 'local', label: 'Local', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
   ],
