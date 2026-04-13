@@ -2386,6 +2386,17 @@ html.is-dragging * {
   text-align: center;
 }
 
+.read-later-view-toggle.is-active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.read-later-domain-count {
+  font-size: 11px;
+  color: var(--text3);
+  font-weight: normal;
+}
+
 .read-later-select-overlay {
   position: fixed;
   inset: 0;

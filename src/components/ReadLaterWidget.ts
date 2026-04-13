@@ -28,6 +28,8 @@ export class ReadLaterWidget {
   /** Selected item ids */
   private selectedItemIds = new Set<string>()
   private unsubscribeStorage: () => void = () => {}
+  /** View mode: default list or grouped by domain */
+  private viewMode: 'default' | 'byDomain' = 'default'
 
   constructor(options: ReadLaterWidgetOptions) {
     this.options = options
@@ -46,7 +48,10 @@ export class ReadLaterWidget {
     el.innerHTML = `
       <div class="widget-header">
         <span class="widget-title">// ${t('readLaterTitle')}</span>
-        <button type="button" class="widget-action widget-action-danger" id="rlClearAll">${t('readLaterClearAll')}</button>
+        <div class="widget-header-actions">
+          <button type="button" class="widget-action read-later-view-toggle" id="rlViewToggle" title="${t('readLaterViewByDomain')}"><i class="ri-node-tree" aria-hidden="true"></i></button>
+          <button type="button" class="widget-action widget-action-danger" id="rlClearAll">${t('readLaterClearAll')}</button>
+        </div>
       </div>
       <div class="widget-actions-row">
         <button type="button" class="widget-action" id="rlAddAll">${t('readLaterAddAll')}</button>
@@ -59,6 +64,13 @@ export class ReadLaterWidget {
     el.querySelector('#rlRestoreAll')!.addEventListener('click', () => this.restoreAll())
     el.querySelector('#rlSelectSome')!.addEventListener('click', () => this.openSelectTabs())
     el.querySelector('#rlClearAll')!.addEventListener('click', () => this.clearAll())
+    el.querySelector('#rlViewToggle')!.addEventListener('click', () => {
+      this.viewMode = this.viewMode === 'default' ? 'byDomain' : 'default'
+      const btn = el.querySelector<HTMLButtonElement>('#rlViewToggle')!
+      btn.classList.toggle('is-active', this.viewMode === 'byDomain')
+      btn.title = this.viewMode === 'byDomain' ? t('readLaterViewDefault') : t('readLaterViewByDomain')
+      this.render()
+    })
     return el
   }
 
@@ -92,6 +104,11 @@ export class ReadLaterWidget {
     const total = this.data.ungrouped.length + this.data.groups.reduce((s, g) => s + g.items.length, 0)
     if (total === 0) {
       list.innerHTML = `<p class="read-later-empty">${t('readLaterEmpty')}</p>`
+      return
+    }
+
+    if (this.viewMode === 'byDomain') {
+      this.renderByDomain(list)
       return
     }
 
@@ -244,6 +261,134 @@ export class ReadLaterWidget {
       })
       list.appendChild(section)
     })
+  }
+
+  private static readonly DOMAIN_LABELS: Record<string, string> = {
+    'youtube.com': 'YouTube', 'youtu.be': 'YouTube',
+    'github.com': 'GitHub',
+    'google.com': 'Google',
+    'twitter.com': 'Twitter', 'x.com': 'X (Twitter)',
+    'reddit.com': 'Reddit',
+    'stackoverflow.com': 'Stack Overflow',
+    'medium.com': 'Medium',
+    'notion.so': 'Notion',
+    'figma.com': 'Figma',
+    'wikipedia.org': 'Wikipedia',
+    'bilibili.com': 'Bilibili',
+    'zhihu.com': '知乎',
+    'weibo.com': '微博',
+    'douban.com': '豆瓣',
+    'juejin.cn': '掘金',
+    'v2ex.com': 'V2EX',
+    'sspai.com': '少数派',
+    'cnblogs.com': '博客园',
+    'csdn.net': 'CSDN',
+    'taobao.com': '淘宝', 'tmall.com': '天猫', 'jd.com': '京东',
+    'baidu.com': '百度',
+    'qq.com': 'QQ',
+    'aliyun.com': '阿里云', 'huaweicloud.com': '华为云',
+    'npmjs.com': 'npm', 'pypi.org': 'PyPI',
+    'mozilla.org': 'MDN',
+    'amazon.com': 'AWS',
+    'microsoft.com': 'Azure',
+    'vercel.com': 'Vercel', 'netlify.com': 'Netlify',
+    'linear.app': 'Linear',
+    'atlassian.com': 'Atlassian',
+    'gitlab.com': 'GitLab', 'bitbucket.org': 'Bitbucket',
+  }
+
+  /** Hosting platforms where subdomains are distinct sites — keep full hostname */
+  private static readonly KEEP_FULL_HOST = new Set([
+    'github.io', 'gitlab.io', 'vercel.app', 'netlify.app', 'pages.dev', 'web.app', 'firebaseapp.com',
+  ])
+
+  private static extractDomainKey(hostname: string): string {
+    // Keep IPs as-is
+    if (/^[\d.]+$/.test(hostname)) return hostname
+    const parts = hostname.split('.')
+    if (parts.length < 2) return hostname
+    const sld = parts.slice(-2).join('.')
+    // If it's a hosting platform, keep full hostname
+    if (ReadLaterWidget.KEEP_FULL_HOST.has(sld)) return hostname
+    return sld
+  }
+
+  private static formatDomainLabel(domainKey: string): string {
+    if (ReadLaterWidget.DOMAIN_LABELS[domainKey]) return ReadLaterWidget.DOMAIN_LABELS[domainKey]
+    return domainKey.charAt(0).toUpperCase() + domainKey.slice(1)
+  }
+
+  private renderByDomain(list: Element): void {
+    // Collect all items with their delete callbacks
+    const allItems: { item: { id: string; url: string; title: string; addedAt: number }; onDelete: (id: string) => void }[] = []
+    this.data.ungrouped.forEach((item) => {
+      allItems.push({
+        item,
+        onDelete: (id) => {
+          this.data.ungrouped = this.data.ungrouped.filter((x) => x.id !== id)
+          this.persist()
+        },
+      })
+    })
+    this.data.groups.forEach((group) => {
+      group.items.forEach((item) => {
+        allItems.push({
+          item: { ...item, addedAt: 0 },
+          onDelete: (id) => {
+            const g = this.data.groups.find((x) => x.id === group.id)
+            if (g) {
+              g.items = g.items.filter((x) => x.id !== id)
+              if (g.items.length === 0) this.data.groups = this.data.groups.filter((x) => x.id !== group.id)
+            }
+            this.persist()
+          },
+        })
+      })
+    })
+
+    // Group by domain key (second-level domain)
+    const domainMap = new Map<string, typeof allItems>()
+    for (const entry of allItems) {
+      let host = entry.item.url
+      try { host = ReadLaterWidget.extractDomainKey(new URL(entry.item.url).hostname) } catch { /* keep raw url */ }
+      if (!domainMap.has(host)) domainMap.set(host, [])
+      domainMap.get(host)!.push(entry)
+    }
+
+    // Sort domains alphabetically
+    const sorted = [...domainMap.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+
+    for (const [domain, entries] of sorted) {
+      const label = ReadLaterWidget.formatDomainLabel(domain)
+      const collapsed = this.groupCollapsed.get(`domain:${domain}`) ?? false
+      const section = document.createElement('div')
+      section.className = 'read-later-section read-later-group'
+      section.innerHTML = `
+        <div class="read-later-section-head" data-domain="${escAttr(domain)}">
+          <span class="read-later-section-title read-later-group-toggle">${collapsed ? '▶' : '▼'} ${escHtml(label)} <span class="read-later-domain-count">(${entries.length})</span></span>
+          <span class="read-later-group-actions">
+            <span class="read-later-group-restore-remove" role="button" tabindex="0" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
+          </span>
+        </div>
+        <ul class="read-later-items ${collapsed ? 'is-collapsed' : ''}"></ul>
+      `
+      const ul = section.querySelector('ul')!
+      for (const { item, onDelete } of entries) {
+        ul.appendChild(this.renderItem(item, onDelete))
+      }
+      section.querySelector('.read-later-group-toggle')!.addEventListener('click', () => {
+        this.groupCollapsed.set(`domain:${domain}`, !collapsed)
+        this.render()
+      })
+      const urls = entries.map(e => e.item.url)
+      section.querySelector('.read-later-group-restore-remove')!.addEventListener('click', async (e) => {
+        e.stopPropagation()
+        entries.forEach(({ onDelete, item }) => onDelete(item.id))
+        await this.openUrls(urls)
+        this.options.onToast?.(`${t('readLaterRestoreAndRemove')}: ${label} ✓`)
+      })
+      list.appendChild(section)
+    }
   }
 
   private enterSelectMode(groupId: string): void {

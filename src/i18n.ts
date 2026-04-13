@@ -338,6 +338,8 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     readLaterMoveSelected: '收集',
     readLaterRegroupTitle: '重新分组',
     readLaterNewGroupName: '新组名',
+    readLaterViewDefault: '默认视图',
+    readLaterViewByDomain: '按域名',
     // Popup
     popupSaveCurrent: '保存当前',
     popupSaveCurrentSub: '保存并关闭',
@@ -704,6 +706,8 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     readLaterMoveSelected: '收集',
     readLaterRegroupTitle: '重新分組',
     readLaterNewGroupName: '新組名',
+    readLaterViewDefault: '預設視圖',
+    readLaterViewByDomain: '依網域',
     // Popup
     popupSaveCurrent: '儲存目前',
     popupSaveCurrentSub: '儲存並關閉',
@@ -1069,6 +1073,8 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     readLaterMoveSelected: 'Collect',
     readLaterRegroupTitle: 'Regroup',
     readLaterNewGroupName: 'New group name',
+    readLaterViewDefault: 'Default',
+    readLaterViewByDomain: 'By domain',
     // Popup
     popupSaveCurrent: 'Current tabs',
     popupSaveCurrentSub: 'Save & close',
@@ -1434,6 +1440,8 @@ const messages: Record<LocaleCode, Record<string, string>> = {
     readLaterMoveSelected: 'まとめる',
     readLaterRegroupTitle: '再グループ化',
     readLaterNewGroupName: '新規グループ名',
+    readLaterViewDefault: 'デフォルト',
+    readLaterViewByDomain: 'ドメイン別',
     // Popup
     popupSaveCurrent: '現在のタブ',
     popupSaveCurrentSub: '保存して閉じる',
