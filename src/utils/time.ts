@@ -31,10 +31,12 @@ export function formatWeek(d: Date, locale?: string): string {
   return WEEKS_ZH_CN[d.getDay()]
 }
 
+/** ISO 8601 week number (week starts Monday, first week contains first Thursday) */
 export function getWeekNumber(d: Date): number {
-  const day = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-  const jan1 = new Date(d.getFullYear(), 0, 1)
-  return Math.ceil(((day.getTime() - jan1.getTime()) / 86400000 + jan1.getDay() + 1) / 7)
+  const date = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  date.setDate(date.getDate() + 3 - ((date.getDay() + 6) % 7))
+  const week1 = new Date(date.getFullYear(), 0, 4)
+  return 1 + Math.round(((date.getTime() - week1.getTime()) / 86400000 - 3 + ((week1.getDay() + 6) % 7)) / 7)
 }
 
 /** Day of year, 1–366 */

@@ -203,7 +203,8 @@ function chromeGet(key: string): Promise<string | null> {
   if (typeof chrome !== 'undefined' && chrome.storage) {
     return new Promise(resolve => {
       chrome.storage.local.get(key, result => {
-        resolve(result[key] ?? null)
+        const val = result[key]
+        resolve(typeof val === 'string' ? val : null)
       })
     })
   }
@@ -265,6 +266,8 @@ export async function saveNotes(notes: NoteItem[]): Promise<void> {
 }
 
 const QUICK_LINKS_MODE_KEY = 'lancer_quick_links_mode'
+const QUICK_LINKS_EDIT_KEY = 'lancer_quick_links_edit'
+const BOOKMARK_FOLDER_KEY = 'lancer_bookmark_folder_id'
 
 const DEFAULT_QUICK_LINKS: QuickLink[] = [
   { id: '1', name: 'GitHub', url: 'https://github.com', icon: 'github-fill', favorite: true },
@@ -273,49 +276,47 @@ const DEFAULT_QUICK_LINKS: QuickLink[] = [
   { id: '4', name: 'Drive', url: 'https://drive.google.com', icon: 'drive-line', favorite: false },
 ]
 
-export function getQuickLinks(): QuickLink[] {
-  const raw = localStorage.getItem(QUICK_LINKS_KEY)
+export async function getQuickLinks(): Promise<QuickLink[]> {
+  const raw = await chromeGet(QUICK_LINKS_KEY)
   if (!raw) return DEFAULT_QUICK_LINKS
-  try {
-    return JSON.parse(raw)
-  } catch {
-    return DEFAULT_QUICK_LINKS
-  }
+  try { return JSON.parse(raw) } catch { return DEFAULT_QUICK_LINKS }
 }
 
-export function saveQuickLinks(links: QuickLink[]): void {
-  localStorage.setItem(QUICK_LINKS_KEY, JSON.stringify(links))
+export async function saveQuickLinks(links: QuickLink[]): Promise<void> {
+  await chromeSet(QUICK_LINKS_KEY, JSON.stringify(links))
 }
 
-export function getQuickLinksMode(): QuickLinksMode {
-  const raw = localStorage.getItem(QUICK_LINKS_MODE_KEY)
+export async function getQuickLinksMode(): Promise<QuickLinksMode> {
+  const raw = await chromeGet(QUICK_LINKS_MODE_KEY)
   if (raw === 'favorites' || raw === 'hidden') return raw
   return 'more'
 }
 
-export function saveQuickLinksMode(mode: QuickLinksMode): void {
-  localStorage.setItem(QUICK_LINKS_MODE_KEY, mode)
+export async function saveQuickLinksMode(mode: QuickLinksMode): Promise<void> {
+  await chromeSet(QUICK_LINKS_MODE_KEY, mode)
 }
 
-const QUICK_LINKS_EDIT_KEY = 'lancer_quick_links_edit'
-
-export function getQuickLinksEditMode(): boolean {
-  return localStorage.getItem(QUICK_LINKS_EDIT_KEY) === '1'
+export async function getQuickLinksEditMode(): Promise<boolean> {
+  const raw = await chromeGet(QUICK_LINKS_EDIT_KEY)
+  return raw === '1'
 }
 
-export function saveQuickLinksEditMode(editing: boolean): void {
-  localStorage.setItem(QUICK_LINKS_EDIT_KEY, editing ? '1' : '0')
+export async function saveQuickLinksEditMode(editing: boolean): Promise<void> {
+  await chromeSet(QUICK_LINKS_EDIT_KEY, editing ? '1' : '0')
 }
 
-const BOOKMARK_FOLDER_KEY = 'lancer_bookmark_folder_id'
-
-export function getBookmarkFolderId(): string | null {
-  return localStorage.getItem(BOOKMARK_FOLDER_KEY)
+export async function getBookmarkFolderId(): Promise<string | null> {
+  return await chromeGet(BOOKMARK_FOLDER_KEY)
 }
 
-export function saveBookmarkFolderId(id: string | null): void {
-  if (id) localStorage.setItem(BOOKMARK_FOLDER_KEY, id)
-  else localStorage.removeItem(BOOKMARK_FOLDER_KEY)
+export async function saveBookmarkFolderId(id: string | null): Promise<void> {
+  if (id) {
+    await chromeSet(BOOKMARK_FOLDER_KEY, id)
+  } else if (typeof chrome !== 'undefined' && chrome.storage) {
+    await new Promise<void>(r => chrome.storage.local.remove(BOOKMARK_FOLDER_KEY, r))
+  } else {
+    localStorage.removeItem(BOOKMARK_FOLDER_KEY)
+  }
 }
 
 const DEFAULT_READ_LATER: ReadLaterData = { ungrouped: [], groups: [] }

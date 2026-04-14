@@ -258,11 +258,12 @@ const REMIX_LOGO_BRAND_COLORS: Record<string, string> = {
   inbox: '#EA4335',
 }
 
-/** Parse base name from Remix class (e.g. ri-youtube-line → youtube) */
+/** Parse base name from Remix class (e.g. ri-youtube-line → youtube, ri-facebook-box-fill → facebook) */
 function remixIconToBase(value: string): string {
   return value
     .replace(/^ri-/, '')
-    .replace(/-line$|-fill$|-box$|-circle$|-2$|-pay$|-channels$/, '')
+    .replace(/-(line|fill)$/, '')
+    .replace(/-(box|circle|2|pay|channels)$/, '')
 }
 
 /** Get Logo brand color, or null */
@@ -378,7 +379,7 @@ export function filterIconsBySearch(search: string): readonly { value: string; k
   const q = search.trim().toLowerCase()
   if (!q) return REMIX_ICON_OPTIONS
   return getFullIconOptionsSync().filter(
-    opt => opt.value.replace(/^ri-/, '').replace(/-line$|-fill$|-box$|-circle$|-2$|-pay$|-channels$/, '').includes(q) ||
+    opt => opt.value.replace(/^ri-/, '').replace(/-(line|fill)$/, '').replace(/-(box|circle|2|pay|channels)$/, '').includes(q) ||
            opt.keywords.some(kw => kw.toLowerCase().includes(q))
   )
 }

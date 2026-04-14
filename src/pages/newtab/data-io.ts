@@ -15,6 +15,7 @@ const VALID_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'd
 /** Allowlist of known safe search engine URL prefixes */
 const VALID_SEARCH_ENGINES = [
   'https://www.google.com/search?q=',
+  'https://www.bing.com/search?q=',
   'https://duckduckgo.com/?q=',
   'https://kagi.com/search?q=',
   'https://yandex.com/search/?text=',

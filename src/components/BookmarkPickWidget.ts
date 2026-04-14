@@ -110,7 +110,7 @@ export class BookmarkPickWidget {
     if (folders.length === 0) {
       container.innerHTML = `<p class="bookmark-pick-hint">${t('bookmarkPickNoFolders')}</p>`
     } else {
-      const currentId = getBookmarkFolderId()
+      const currentId = await getBookmarkFolderId()
       for (const f of folders) {
         const btn = document.createElement('button')
         btn.type = 'button'
@@ -118,8 +118,8 @@ export class BookmarkPickWidget {
         btn.textContent = f.path || f.title
         btn.title = f.id
         btn.dataset.id = f.id
-        btn.addEventListener('click', () => {
-          saveBookmarkFolderId(f.id)
+        btn.addEventListener('click', async () => {
+          await saveBookmarkFolderId(f.id)
           this.toggleFolderList()
         })
         container.appendChild(btn)
@@ -128,8 +128,8 @@ export class BookmarkPickWidget {
       clearBtn.type = 'button'
       clearBtn.className = 'bookmark-folder-btn bookmark-folder-clear'
       clearBtn.textContent = t('bookmarkPickClearFolder')
-      clearBtn.addEventListener('click', () => {
-        saveBookmarkFolderId(null)
+      clearBtn.addEventListener('click', async () => {
+        await saveBookmarkFolderId(null)
         this.toggleFolderList()
       })
       container.appendChild(clearBtn)
@@ -138,7 +138,7 @@ export class BookmarkPickWidget {
   }
 
   private async renderPick(container: HTMLElement): Promise<void> {
-    const folderId = getBookmarkFolderId()
+    const folderId = await getBookmarkFolderId()
     if (!folderId || !hasBookmarksAPI()) {
       container.innerHTML = `<p class="bookmark-pick-hint">${t('bookmarkPickSelectHint')}</p>`
       return

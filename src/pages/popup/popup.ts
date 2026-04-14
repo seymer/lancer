@@ -1,10 +1,11 @@
+import 'remixicon/fonts/remixicon.css'
 import type { ReadLaterGroup, ReadLaterItem, ReadLaterData } from '../../types'
 import { genId, getReadLaterData, saveReadLaterData, loadData } from '../../store/storage'
 import { initLocale, t } from '../../i18n'
 import { escHtml, escAttr } from '../../utils/escHtml'
 
 /* ── DOM refs ── */
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+const $ = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null
 
 const viewMain = $<HTMLDivElement>('viewMain')
 const viewSelect = $<HTMLDivElement>('viewSelect')
@@ -100,38 +101,38 @@ async function init() {
 }
 
 async function applyLabels() {
-  lblCurrent.textContent = t('popupSaveCurrent')
-  lblCurrentSub.textContent = t('popupSaveCurrentSub')
-  lblSelect.textContent = t('popupSelectTabs')
-  lblSelectSub.textContent = t('popupSelectTabsSub')
-  lblAll.textContent = t('popupSaveAll')
-  lblRestore.textContent = t('popupRestoreLast')
+  if (lblCurrent) lblCurrent.textContent = t('popupSaveCurrent')
+  if (lblCurrentSub) lblCurrentSub.textContent = t('popupSaveCurrentSub')
+  if (lblSelect) lblSelect.textContent = t('popupSelectTabs')
+  if (lblSelectSub) lblSelectSub.textContent = t('popupSelectTabsSub')
+  if (lblAll) lblAll.textContent = t('popupSaveAll')
+  if (lblRestore) lblRestore.textContent = t('popupRestoreLast')
 
-  lblSelectTitle.textContent = t('readLaterSelectTabsTitle')
-  btnSelAll.textContent = t('readLaterSelectAll')
-  btnSelInvert.textContent = t('readLaterSelectInvert')
-  groupNameInput.placeholder = t('readLaterGroupNamePlaceholder')
-  lblDedupe.textContent = t('readLaterAddAllDedupe')
-  lblSaveSelected.textContent = t('popupSaveSelected', { count: 0 })
+  if (lblSelectTitle) lblSelectTitle.textContent = t('readLaterSelectTabsTitle')
+  if (btnSelAll) btnSelAll.textContent = t('readLaterSelectAll')
+  if (btnSelInvert) btnSelInvert.textContent = t('readLaterSelectInvert')
+  if (groupNameInput) groupNameInput.placeholder = t('readLaterGroupNamePlaceholder')
+  if (lblDedupe) lblDedupe.textContent = t('readLaterAddAllDedupe')
+  if (lblSaveSelected) lblSaveSelected.textContent = t('popupSaveSelected', { count: 0 })
 
   if (typeof chrome !== 'undefined' && chrome.tabs) {
     const tabs = await chrome.tabs.query({ currentWindow: true })
     const validCount = tabs.filter(tab => tab.url && !isBlockedUrl(tab.url)).length
-    tabCount.textContent = t('popupTabCount', { count: validCount })
-    lblAllSub.textContent = t('popupSaveAllSub', { count: validCount })
+    if (tabCount) tabCount.textContent = t('popupTabCount', { count: validCount })
+    if (lblAllSub) lblAllSub.textContent = t('popupSaveAllSub', { count: validCount })
   } else {
-    tabCount.textContent = ''
-    lblAllSub.textContent = ''
+    if (tabCount) tabCount.textContent = ''
+    if (lblAllSub) lblAllSub.textContent = ''
   }
 }
 
 async function showCurrentTab() {
   if (typeof chrome === 'undefined' || !chrome.tabs) {
-    tabFavicon.style.display = 'none'
-    tabTitle.textContent = t('popupTabPreview')
-    tabUrl.textContent = t('popupExtensionOnly')
-    tabCard.classList.add('is-invalid')
-    btnCurrent.classList.add('is-disabled')
+    if (tabFavicon) tabFavicon.style.display = 'none'
+    if (tabTitle) tabTitle.textContent = t('popupTabPreview')
+    if (tabUrl) tabUrl.textContent = t('popupExtensionOnly')
+    tabCard?.classList.add('is-invalid')
+    btnCurrent?.classList.add('is-disabled')
     return
   }
   try {
@@ -139,40 +140,43 @@ async function showCurrentTab() {
     if (!tab) return
 
     const isValid = tab.url && !isBlockedUrl(tab.url)
-    tabTitle.textContent = tab.title || tab.url || ''
+    if (tabTitle) tabTitle.textContent = tab.title || tab.url || ''
 
     if (tab.url) {
       try {
         const u = new URL(tab.url)
-        tabUrl.textContent = u.hostname.replace(/^www\./, '')
+        if (tabUrl) tabUrl.textContent = u.hostname.replace(/^www\./, '')
       } catch {
-        tabUrl.textContent = tab.url
+        if (tabUrl) tabUrl.textContent = tab.url
       }
     }
 
     if (tab.favIconUrl && /^(https?:|chrome:|chrome-extension:)/i.test(tab.favIconUrl)) {
-      tabFavicon.src = tab.favIconUrl
-      tabFavicon.onerror = () => {
-        tabFavicon.style.display = 'none'
-        showFaviconFallback(tab.url || '')
+      if (tabFavicon) {
+        tabFavicon.src = tab.favIconUrl
+        tabFavicon.onerror = () => {
+          tabFavicon.style.display = 'none'
+          showFaviconFallback(tab.url || '')
+        }
       }
     } else {
-      tabFavicon.style.display = 'none'
+      if (tabFavicon) tabFavicon.style.display = 'none'
       showFaviconFallback(tab.url || '')
     }
 
     if (!isValid) {
-      tabCard.classList.add('is-invalid')
-      btnCurrent.classList.add('is-disabled')
+      tabCard?.classList.add('is-invalid')
+      btnCurrent?.classList.add('is-disabled')
       showToast(t('popupNoValidTab'), 'error')
     }
   } catch {
-    tabFavicon.style.display = 'none'
-    tabTitle.textContent = '—'
+    if (tabFavicon) tabFavicon.style.display = 'none'
+    if (tabTitle) tabTitle.textContent = '—'
   }
 }
 
 function showFaviconFallback(url: string) {
+  if (!tabFaviconWrap) return
   try {
     const letter = new URL(url).hostname.charAt(0).toUpperCase()
     tabFaviconWrap.textContent = letter || '?'
@@ -208,21 +212,21 @@ async function showRestoreButton() {
   const last = findLastSaved(data)
 
   if (!last) {
-    lblRestoreSub.textContent = t('popupRestoreNoData')
-    btnRestore.classList.add('is-disabled')
+    if (lblRestoreSub) lblRestoreSub.textContent = t('popupRestoreNoData')
+    btnRestore?.classList.add('is-disabled')
     return
   }
 
   const time = timeAgo(last.addedAt)
   if (last.type === 'group') {
-    lblRestoreSub.textContent = t('popupRestoreLastSub', { count: last.group.items.length, time })
+    if (lblRestoreSub) lblRestoreSub.textContent = t('popupRestoreLastSub', { count: last.group.items.length, time })
   } else {
-    lblRestoreSub.textContent = t('popupRestoreLastSingle', { time })
+    if (lblRestoreSub) lblRestoreSub.textContent = t('popupRestoreLastSingle', { time })
   }
 }
 
 async function restoreLast() {
-  if (btnRestore.classList.contains('is-disabled')) return
+  if (btnRestore?.classList.contains('is-disabled')) return
 
   const data = await getReadLaterData()
   const last = findLastSaved(data)
@@ -238,11 +242,11 @@ async function restoreLast() {
 
   await saveReadLaterData(data)
 
-  btnRestore.classList.add('is-success')
-  const icon = btnRestore.querySelector('i')!
-  icon.className = 'ri-check-line'
-  lblRestore.textContent = t('popupRestored')
-  lblRestoreSub.textContent = ''
+  btnRestore?.classList.add('is-success')
+  const icon = btnRestore?.querySelector('i')
+  if (icon) icon.className = 'ri-check-line'
+  if (lblRestore) lblRestore.textContent = t('popupRestored')
+  if (lblRestoreSub) lblRestoreSub.textContent = ''
 
   setTimeout(() => window.close(), 500)
 }
@@ -250,6 +254,7 @@ async function restoreLast() {
 /* ── Toast ── */
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 function showToast(msg: string, type: 'success' | 'error' = 'success') {
+  if (!toast) return
   toast.textContent = msg
   toast.className = 'popup-toast is-visible'
   toast.classList.add(type === 'success' ? 'is-success' : 'is-error')
@@ -259,8 +264,8 @@ function showToast(msg: string, type: 'success' | 'error' = 'success') {
 
 /* ── Save current tab ── */
 async function saveCurrent() {
-  if (btnCurrent.classList.contains('is-disabled')) return
-  btnCurrent.classList.add('is-disabled')
+  if (btnCurrent?.classList.contains('is-disabled')) return
+  btnCurrent?.classList.add('is-disabled')
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
   if (!tab?.id || !tab.url || isBlockedUrl(tab.url)) return
 
@@ -274,11 +279,11 @@ async function saveCurrent() {
   data.ungrouped.push(item)
   await saveReadLaterData(data)
 
-  btnCurrent.classList.add('is-success')
-  const icon = btnCurrent.querySelector('i')!
-  icon.className = 'ri-check-line'
-  lblCurrent.textContent = t('popupSaved')
-  lblCurrentSub.textContent = ''
+  btnCurrent?.classList.add('is-success')
+  const icon = btnCurrent?.querySelector('i')
+  if (icon) icon.className = 'ri-check-line'
+  if (lblCurrent) lblCurrent.textContent = t('popupSaved')
+  if (lblCurrentSub) lblCurrentSub.textContent = ''
 
   await retryTabOperation(() => chrome.tabs.remove(tab.id!))
   setTimeout(() => window.close(), 350)
@@ -286,8 +291,8 @@ async function saveCurrent() {
 
 /* ── Save all tabs ── */
 async function saveAll() {
-  if (btnAll.classList.contains('is-disabled')) return
-  btnAll.classList.add('is-disabled')
+  if (btnAll?.classList.contains('is-disabled')) return
+  btnAll?.classList.add('is-disabled')
   const tabs = await chrome.tabs.query({ currentWindow: true })
   const valid = tabs.filter(tab => tab.url && !isBlockedUrl(tab.url))
   if (valid.length === 0) {
@@ -331,11 +336,11 @@ async function saveAll() {
     await saveReadLaterData(data)
   }
 
-  btnAll.classList.add('is-success')
-  const icon = btnAll.querySelector('i')!
-  icon.className = 'ri-check-line'
-  lblAll.textContent = t('popupSaved')
-  lblAllSub.textContent = ''
+  btnAll?.classList.add('is-success')
+  const icon = btnAll?.querySelector('i')
+  if (icon) icon.className = 'ri-check-line'
+  if (lblAll) lblAll.textContent = t('popupSaved')
+  if (lblAllSub) lblAllSub.textContent = ''
 
   if (idsToClose.length > 0) {
     await retryTabOperation(() => chrome.tabs.remove(idsToClose))
@@ -357,12 +362,13 @@ async function openSelectView() {
   renderTabList()
   updateSaveLabel()
 
-  viewMain.classList.add('hidden')
-  viewSelect.classList.remove('hidden')
-  groupNameInput.value = ''
+  viewMain?.classList.add('hidden')
+  viewSelect?.classList.remove('hidden')
+  if (groupNameInput) groupNameInput.value = ''
 }
 
 function renderTabList() {
+  if (!tabList) return
   tabList.innerHTML = ''
   for (const tab of allTabs) {
     const li = document.createElement('li')
@@ -395,7 +401,7 @@ function toggleTab(id: number, row: HTMLElement) {
 
 function selectAll() {
   selectedIds = new Set(allTabs.map(tab => tab.id))
-  tabList.querySelectorAll('.popup-select-row').forEach(r => r.classList.add('is-checked'))
+  tabList?.querySelectorAll('.popup-select-row').forEach(r => r.classList.add('is-checked'))
   updateSaveLabel()
 }
 
@@ -405,7 +411,7 @@ function invertSelection() {
     if (!selectedIds.has(tab.id)) next.add(tab.id)
   }
   selectedIds = next
-  tabList.querySelectorAll<HTMLElement>('.popup-select-row').forEach(r => {
+  tabList?.querySelectorAll<HTMLElement>('.popup-select-row').forEach(r => {
     const id = Number(r.dataset.tabId)
     r.classList.toggle('is-checked', selectedIds.has(id))
   })
@@ -414,21 +420,21 @@ function invertSelection() {
 
 function updateSaveLabel() {
   const count = selectedIds.size
-  lblSaveSelected.textContent = t('popupSaveSelected', { count })
-  btnSaveSelected.classList.toggle('is-disabled', count === 0)
+  if (lblSaveSelected) lblSaveSelected.textContent = t('popupSaveSelected', { count })
+  btnSaveSelected?.classList.toggle('is-disabled', count === 0)
 }
 
 async function saveSelected() {
   if (selectedIds.size === 0) return
-  if (btnSaveSelected.classList.contains('is-disabled')) return
-  btnSaveSelected.classList.add('is-disabled')
+  if (btnSaveSelected?.classList.contains('is-disabled')) return
+  btnSaveSelected?.classList.add('is-disabled')
 
   const selected = allTabs.filter(tab => selectedIds.has(tab.id))
   const data = await getReadLaterData()
-  const groupName = groupNameInput.value.trim()
+  const groupName = groupNameInput?.value.trim() ?? ''
 
   let toSave = selected
-  if (chkDedupe.checked) {
+  if (chkDedupe?.checked) {
     const existingUrls = new Set([
       ...data.ungrouped.map(x => x.url),
       ...data.groups.flatMap(g => g.items.map(x => x.url)),
@@ -458,10 +464,10 @@ async function saveSelected() {
     await saveReadLaterData(data)
   }
 
-  btnSaveSelected.classList.add('is-success')
-  const icon = btnSaveSelected.querySelector('i')!
-  icon.className = 'ri-check-line'
-  lblSaveSelected.textContent = t('popupSaved')
+  btnSaveSelected?.classList.add('is-success')
+  const icon = btnSaveSelected?.querySelector('i')
+  if (icon) icon.className = 'ri-check-line'
+  if (lblSaveSelected) lblSaveSelected.textContent = t('popupSaved')
 
   const ids = selected.map(tab => tab.id)
   await retryTabOperation(() => chrome.tabs.remove(ids))
@@ -469,18 +475,18 @@ async function saveSelected() {
 }
 
 function goBack() {
-  viewSelect.classList.add('hidden')
-  viewMain.classList.remove('hidden')
+  viewSelect?.classList.add('hidden')
+  viewMain?.classList.remove('hidden')
 }
 
 /* ── Events ── */
-btnCurrent.addEventListener('click', saveCurrent)
-btnAll.addEventListener('click', saveAll)
-btnSelect.addEventListener('click', openSelectView)
-btnRestore.addEventListener('click', restoreLast)
-btnBack.addEventListener('click', goBack)
-btnSelAll.addEventListener('click', selectAll)
-btnSelInvert.addEventListener('click', invertSelection)
-btnSaveSelected.addEventListener('click', saveSelected)
+btnCurrent?.addEventListener('click', saveCurrent)
+btnAll?.addEventListener('click', saveAll)
+btnSelect?.addEventListener('click', openSelectView)
+btnRestore?.addEventListener('click', restoreLast)
+btnBack?.addEventListener('click', goBack)
+btnSelAll?.addEventListener('click', selectAll)
+btnSelInvert?.addEventListener('click', invertSelection)
+btnSaveSelected?.addEventListener('click', saveSelected)
 
 init().catch(console.error)

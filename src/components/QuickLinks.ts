@@ -18,11 +18,11 @@ function getModal(): QuickLinkModal {
   return quickLinkModal
 }
 
-export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?: OpenLinkIn; settings?: AppSettings }): void {
+export async function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?: OpenLinkIn; settings?: AppSettings }): Promise<void> {
   if (options?.openLinkIn !== undefined) lastOpenLinkIn = options.openLinkIn
   if (options?.settings !== undefined) lastSettings = options.settings
   const openLinkIn = lastOpenLinkIn ?? 'newTab'
-  const mode = getQuickLinksMode()
+  const mode = await getQuickLinksMode()
 
   if (mode === 'hidden') {
     if (_sortableInstance) { _sortableInstance.destroy(); _sortableInstance = null }
@@ -33,8 +33,8 @@ export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?
   }
   document.body.classList.remove('quick-links-hidden')
 
-  function render(): void {
-    const modeNow = getQuickLinksMode()
+  async function render(): Promise<void> {
+    const modeNow = await getQuickLinksMode()
     if (modeNow === 'hidden') {
       if (_sortableInstance) { _sortableInstance.destroy(); _sortableInstance = null }
       container.innerHTML = ''
@@ -47,9 +47,9 @@ export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?
 
     const currentSettings = lastSettings ?? { iconStyle: 'line' } as AppSettings
     const iconStyle = currentSettings.iconStyle ?? 'line'
-    const linksNow = getQuickLinks()
+    const linksNow = await getQuickLinks()
     const visibleLinks = linksNow.slice(0, MAX_VISIBLE)
-    const editMode = getQuickLinksEditMode()
+    const editMode = await getQuickLinksEditMode()
 
     const menuId = 'quickLinksMenu'
     container.className = 'quick-links-wrap' + (editMode ? ' quick-links-editing' : '')
@@ -102,13 +102,13 @@ export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?
         openAddModal()
       })
       container.querySelectorAll('.quick-link-remove').forEach((btn) => {
-        btn.addEventListener('click', (e) => {
+        btn.addEventListener('click', async (e) => {
           e.preventDefault()
           e.stopPropagation()
           const id = (btn as HTMLElement).dataset.id
           if (id) {
-            const list = getQuickLinks().filter((l: QuickLink) => l.id !== id)
-            saveQuickLinks(list)
+            const list = (await getQuickLinks()).filter((l: QuickLink) => l.id !== id)
+            await saveQuickLinks(list)
             render()
           }
         })
@@ -126,15 +126,15 @@ export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?
           chosenClass: 'sortable-chosen',
           dragClass: 'sortable-drag',
           onStart() { document.documentElement.classList.add('is-dragging') },
-          onEnd(_evt: Sortable.SortableEvent) {
+          async onEnd(_evt: Sortable.SortableEvent) {
             document.documentElement.classList.remove('is-dragging')
-            const list = getQuickLinks()
+            const list = await getQuickLinks()
             const cells = sortableEl.querySelectorAll('.quick-link-cell')
             const orderedIds = Array.from(cells).map((el) => (el as HTMLElement).dataset.id).filter(Boolean) as string[]
             if (orderedIds.length === 0) return
             const rest = list.filter((l) => !orderedIds.includes(l.id))
             const reordered = orderedIds.map((id) => list.find((l) => l.id === id)).filter(Boolean) as QuickLink[]
-            saveQuickLinks([...reordered, ...rest])
+            await saveQuickLinks([...reordered, ...rest])
           },
         })
       }
@@ -142,8 +142,8 @@ export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?
 
     const menuBtn = container.querySelector('#quickLinksMenuBtn') as HTMLElement
     const dropdown = container.querySelector(`#${menuId}`) as HTMLElement
-    container.querySelector('#quickLinksDoneBtn')?.addEventListener('click', () => {
-      saveQuickLinksEditMode(false)
+    container.querySelector('#quickLinksDoneBtn')?.addEventListener('click', async () => {
+      await saveQuickLinksEditMode(false)
       render()
     })
     menuBtn?.addEventListener('click', (e) => {
@@ -152,16 +152,16 @@ export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?
       dropdown.hidden = !open
       menuBtn.setAttribute('aria-expanded', String(!open))
     })
-    dropdown?.querySelector('button[data-action="toggle-edit"]')?.addEventListener('click', () => {
-      saveQuickLinksEditMode(!getQuickLinksEditMode())
+    dropdown?.querySelector('button[data-action="toggle-edit"]')?.addEventListener('click', async () => {
+      await saveQuickLinksEditMode(!(await getQuickLinksEditMode()))
       dropdown.hidden = true
       menuBtn?.setAttribute('aria-expanded', 'false')
       render()
     })
     dropdown?.querySelectorAll('button[data-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const modeVal = (btn as HTMLElement).dataset.mode as 'hidden'
-        saveQuickLinksMode(modeVal)
+        await saveQuickLinksMode(modeVal)
         dropdown.hidden = true
         menuBtn?.setAttribute('aria-expanded', 'false')
         renderQuickLinks(container)
@@ -177,15 +177,15 @@ export function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?
     document.addEventListener('click', _docClickHandler)
   }
 
-  render()
+  await render()
 }
 
 function openAddModal(): void {
-  getModal().open().then((result) => {
+  getModal().open().then(async (result) => {
     if (!result) return
-    const links = getQuickLinks()
+    const links = await getQuickLinks()
     links.push(result)
-    saveQuickLinks(links)
+    await saveQuickLinks(links)
     renderQuickLinks(document.getElementById('quickLinks')!)
   })
 }

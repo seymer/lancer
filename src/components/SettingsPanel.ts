@@ -145,6 +145,7 @@ export class SettingsPanel {
           <span class="settings-row-label">${t('searchEngine')}</span>
           <select class="form-input" id="searchEngineSelect" style="padding:6px 10px;font-size:12px">
             <option value="https://www.google.com/search?q=" ${this.settings.searchEngine.includes('google.com') ? 'selected' : ''}>Google</option>
+            <option value="https://www.bing.com/search?q=" ${this.settings.searchEngine.includes('bing.com') ? 'selected' : ''}>Bing</option>
             <option value="https://duckduckgo.com/?q=" ${this.settings.searchEngine.includes('duckduckgo.com') ? 'selected' : ''}>DuckDuckGo</option>
             <option value="https://kagi.com/search?q=" ${this.settings.searchEngine.includes('kagi.com') ? 'selected' : ''}>Kagi</option>
             <option value="https://yandex.com/search/?text=" ${this.settings.searchEngine.includes('yandex') ? 'selected' : ''}>Yandex</option>
@@ -153,7 +154,7 @@ export class SettingsPanel {
         </div>
         <div class="settings-row">
           <span class="settings-row-label" id="quickLinksBarLabel">${t('showQuickLinksBar')}</span>
-          <div class="toggle ${getQuickLinksMode() !== 'hidden' ? 'on' : ''}" id="quickLinksBarToggle" role="switch" aria-checked="${getQuickLinksMode() !== 'hidden'}" aria-labelledby="quickLinksBarLabel" tabindex="0"></div>
+          <div class="toggle" id="quickLinksBarToggle" role="switch" aria-checked="true" aria-labelledby="quickLinksBarLabel" tabindex="0"></div>
         </div>
         <div class="settings-row">
           <span class="settings-row-label">${t('openLinkIn')}</span>
@@ -264,12 +265,12 @@ export class SettingsPanel {
       this.cbs.onSettingsChange(this.settings)
     })
 
-    panel.querySelector('#quickLinksBarToggle')!.addEventListener('click', (e) => {
+    panel.querySelector('#quickLinksBarToggle')!.addEventListener('click', async (e) => {
       const el = e.currentTarget as HTMLElement
       el.classList.toggle('on')
       const visible = el.classList.contains('on')
       el.setAttribute('aria-checked', String(visible))
-      saveQuickLinksMode(visible ? 'more' : 'hidden')
+      await saveQuickLinksMode(visible ? 'more' : 'hidden')
       this.cbs.onRefreshQuickLinks?.()
     })
 
@@ -284,8 +285,15 @@ export class SettingsPanel {
     if (this.el.classList.contains('open')) {
       const tgl = this.el.querySelector('#quickLinksBarToggle') as HTMLElement | null
       if (tgl) {
-        if (getQuickLinksMode() !== 'hidden') tgl.classList.add('on')
-        else tgl.classList.remove('on')
+        getQuickLinksMode().then(mode => {
+          if (mode !== 'hidden') {
+            tgl.classList.add('on')
+            tgl.setAttribute('aria-checked', 'true')
+          } else {
+            tgl.classList.remove('on')
+            tgl.setAttribute('aria-checked', 'false')
+          }
+        })
       }
       // Enable focus trap
       this.enableFocusTrap()
