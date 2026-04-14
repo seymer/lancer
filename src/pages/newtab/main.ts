@@ -70,7 +70,7 @@ async function init(): Promise<void> {
   // Mark initialization complete
   isInitializing = false
   
-  initLocale(appData.settings.language ?? 'auto')
+  await initLocale(appData.settings.language ?? 'auto')
   updateUILocale()
   updateDateMini()
   setInterval(updateDateMini, 60000)

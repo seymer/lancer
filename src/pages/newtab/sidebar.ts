@@ -32,7 +32,6 @@ let quotesModal: QuotesModal
 let cityPickerModal: CityPickerModal
 let countdownModal: CountdownModal
 let notes: import('../../types').NoteItem[]
-let activeWidgets: Destroyable[] = []
 
 export function getHiddenWidgetIds(appData: AppData): SidebarWidgetId[] {
   const hidden = new Set<SidebarWidgetId>(appData.settings.sidebarHidden ?? [])
@@ -141,33 +140,62 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
   }
 }
 
+/** Track current visible widget IDs for diff */
+let currentVisibleIds: SidebarWidgetId[] = []
+/** Map widget ID → { wrapper element, widget instance } */
+let widgetMap = new Map<SidebarWidgetId, { wrap: HTMLElement; widget: Destroyable }>()
+
 export async function mountSidebarWidgets(): Promise<void> {
   notes = await loadNotes()
   const appData = deps.getAppData()
-  for (const w of activeWidgets) w.destroy?.()
-  activeWidgets = []
-  if (sidebarSortable) { sidebarSortable.destroy(); sidebarSortable = null }
-  sidebarEl.innerHTML = ''
 
   const saved = appData.settings.sidebarOrder ?? ALL_IDS
   const inOrder = saved.filter(id => ALL_IDS.includes(id))
   const missing = ALL_IDS.filter(id => !inOrder.includes(id))
   const hidden = new Set<SidebarWidgetId>(getHiddenWidgetIds(appData))
-  const normalized = [...inOrder, ...missing].filter(id => !hidden.has(id))
+  const nextIds = [...inOrder, ...missing].filter(id => !hidden.has(id))
 
   const mainEl = document.querySelector('.main')
-  if (mainEl) mainEl.classList.toggle('sidebar-empty', normalized.length === 0)
+  if (mainEl) mainEl.classList.toggle('sidebar-empty', nextIds.length === 0)
 
-  for (const id of normalized) {
-    const wrap = document.createElement('div')
-    wrap.className = 'sidebar-widget-wrap'
-    wrap.dataset.widgetId = id
-    const widget = createWidget(id)
-    widget.mount(wrap)
-    activeWidgets.push(widget)
-    sidebarEl.appendChild(wrap)
+  // Diff: find removed and added
+  const prevSet = new Set(currentVisibleIds)
+  const nextSet = new Set(nextIds)
+
+  // Remove widgets no longer visible
+  for (const id of currentVisibleIds) {
+    if (!nextSet.has(id)) {
+      const entry = widgetMap.get(id)
+      if (entry) {
+        entry.widget.destroy?.()
+        entry.wrap.remove()
+        widgetMap.delete(id)
+      }
+    }
   }
 
+  // Add new widgets and reorder
+  for (const id of nextIds) {
+    if (!prevSet.has(id)) {
+      const wrap = document.createElement('div')
+      wrap.className = 'sidebar-widget-wrap'
+      wrap.dataset.widgetId = id
+      const widget = createWidget(id)
+      widget.mount(wrap)
+      widgetMap.set(id, { wrap, widget })
+    }
+  }
+
+  // Reorder DOM to match nextIds
+  for (const id of nextIds) {
+    const entry = widgetMap.get(id)
+    if (entry) sidebarEl.appendChild(entry.wrap)
+  }
+
+  currentVisibleIds = nextIds
+
+  // Recreate sortable (lightweight, just event bindings)
+  if (sidebarSortable) { sidebarSortable.destroy(); sidebarSortable = null }
   sidebarSortable = Sortable.create(sidebarEl, {
     draggable: '.sidebar-widget-wrap',
     group: { name: 'sidebar-widgets', pull: false, put: false },
@@ -186,6 +214,7 @@ export async function mountSidebarWidgets(): Promise<void> {
       const appData = deps.getAppData()
       const hidden = appData.settings.sidebarOrder.filter(id => !visibleOrder.includes(id))
       appData.settings.sidebarOrder = [...visibleOrder, ...hidden]
+      currentVisibleIds = visibleOrder
       saveData(appData).catch(() => { /* storage write failed silently */ })
     },
   })

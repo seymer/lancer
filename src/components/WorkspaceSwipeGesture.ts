@@ -49,7 +49,6 @@ export class WorkspaceSwipeGesture {
     this.callbacks = callbacks
     this.createIndicators()
     this.bindEvents()
-    this.startDecay()
   }
   
   private createIndicators(): void {
@@ -102,6 +101,9 @@ export class WorkspaceSwipeGesture {
     } else {
       this.accumulator += deltaX
     }
+    
+    // Start decay timer on demand
+    this.ensureDecay()
     
     // Update visual feedback
     this.updateIndicators()
@@ -183,14 +185,17 @@ export class WorkspaceSwipeGesture {
     this.updateIndicators()
   }
   
-  private startDecay(): void {
+  private ensureDecay(): void {
+    if (this.decayTimer) return
     this.decayTimer = setInterval(() => {
       if (Math.abs(this.accumulator) > 0.5) {
         this.accumulator *= this.config.decayRate
         this.updateIndicators()
-      } else if (this.accumulator !== 0) {
+      } else {
         this.accumulator = 0
         this.updateIndicators()
+        clearInterval(this.decayTimer!)
+        this.decayTimer = null
       }
     }, this.config.decayInterval)
   }

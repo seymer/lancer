@@ -87,7 +87,7 @@ function isSafeUrl(url: string): boolean {
 
 async function init() {
   const data = await loadData()
-  initLocale(data.settings.language ?? 'auto')
+  await initLocale(data.settings.language ?? 'auto')
   const themeSetting = data.settings.theme ?? 'dark'
   const resolvedTheme = themeSetting === 'auto'
     ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
