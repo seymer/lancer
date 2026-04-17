@@ -145,6 +145,17 @@ let currentVisibleIds: SidebarWidgetId[] = []
 /** Map widget ID → { wrapper element, widget instance } */
 let widgetMap = new Map<SidebarWidgetId, { wrap: HTMLElement; widget: Destroyable }>()
 
+/** Destroy all widgets and remount (used for locale change) */
+export async function remountAllWidgets(): Promise<void> {
+  for (const [, entry] of widgetMap) {
+    entry.widget.destroy?.()
+    entry.wrap.remove()
+  }
+  widgetMap.clear()
+  currentVisibleIds = []
+  await mountSidebarWidgets()
+}
+
 export async function mountSidebarWidgets(): Promise<void> {
   notes = await loadNotes()
   const appData = deps.getAppData()

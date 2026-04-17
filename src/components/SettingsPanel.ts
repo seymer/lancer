@@ -345,4 +345,21 @@ export class SettingsPanel {
     this.settings = { ...settings }
     this.renderWidgetToggles()
   }
+
+  /** Rebuild entire panel content for locale change (keeps open/close state) */
+  rebuildContent(): void {
+    const wasOpen = this.overlay.classList.contains('open')
+    this.disableFocusTrap()
+    this.overlay.remove()
+    const { overlay, panel } = this.build()
+    this.overlay = overlay
+    this.el = panel
+    this.renderWidgetToggles()
+    document.body.appendChild(overlay)
+    if (wasOpen) {
+      this.overlay.classList.add('open')
+      this.el.classList.add('open')
+      this.enableFocusTrap()
+    }
+  }
 }

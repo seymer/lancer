@@ -15,7 +15,7 @@ import { WorkspaceSelector } from '../../components/WorkspaceSelector'
 import { WorkspaceModal } from '../../components/WorkspaceModal'
 import { renderQuickLinks } from '../../components/QuickLinks'
 import { WorkspaceSwipeGesture } from '../../components/WorkspaceSwipeGesture'
-import { initSidebar, mountSidebarWidgets } from './sidebar'
+import { initSidebar, mountSidebarWidgets, remountAllWidgets } from './sidebar'
 import { exportData, importData } from './data-io'
 import type { AppData, NavItem, NavGroup, Workspace } from '../../types'
 import Sortable from 'sortablejs'
@@ -372,10 +372,18 @@ async function handleSettingsChange(settings: typeof appData.settings): Promise<
   await saveData(appData) // Only save global settings
 
   if (langChanged) {
-    initLocale(settings.language ?? 'auto')
-    try { sessionStorage.setItem('lancerReopenSettings', '1') } catch { /* ignore */ }
-    location.reload()
-    return
+    await initLocale(settings.language ?? 'auto')
+    // In-place locale update: fade out → update all text → fade in
+    const root = document.documentElement
+    root.classList.add('locale-swapping')
+    await new Promise(r => setTimeout(r, 150))
+    updateUILocale()
+    updateDateMini()
+    renderGroups()
+    renderQuickLinksBar()
+    settingsPanel.rebuildContent()
+    await remountAllWidgets()
+    root.classList.remove('locale-swapping')
   }
 
   const appearanceChanged = prev.theme !== settings.theme || prev.gridBg !== settings.gridBg ||

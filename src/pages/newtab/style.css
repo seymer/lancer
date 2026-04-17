@@ -4557,3 +4557,7 @@ html.is-dragging * {
   font-size: 13px;
   line-height: 1.6;
 }
+
+/* Locale swap fade */
+html.locale-swapping body { opacity: 0; transition: opacity .15s ease; }
+html:not(.locale-swapping) body { transition: opacity .15s ease; }
