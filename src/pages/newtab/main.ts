@@ -1,4 +1,4 @@
-import 'remixicon/fonts/remixicon.css'
+import '../../styles/remixicon.css'
 import { loadData, saveData, getPresetGroups, genId, getWorkspaces, saveWorkspaces, getCurrentWorkspaceId, setCurrentWorkspaceId, loadWorkspaceData, saveWorkspaceData, deleteWorkspaceData, migrateToWorkspaces, isFirstRun, markFirstRunComplete } from '../../store/storage'
 import { escHtml } from '../../utils/escHtml'
 import { initLocale, t, getLocale, resolveLocale } from '../../i18n'

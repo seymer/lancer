@@ -14,7 +14,7 @@ const DEFAULT_SETTINGS = {
   searchEngine: 'https://www.google.com/search?q=',
   theme: 'dark' as const,
   gridBg: true,
-  cardSize: 'm' as const,
+  cardSize: 's' as const,
   iconStyle: 'line' as const,
   language: 'auto' as const,
   openLinkIn: 'newTab' as const,

@@ -1,4 +1,4 @@
-import 'remixicon/fonts/remixicon.css'
+import '../../styles/remixicon.css'
 import type { ReadLaterGroup, ReadLaterItem, ReadLaterData } from '../../types'
 import { genId, getReadLaterData, saveReadLaterData, loadData } from '../../store/storage'
 import { initLocale, t } from '../../i18n'
