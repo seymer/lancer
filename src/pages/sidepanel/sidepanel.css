@@ -1,0 +1,14 @@
+/* Side panel specific overrides */
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.sidepanel-widgets {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

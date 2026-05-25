@@ -7,6 +7,7 @@
   "add": "追加",
   "searchPlaceholder": "検索... (/ または ⌘K)",
   "settings": "設定",
+  "sidePanel": "サイドパネル",
   "newGroup": "新規グループ",
   "groupName": "グループ名",
   "groupNamePlaceholder": "例：開発ツール",

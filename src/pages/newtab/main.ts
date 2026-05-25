@@ -31,6 +31,15 @@ let settingsPanel: SettingsPanel
 let workspaceSelector: WorkspaceSelector | null = null
 let swipeGesture: WorkspaceSwipeGesture | null = null
 let isInitializing = true
+let sidePanelOpen = false
+
+function updateSidePanelBtnIcon(open: boolean): void {
+  sidePanelOpen = open
+  const icon = document.querySelector('#sidePanelBtn i')
+  if (!icon) return
+  const style = appData?.settings.iconStyle === 'fill' ? 'fill' : 'line'
+  icon.className = open ? `ri-sidebar-unfold-${style}` : `ri-sidebar-fold-${style}`
+}
 
 // ── Boot ──────────────────────────────────────────────────────────
 
@@ -105,6 +114,18 @@ async function init(): Promise<void> {
   document.getElementById('settingsBtn')!.addEventListener('click', () => {
     settingsPanel.refresh(appData.settings)
     settingsPanel.toggle()
+  })
+  document.getElementById('sidePanelBtn')!.addEventListener('click', () => {
+    chrome.runtime.sendMessage({ type: 'toggle-side-panel' }, (res) => {
+      updateSidePanelBtnIcon(!!res?.open)
+    })
+  })
+  chrome.runtime.sendMessage({ type: 'get-sidepanel-state' }, (res) => {
+    updateSidePanelBtnIcon(!!res?.open)
+  })
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg.type === 'sidepanel-opened') updateSidePanelBtnIcon(true)
+    if (msg.type === 'sidepanel-closed') updateSidePanelBtnIcon(false)
   })
   document.getElementById('addGroupBtn')!.addEventListener('click', () => addGroup())
 
@@ -389,6 +410,7 @@ async function handleSettingsChange(settings: typeof appData.settings): Promise<
   const appearanceChanged = prev.theme !== settings.theme || prev.gridBg !== settings.gridBg ||
     prev.cardSize !== settings.cardSize || prev.iconStyle !== settings.iconStyle
   if (appearanceChanged) { applyTheme(); renderGroups() }
+  if (prev.iconStyle !== settings.iconStyle) updateSidePanelBtnIcon(sidePanelOpen)
   if (prev.openLinkIn !== settings.openLinkIn) renderQuickLinksBar()
   if (prev.clockVisible !== settings.clockVisible ||
     (prev.sidebarHidden ?? []).join() !== (settings.sidebarHidden ?? []).join()) {
@@ -853,6 +875,8 @@ function updateUILocale(): void {
   if (addGroupBtn) addGroupBtn.innerHTML = `<i class="ri-add-line" aria-hidden="true"></i> ${t('newGroup')}`
   const settingsBtn = document.getElementById('settingsBtn')
   if (settingsBtn) settingsBtn.setAttribute('title', t('settings'))
+  const sidePanelBtn = document.getElementById('sidePanelBtn')
+  if (sidePanelBtn) sidePanelBtn.setAttribute('title', t('sidePanel'))
 }
 
 function updateDateMini(): void {
