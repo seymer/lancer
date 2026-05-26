@@ -26,8 +26,12 @@ export class WorldClockWidget {
         this.viewMode = options.viewMode || 'grid'
         this.el = this.build()
         this.tick()
-        // Update every minute (no seconds shown)
-        this.timer = setInterval(() => this.tick(), 60000)
+        // Align to the start of the next minute, then tick every 60s
+        const msToNextMinute = (60 - new Date().getSeconds()) * 1000
+        this.timer = setTimeout(() => {
+            this.tick()
+            this.timer = setInterval(() => this.tick(), 60000)
+        }, msToNextMinute)
     }
 
     private build(): HTMLElement {

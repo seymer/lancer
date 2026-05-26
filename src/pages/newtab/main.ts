@@ -16,6 +16,7 @@ import { WorkspaceModal } from '../../components/WorkspaceModal'
 import { renderQuickLinks } from '../../components/QuickLinks'
 import { WorkspaceSwipeGesture } from '../../components/WorkspaceSwipeGesture'
 import { initSidebar, mountSidebarWidgets, remountAllWidgets } from './sidebar'
+import { CalendarPopover } from '../../components/CalendarPopover'
 import { exportData, importData } from './data-io'
 import type { AppData, NavItem, NavGroup, Workspace } from '../../types'
 import Sortable from 'sortablejs'
@@ -83,6 +84,11 @@ async function init(): Promise<void> {
   updateUILocale()
   updateDateMini()
   setInterval(updateDateMini, 60000)
+
+  const calendarPopover = new CalendarPopover()
+  document.getElementById('dateMini')!.addEventListener('click', () => {
+    calendarPopover.toggle(document.getElementById('dateMini')!)
+  })
 
   renderQuickLinksBar()
   renderWorkspaceSelector()
