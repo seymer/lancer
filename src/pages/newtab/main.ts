@@ -83,7 +83,12 @@ async function init(): Promise<void> {
   await initLocale(appData.settings.language ?? 'auto')
   updateUILocale()
   updateDateMini()
-  setInterval(updateDateMini, 60000)
+  const now = new Date()
+  const msToNextMinute = 60000 - (now.getSeconds() * 1000 + now.getMilliseconds())
+  setTimeout(() => {
+    updateDateMini()
+    setInterval(updateDateMini, 60000)
+  }, msToNextMinute)
 
   const calendarPopover = new CalendarPopover()
   document.getElementById('dateMini')!.addEventListener('click', () => {
@@ -206,7 +211,7 @@ function renderWorkspaceIndicator(): void {
   indicator.innerHTML = workspaces.map(ws => {
     const isActive = ws.id === currentWorkspaceId
     const iconDisplay = ws.icon?.startsWith('ri-') ? ws.icon.replace('ri-', '').replace('-line', '').replace('-fill', '') : ws.icon || 'folder'
-    return `<button class="ws-dot ${isActive ? 'active' : ''}" data-id="${ws.id}" title="${iconDisplay} - ${ws.name}"></button>`
+    return `<button class="ws-dot ${isActive ? 'active' : ''}" data-id="${ws.id}" title="${iconDisplay} - ${ws.name}" aria-label="Workspace: ${ws.name}"></button>`
   }).join('')
   
   indicator.querySelectorAll('.ws-dot').forEach(dot => {
@@ -237,7 +242,7 @@ async function switchWorkspace(id: string): Promise<void> {
   appData.groups = wsData.groups
   
   // Update URL hash (creates history entry)
-  history.pushState(null, '', `#ws-${id}`)
+  history.replaceState(null, '', `#ws-${id}`)
   
   // Re-render
   renderGroups()

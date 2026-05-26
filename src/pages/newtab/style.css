@@ -288,7 +288,7 @@ body {
   background: var(--bg2);
   color: var(--text);
   font-size: 13px;
-  transition: all var(--duration-fast);
+  transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast), fill var(--duration-fast), opacity var(--duration-fast), transform var(--duration-fast), box-shadow var(--duration-fast);
   min-width: 140px;
   max-width: 200px;
   justify-content: space-between;
@@ -512,7 +512,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
 }
 
 .topbar-btn:hover {
@@ -649,7 +649,7 @@ body.quick-links-hidden .main {
   color: var(--text2);
   font-size: 12px;
   white-space: nowrap;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
   text-decoration: none;
   flex-shrink: 0;
   cursor: pointer;
@@ -705,7 +705,7 @@ body.quick-links-hidden .main {
   border: 1px solid var(--border);
   color: var(--text);
   cursor: pointer;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
 }
 
 .quick-links-done-btn:hover {
@@ -723,7 +723,7 @@ body.quick-links-hidden .main {
   border: 1px solid transparent;
   color: var(--text3);
   cursor: pointer;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
 }
 
 .quick-links-menu-btn:hover {
@@ -815,7 +815,7 @@ body.quick-links-hidden .main {
   border: none;
   padding: 0;
   cursor: pointer;
-  transition: all var(--duration-fast);
+  transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast), fill var(--duration-fast), opacity var(--duration-fast), transform var(--duration-fast), box-shadow var(--duration-fast);
 }
 
 .ws-dot:hover {
@@ -1052,7 +1052,7 @@ body.quick-links-hidden .main {
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
 }
 
 .group-header:hover .group-add-btn,
@@ -1079,7 +1079,7 @@ body.quick-links-hidden .main {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
 }
 
 .group-menu-btn:hover {
@@ -1102,7 +1102,7 @@ body.quick-links-hidden .main {
   color: var(--text3);
   border: 1px dashed var(--border);
   border-radius: 8px;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
 }
 
 .groups-toolbar .add-group-btn:hover {
@@ -1203,7 +1203,7 @@ body.quick-links-hidden .main {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
   color: var(--text3);
 }
 
@@ -1429,7 +1429,7 @@ html.is-dragging * {
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transition: all .15s;
+  transition: background-color .15s, border-color .15s, color .15s, fill .15s, opacity .15s, transform .15s, box-shadow .15s;
   z-index: 2;
 }
 
@@ -1707,7 +1707,7 @@ html.is-dragging * {
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
   cursor: pointer;
 }
 
@@ -1961,7 +1961,7 @@ html.is-dragging * {
   border: 1px solid var(--border);
   border-radius: 6px;
   cursor: pointer;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
 }
 
 .bookmark-folder-btn:hover {
@@ -2065,7 +2065,7 @@ html.is-dragging * {
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 2px 7px;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
 }
 
 .widget-action:hover {
@@ -2111,7 +2111,7 @@ html.is-dragging * {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all .15s;
+  transition: background-color .15s, border-color .15s, color .15s, fill .15s, opacity .15s, transform .15s, box-shadow .15s;
 }
 
 .note-checkbox.done {
@@ -2752,7 +2752,7 @@ html.is-dragging * {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all .1s;
+  transition: background-color .1s, border-color .1s, color .1s, fill .1s, opacity .1s, transform .1s, box-shadow .1s;
 }
 
 .modal-close:hover {
@@ -2787,7 +2787,7 @@ html.is-dragging * {
   border-radius: 6px;
   color: var(--text);
   font-size: 13px;
-  transition: all var(--duration-fast);
+  transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast), fill var(--duration-fast), opacity var(--duration-fast), transform var(--duration-fast), box-shadow var(--duration-fast);
 }
 
 .workspace-modal input:focus {
@@ -2841,7 +2841,7 @@ html.is-dragging * {
   border: 2px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
-  transition: all var(--duration-fast);
+  transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast), fill var(--duration-fast), opacity var(--duration-fast), transform var(--duration-fast), box-shadow var(--duration-fast);
   font-size: 24px;
   color: var(--text);
 }
@@ -2908,7 +2908,7 @@ html.is-dragging * {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all var(--duration-fast);
+  transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast), fill var(--duration-fast), opacity var(--duration-fast), transform var(--duration-fast), box-shadow var(--duration-fast);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2929,7 +2929,7 @@ html.is-dragging * {
   border-radius: 8px;
   border: 1px solid var(--border);
   margin-bottom: 8px;
-  transition: all var(--duration-fast);
+  transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast), fill var(--duration-fast), opacity var(--duration-fast), transform var(--duration-fast), box-shadow var(--duration-fast);
 }
 
 .workspace-manage-item:hover {
@@ -2976,7 +2976,7 @@ html.is-dragging * {
   align-items: center;
   justify-content: center;
   color: var(--text3);
-  transition: all var(--duration-fast);
+  transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast), fill var(--duration-fast), opacity var(--duration-fast), transform var(--duration-fast), box-shadow var(--duration-fast);
 }
 
 .workspace-manage-item .btn-icon:hover:not(:disabled) {
@@ -3238,7 +3238,7 @@ html.is-dragging * {
   border: 2px solid var(--border);
   border-radius: var(--radius);
   cursor: pointer;
-  transition: all var(--duration-fast);
+  transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast), fill var(--duration-fast), opacity var(--duration-fast), transform var(--duration-fast), box-shadow var(--duration-fast);
 }
 
 .icon-preview-option:hover {
@@ -3370,7 +3370,7 @@ html.is-dragging * {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
   cursor: pointer;
 }
 
@@ -3402,7 +3402,7 @@ html.is-dragging * {
   border-radius: 8px;
   color: var(--text2);
   font-size: 13px;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
 }
 
 .btn-cancel:hover {
@@ -3472,7 +3472,7 @@ html.is-dragging * {
   border: 1px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
 }
 
 .import-mode-btn:hover {
@@ -3729,7 +3729,7 @@ html.is-dragging * {
   border-radius: 6px;
   cursor: pointer;
   color: var(--text3);
-  transition: all .15s;
+  transition: background-color .15s, border-color .15s, color .15s, fill .15s, opacity .15s, transform .15s, box-shadow .15s;
 }
 
 .btn-icon:hover {
@@ -3916,7 +3916,7 @@ html.is-dragging * {
   background: var(--bg3);
   border: 1px solid var(--border);
   border-radius: 6px;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
 }
 
 .card-size-btn:hover {
@@ -3962,7 +3962,7 @@ html.is-dragging * {
   color: var(--text2);
   font-size: 12px;
   text-align: center;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
 }
 
 .action-btn:hover {
@@ -4008,7 +4008,7 @@ html.is-dragging * {
   font-size: 14px;
   text-align: left;
   cursor: pointer;
-  transition: all var(--duration-fast);
+  transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast), fill var(--duration-fast), opacity var(--duration-fast), transform var(--duration-fast), box-shadow var(--duration-fast);
 }
 
 .search-web-btn:hover {
@@ -4123,7 +4123,7 @@ html.is-dragging * {
   color: var(--text2);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
   opacity: 0;
-  transition: all .25s ease-out;
+  transition: background-color .25s ease-out, border-color .25s ease-out, color .25s ease-out, fill .25s ease-out, opacity .25s ease-out, transform .25s ease-out, box-shadow .25s ease-out;
   pointer-events: none;
   z-index: 400;
   white-space: nowrap;
@@ -4626,7 +4626,7 @@ html.is-dragging * {
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transition: all .2s;
+  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
   cursor: pointer;
   backdrop-filter: blur(4px);
 }
