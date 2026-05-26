@@ -119,7 +119,7 @@ async function init(): Promise<void> {
 
   document.getElementById('settingsBtn')!.addEventListener('click', () => {
     settingsPanel.refresh(appData.settings)
-    settingsPanel.toggle()
+    requestAnimationFrame(() => settingsPanel.toggle())
   })
   document.getElementById('sidePanelBtn')!.addEventListener('click', () => {
     chrome.runtime.sendMessage({ type: 'toggle-side-panel' }, (res) => {

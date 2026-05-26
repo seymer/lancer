@@ -475,6 +475,29 @@ body {
   color: var(--text-on-accent);
   font-weight: 600;
 }
+.cal-holiday {
+  position: relative;
+  color: var(--red);
+  font-weight: 500;
+  cursor: default;
+}
+.cal-holiday::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--red);
+}
+.cal-today.cal-holiday::after {
+  background: var(--text-on-accent);
+}
+.cal-today.cal-holiday {
+  color: var(--text-on-accent);
+}
 .cal-empty {
   visibility: hidden;
 }
@@ -3734,6 +3757,7 @@ html.is-dragging * {
   opacity: 0;
   background: rgba(0, 0, 0, .25);
   transition: opacity .25s ease;
+  will-change: opacity;
 }
 
 .settings-overlay.open {
@@ -3755,6 +3779,7 @@ html.is-dragging * {
   transition: transform .25s ease;
   z-index: 200;
   overflow-y: auto;
+  will-change: transform;
 }
 
 .settings-panel.open {

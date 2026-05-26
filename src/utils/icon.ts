@@ -431,8 +431,6 @@ export function renderIconEl(
   if (icon.type === 'remix') {
     const theme = (document.documentElement.dataset.theme || 'dark') as 'light' | 'dark'
     if (theme === 'dark') {
-      const base = remixIconToBase(icon.value)
-      const darkBrands = ['github', 'notion', 'markdown', 'medium', 'codepen', 'tiktok', 'steam', 'remix', 'vercel', 'unsplash', 'wordpress']
       const isVeryDark = (color: string | null): boolean => {
         if (!color) return true
         const m = color.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
@@ -447,8 +445,7 @@ export function renderIconEl(
         const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
         return luminance < 0.18
       }
-      if (darkBrands.includes(base) && isVeryDark(displayColor)) {
-        // Slightly warm highlight gray for contrast on dark cards
+      if (isVeryDark(displayColor)) {
         displayColor = '#f5f5f5'
       }
     }
