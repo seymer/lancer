@@ -192,6 +192,11 @@ async function init() {
   applyTheme(appData.settings.theme)
   syncWidgets()
 
+  // Respond to system theme change when in auto mode
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (appData.settings.theme === 'auto') applyTheme('auto')
+  })
+
   // Sync widget visibility when settings change from elsewhere
   chrome.storage.onChanged.addListener(async (changes) => {
     if (changes['lancer_data'] && !selfSaving) {
