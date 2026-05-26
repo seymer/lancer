@@ -13,6 +13,9 @@
     "tabs",
     "sidePanel"
   ],
+  "host_permissions": [
+    "https://p24-calendars.icloud.com/*"
+  ],
   "background": {
     "service_worker": "src/background.ts",
     "type": "module"
