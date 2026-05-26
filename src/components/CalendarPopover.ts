@@ -1,66 +1,11 @@
 import { getLocale } from '../i18n'
-import type { LocaleCode } from '../i18n'
-
-const ICS_URLS: Record<LocaleCode, string> = {
-  'zh-CN': 'https://p24-calendars.icloud.com/holiday/CN_zh.ics',
-  'zh-TW': 'https://p24-calendars.icloud.com/holiday/TW_zh.ics',
-  'en': 'https://p24-calendars.icloud.com/holiday/US_en.ics',
-  'ja': 'https://p24-calendars.icloud.com/holiday/JP_ja.ics',
-}
-
-const CACHE_KEY = 'lancer_holidays_cache'
-const CACHE_TTL = 24 * 60 * 60 * 1000 // 1 day
-
-interface Holiday { date: string; name: string } // date: "YYYY-MM-DD"
-
-/** Parse .ics text into holiday entries */
-function parseIcs(text: string): Holiday[] {
-  const holidays: Holiday[] = []
-  const events = text.split('BEGIN:VEVENT')
-  for (let i = 1; i < events.length; i++) {
-    const block = events[i]
-    const dtMatch = block.match(/DTSTART;VALUE=DATE:(\d{4})(\d{2})(\d{2})/)
-    const sumMatch = block.match(/SUMMARY:(.+)/)
-    if (dtMatch && sumMatch) {
-      holidays.push({
-        date: `${dtMatch[1]}-${dtMatch[2]}-${dtMatch[3]}`,
-        name: sumMatch[1].trim(),
-      })
-    }
-  }
-  return holidays
-}
-
-async function loadHolidays(locale: LocaleCode): Promise<Holiday[]> {
-  const url = ICS_URLS[locale] || ICS_URLS['en']
-  // Check cache
-  try {
-    const raw = localStorage.getItem(CACHE_KEY)
-    if (raw) {
-      const cache = JSON.parse(raw)
-      if (cache.locale === locale && Date.now() - cache.ts < CACHE_TTL) {
-        return cache.holidays
-      }
-    }
-  } catch { /* ignore */ }
-
-  try {
-    const res = await fetch(url)
-    if (!res.ok) return []
-    const text = await res.text()
-    const holidays = parseIcs(text)
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ locale, ts: Date.now(), holidays }))
-    return holidays
-  } catch {
-    return []
-  }
-}
+import { getHolidays } from '../data/holidays'
+import type { HolidayLocale } from '../data/holidays'
 
 export class CalendarPopover {
   private el: HTMLElement
   private viewDate: Date
-  private holidays: Holiday[] = []
-  private holidaysLoaded = false
+  private holidays: [string, string][] = []
 
   constructor() {
     this.viewDate = new Date()
@@ -95,11 +40,11 @@ export class CalendarPopover {
     // Build holiday lookup for this month
     const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`
     const holidayMap = new Map<number, string>()
-    for (const h of this.holidays) {
-      if (h.date.startsWith(monthStr)) {
-        const day = parseInt(h.date.slice(8), 10)
+    for (const [date, name] of this.holidays) {
+      if (date.startsWith(monthStr)) {
+        const day = parseInt(date.slice(8), 10)
         const existing = holidayMap.get(day)
-        holidayMap.set(day, existing ? `${existing}\n${h.name}` : h.name)
+        holidayMap.set(day, existing ? `${existing}\n${name}` : name)
       }
     }
 
@@ -139,16 +84,8 @@ export class CalendarPopover {
       return
     }
     this.viewDate = new Date()
+    this.holidays = getHolidays(getLocale() as HolidayLocale)
     this.render()
-
-    // Load holidays async, re-render when ready
-    if (!this.holidaysLoaded) {
-      loadHolidays(getLocale()).then(h => {
-        this.holidays = h
-        this.holidaysLoaded = true
-        if (this.el.classList.contains('visible')) this.render()
-      })
-    }
 
     const rect = anchor.getBoundingClientRect()
     this.el.style.top = `${rect.bottom + 8}px`

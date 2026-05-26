@@ -479,7 +479,7 @@ body {
   position: relative;
   color: var(--red);
   font-weight: 500;
-  cursor: default;
+  cursor: pointer;
 }
 .cal-holiday::after {
   content: '';
