@@ -138,6 +138,7 @@ export class WorldClockModal {
         this.sortable = Sortable.create(list, {
             handle: '.quote-drag-handle',
             forceFallback: true,
+            fallbackTolerance: 6,
             animation: 150,
             ghostClass: 'sortable-ghost',
             chosenClass: 'sortable-chosen',

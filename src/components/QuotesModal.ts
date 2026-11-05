@@ -33,7 +33,7 @@ export class QuotesModal {
       <div class="modal-box quotes-modal-box">
         <div class="modal-header">
           <h3>${t('quotesManagement')}</h3>
-          <button type="button" class="modal-close" id="quotesModalClose">
+          <button type="button" class="modal-close" id="quotesModalClose" aria-label="${t('close')}">
             <i class="remix-icon ri-close-line"></i>
           </button>
         </div>
@@ -187,6 +187,7 @@ export class QuotesModal {
     this.sortable = Sortable.create(list, {
       handle: '.quote-drag-handle',
       forceFallback: true,
+      fallbackTolerance: 6,
       animation: 150,
       ghostClass: 'sortable-ghost',
       chosenClass: 'sortable-chosen',

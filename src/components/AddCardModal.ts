@@ -434,12 +434,16 @@ export class AddCardModal {
 
   private save(): void {
     const name = this.el.querySelector<HTMLInputElement>('#cardNameInput')!.value.trim()
-    const url = this.el.querySelector<HTMLInputElement>('#cardUrlInput')!.value.trim()
+    let url = this.el.querySelector<HTMLInputElement>('#cardUrlInput')!.value.trim()
     const faviconDomain = this.el.querySelector<HTMLInputElement>('#cardFaviconDomainInput')!.value.trim()
     const desc = this.el.querySelector<HTMLInputElement>('#cardDescInput')!.value.trim()
 
     if (!name) { this.shake('cardNameInput'); return }
     if (!url) { this.shake('cardUrlInput'); return }
+    // Auto-prefix https:// if user omitted protocol (e.g. "github.com")
+    if (!/^https?:\/\//i.test(url) && !url.startsWith('/') && !url.startsWith('#')) {
+      url = `https://${url}`
+    }
     // Validate URL scheme (only allow http/https)
     if (!/^https?:\/\//i.test(url)) { this.shake('cardUrlInput'); return }
 

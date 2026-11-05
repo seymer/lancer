@@ -6,6 +6,7 @@ export class CalendarPopover {
   private el: HTMLElement
   private viewDate: Date
   private holidays: [string, string][] = []
+  private onClickOutside: ((e: MouseEvent) => void) | null = null
 
   constructor() {
     this.viewDate = new Date()
@@ -60,20 +61,20 @@ export class CalendarPopover {
 
     this.el.innerHTML = `
       <div class="cal-header">
-        <button type="button" class="cal-nav" id="calPrev"><i class="ri-arrow-left-s-line"></i></button>
+        <button type="button" class="cal-nav" id="calPrev" aria-label="Previous month"><i class="ri-arrow-left-s-line"></i></button>
         <span class="cal-month">${monthName}</span>
-        <button type="button" class="cal-nav" id="calNext"><i class="ri-arrow-right-s-line"></i></button>
+        <button type="button" class="cal-nav" id="calNext" aria-label="Next month"><i class="ri-arrow-right-s-line"></i></button>
       </div>
       <div class="cal-weekdays">${weekdays.map(w => `<span>${w}</span>`).join('')}</div>
       <div class="cal-grid">${cells}</div>
     `
 
     this.el.querySelector('#calPrev')!.addEventListener('click', () => {
-      this.viewDate.setMonth(this.viewDate.getMonth() - 1)
+      this.viewDate = new Date(this.viewDate.getFullYear(), this.viewDate.getMonth() - 1, 1)
       this.render()
     })
     this.el.querySelector('#calNext')!.addEventListener('click', () => {
-      this.viewDate.setMonth(this.viewDate.getMonth() + 1)
+      this.viewDate = new Date(this.viewDate.getFullYear(), this.viewDate.getMonth() + 1, 1)
       this.render()
     })
   }
@@ -92,16 +93,21 @@ export class CalendarPopover {
     this.el.style.right = `${window.innerWidth - rect.right}px`
     this.el.classList.add('visible')
 
-    const onClickOutside = (e: MouseEvent) => {
+    this.onClickOutside = (e: MouseEvent) => {
       if (!this.el.contains(e.target as Node) && !anchor.contains(e.target as Node)) {
         this.close()
-        document.removeEventListener('click', onClickOutside)
       }
     }
-    setTimeout(() => document.addEventListener('click', onClickOutside), 0)
+    setTimeout(() => {
+      if (this.onClickOutside) document.addEventListener('click', this.onClickOutside)
+    }, 0)
   }
 
   private close(): void {
     this.el.classList.remove('visible')
+    if (this.onClickOutside) {
+      document.removeEventListener('click', this.onClickOutside)
+      this.onClickOutside = null
+    }
   }
 }

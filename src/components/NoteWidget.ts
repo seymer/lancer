@@ -69,6 +69,8 @@ export class NoteWidget {
       group: { name: 'note-items', pull: false, put: false },
       forceFallback: true,
       fallbackTolerance: 6,
+      filter: '.note-checkbox, .note-del',
+      preventOnFilter: false,
       animation: 150,
       ghostClass: 'sortable-ghost',
       chosenClass: 'sortable-chosen',

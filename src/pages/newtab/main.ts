@@ -290,6 +290,8 @@ function manageWorkspaces(): void {
       await deleteWorkspaceData(id)
       if (id === currentWorkspaceId) {
         await switchWorkspace(workspaces[0].id)
+      } else {
+        renderWorkspaceSelector()
       }
       // Update modal's workspaces reference
       modal.options.workspaces = workspaces
