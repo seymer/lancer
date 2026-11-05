@@ -190,6 +190,7 @@ export class CountdownWidget {
       this.sortable = Sortable.create(container, {
         animation: 150,
         forceFallback: true,
+        fallbackTolerance: 6,
         ghostClass: 'sortable-ghost',
         chosenClass: 'sortable-chosen',
         dragClass: 'sortable-drag',

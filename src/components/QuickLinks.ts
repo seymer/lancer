@@ -119,6 +119,7 @@ export async function renderQuickLinks(container: HTMLElement, options?: { openL
           draggable: '.quick-link-cell',
           group: { name: 'quick-links', pull: false, put: false },
           forceFallback: true,
+          fallbackTolerance: 6,
           filter: '.quick-link-add',
           preventOnFilter: true,
           animation: 150,

@@ -158,6 +158,7 @@ function syncWidgets() {
   sortable = Sortable.create(widgetsEl, {
     draggable: '.sidebar-widget-wrap',
     forceFallback: true,
+    fallbackTolerance: 6,
     animation: 200,
     filter: 'input, textarea, button, a, select, [contenteditable], .toggle, .note-checkbox, .note-item, .note-del, [role="button"]',
     preventOnFilter: false,

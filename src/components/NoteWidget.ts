@@ -68,6 +68,7 @@ export class NoteWidget {
       draggable: '.note-item',
       group: { name: 'note-items', pull: false, put: false },
       forceFallback: true,
+      fallbackTolerance: 6,
       animation: 150,
       ghostClass: 'sortable-ghost',
       chosenClass: 'sortable-chosen',

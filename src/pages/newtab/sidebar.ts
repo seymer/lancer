@@ -211,6 +211,7 @@ export async function mountSidebarWidgets(): Promise<void> {
     draggable: '.sidebar-widget-wrap',
     group: { name: 'sidebar-widgets', pull: false, put: false },
     forceFallback: true,
+    fallbackTolerance: 6,
     animation: 200,
     filter: 'input, textarea, button, a, select, [contenteditable], .toggle, .note-checkbox, .note-item, .note-del, [role="button"]',
     preventOnFilter: false,

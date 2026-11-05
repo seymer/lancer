@@ -108,6 +108,7 @@ export class WorldClockWidget {
                 group: { name: 'world-clock-items', pull: false, put: false },
                 animation: 150,
                 forceFallback: true,
+                fallbackTolerance: 6,
                 ghostClass: 'sortable-ghost',
                 chosenClass: 'sortable-chosen',
                 dragClass: 'sortable-drag',

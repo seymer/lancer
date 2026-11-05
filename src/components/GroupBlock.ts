@@ -25,6 +25,14 @@ export function destroyGroupSortables(): void {
   groupSortableMap.clear()
 }
 
+function ensurePlaceholderAtEnd(container?: HTMLElement | null): void {
+  if (!container) return
+  const placeholder = container.querySelector('.nav-card-add-placeholder')
+  if (placeholder && container.lastElementChild !== placeholder) {
+    container.appendChild(placeholder)
+  }
+}
+
 /**
  * Refresh a single group block in-place (cards only, no full re-render).
  * Returns false if the block doesn't exist in the DOM.
@@ -68,6 +76,9 @@ export function refreshGroupBlock(
       draggable: '.nav-card',
       group: { name: 'nav-cards', pull: true, put: true },
       forceFallback: true,
+      fallbackTolerance: 6,
+      filter: '.card-more-btn',
+      preventOnFilter: false,
       animation: 200,
       ghostClass: 'sortable-ghost',
       chosenClass: 'sortable-chosen',
@@ -75,17 +86,32 @@ export function refreshGroupBlock(
       onMove(evt: unknown) {
         const dragged = (evt as { dragged?: HTMLElement }).dragged
         const related = (evt as { related?: HTMLElement }).related
-        if (related?.classList?.contains('nav-card-add-placeholder')) return false
-        return dragged?.classList?.contains('nav-card') ?? false
+        if (!dragged?.classList?.contains('nav-card')) return false
+        // 占位卡始终排在所有卡片之后，悬停在占位卡上时强制插入在占位卡之前
+        if (related?.classList?.contains('nav-card-add-placeholder')) return -1
+        return true
+      },
+      onChange(evt: Sortable.SortableEvent) {
+        ensurePlaceholderAtEnd(evt.to as HTMLElement)
+      },
+      onAdd(evt: Sortable.SortableEvent) {
+        ensurePlaceholderAtEnd(evt.to as HTMLElement)
       },
       onStart() { document.documentElement.classList.add('is-dragging') },
       onEnd(evt: Sortable.SortableEvent) {
         document.documentElement.classList.remove('is-dragging')
-        const fromGroupId = (evt.from as HTMLElement).dataset.groupId
-        const toGroupId = (evt.to as HTMLElement).dataset.groupId
+        const toGrid = evt.to as HTMLElement
+        const fromGrid = evt.from as HTMLElement
+        ensurePlaceholderAtEnd(toGrid)
+        ensurePlaceholderAtEnd(fromGrid)
+
+        const fromGroupId = fromGrid.dataset.groupId
+        const toGroupId = toGrid.dataset.groupId
         const itemId = (evt.item as HTMLElement).dataset.id
         if (!fromGroupId || !toGroupId || !itemId) return
-        cbs.onCardDrop!(fromGroupId, itemId, toGroupId, evt.newIndex ?? 0)
+        ;(evt.item as HTMLElement).dataset.groupId = toGroupId
+        const toIndex = evt.newDraggableIndex ?? evt.newIndex ?? 0
+        cbs.onCardDrop!(fromGroupId, itemId, toGroupId, toIndex)
       },
     })
     activeSortables.push(sortable)
@@ -172,6 +198,9 @@ export function createGroupBlock(
       draggable: '.nav-card',
       group: { name: 'nav-cards', pull: true, put: true },
       forceFallback: true,
+      fallbackTolerance: 6,
+      filter: '.card-more-btn',
+      preventOnFilter: false,
       animation: 200,
       ghostClass: 'sortable-ghost',
       chosenClass: 'sortable-chosen',
@@ -179,18 +208,31 @@ export function createGroupBlock(
       onMove(evt: unknown) {
         const dragged = (evt as { dragged?: HTMLElement }).dragged
         const related = (evt as { related?: HTMLElement }).related
-        // 不允许拖拽到占位卡的位置
-        if (related?.classList?.contains('nav-card-add-placeholder')) return false
-        return dragged?.classList?.contains('nav-card') ?? false
+        if (!dragged?.classList?.contains('nav-card')) return false
+        // 占位卡始终排在所有卡片之后，悬停在占位卡上时强制插入在占位卡之前
+        if (related?.classList?.contains('nav-card-add-placeholder')) return -1
+        return true
+      },
+      onChange(evt: Sortable.SortableEvent) {
+        ensurePlaceholderAtEnd(evt.to as HTMLElement)
+      },
+      onAdd(evt: Sortable.SortableEvent) {
+        ensurePlaceholderAtEnd(evt.to as HTMLElement)
       },
       onStart() { document.documentElement.classList.add('is-dragging') },
       onEnd(evt: Sortable.SortableEvent) {
         document.documentElement.classList.remove('is-dragging')
-        const fromGroupId = (evt.from as HTMLElement).dataset.groupId
-        const toGroupId = (evt.to as HTMLElement).dataset.groupId
+        const toGrid = evt.to as HTMLElement
+        const fromGrid = evt.from as HTMLElement
+        ensurePlaceholderAtEnd(toGrid)
+        ensurePlaceholderAtEnd(fromGrid)
+
+        const fromGroupId = fromGrid.dataset.groupId
+        const toGroupId = toGrid.dataset.groupId
         const itemId = (evt.item as HTMLElement).dataset.id
         if (!fromGroupId || !toGroupId || !itemId) return
-        const toIndex = evt.newIndex ?? 0
+        ;(evt.item as HTMLElement).dataset.groupId = toGroupId
+        const toIndex = evt.newDraggableIndex ?? evt.newIndex ?? 0
         cbs.onCardDrop!(fromGroupId, itemId, toGroupId, toIndex)
       },
     })
