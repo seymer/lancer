@@ -861,13 +861,14 @@ async function handleCardDrop(fromGroupId: string, itemId: string, toGroupId: st
   toGroup.items.splice(Math.min(toIndex, toGroup.items.length), 0, item)
   await saveCurrentWorkspace()
 
-  // 更新卡片数量徽章
-  if (fromGroupId !== toGroupId) {
-    const fromCount = document.querySelector(`#group_${fromGroupId} .group-count`)
-    if (fromCount) fromCount.textContent = String(fromGroup.items.length)
-    const toCount = document.querySelector(`#group_${toGroupId} .group-count`)
-    if (toCount) toCount.textContent = String(toGroup.items.length)
+  if (fromGroupId === toGroupId) {
+    if (!refreshGroupBlock(fromGroup, appData.settings, groupBlockCallbacks())) renderGroups()
+    return
   }
+
+  const refreshedFrom = refreshGroupBlock(fromGroup, appData.settings, groupBlockCallbacks())
+  const refreshedTo = refreshGroupBlock(toGroup, appData.settings, groupBlockCallbacks())
+  if (!refreshedFrom || !refreshedTo) renderGroups()
 }
 
 async function handleGroupDrop(groupId: string, newIndex: number): Promise<void> {
