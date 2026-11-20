@@ -321,6 +321,7 @@
   "readLaterViewByDomain": "By domain",
   "readLaterShare": "Share",
   "readLaterShareAll": "Share all",
+  "readLaterShareSelected": "Share selected",
   "readLaterShareCopied": "Share code copied to clipboard",
   "readLaterShareHint": "Copy this code and send it to the other device, then use Import share code there.",
   "readLaterImport": "Import share code",

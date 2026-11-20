@@ -133,6 +133,7 @@ export class ReadLaterWidget {
       const ungroupedHeadActions = isUngroupedSelectMode
         ? `
           <span class="read-later-group-select-cancel" data-ungrouped role="button" tabindex="0">${t('readLaterSelectModeCancel')}</span>
+          <span class="read-later-group-share-selected" data-ungrouped role="button" tabindex="0" title="${t('readLaterShareSelected')}"><i class="ri-share-line" aria-hidden="true"></i> ${t('readLaterShare')}</span>
           <span class="read-later-group-move-btn" data-ungrouped role="button" tabindex="0" title="${t('readLaterMoveSelected')}"><i class="ri-arrow-right-up-line" aria-hidden="true"></i> ${t('readLaterMoveSelected')}</span>
         `
         : (canUngroupedSelect
@@ -167,6 +168,10 @@ export class ReadLaterWidget {
         section.querySelector('.read-later-group-select-cancel[data-ungrouped]')!.addEventListener('click', (e) => {
           e.stopPropagation()
           this.exitSelectMode()
+        })
+        section.querySelector('.read-later-group-share-selected[data-ungrouped]')!.addEventListener('click', (e) => {
+          e.stopPropagation()
+          this.shareSelected(UNGROUPED_ID)
         })
         section.querySelector('.read-later-group-move-btn[data-ungrouped]')!.addEventListener('click', (e) => {
           e.stopPropagation()
@@ -211,6 +216,7 @@ export class ReadLaterWidget {
       const headActions = isSelectMode
         ? `
           <span class="read-later-group-select-cancel" data-group-id="${escAttr(group.id)}" role="button" tabindex="0">${t('readLaterSelectModeCancel')}</span>
+          <span class="read-later-group-share-selected" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterShareSelected')}"><i class="ri-share-line" aria-hidden="true"></i> ${t('readLaterShare')}</span>
           <span class="read-later-group-move-btn" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterMoveSelected')}"><i class="ri-arrow-right-up-line" aria-hidden="true"></i> ${t('readLaterMoveSelected')}</span>
         `
         : (canSelectMode
@@ -253,6 +259,10 @@ export class ReadLaterWidget {
         section.querySelector('.read-later-group-select-cancel')!.addEventListener('click', (e) => {
           e.stopPropagation()
           this.exitSelectMode()
+        })
+        section.querySelector('.read-later-group-share-selected')!.addEventListener('click', (e) => {
+          e.stopPropagation()
+          this.shareSelected(group.id)
         })
         section.querySelector('.read-later-group-move-btn')!.addEventListener('click', (e) => {
           e.stopPropagation()
@@ -1018,6 +1028,18 @@ export class ReadLaterWidget {
       return
     }
     this.showShareCodeOverlay(code)
+  }
+
+  private shareSelected(groupId: string): void {
+    const items = groupId === UNGROUPED_ID
+      ? this.data.ungrouped
+      : (this.data.groups.find(g => g.id === groupId)?.items ?? [])
+    const selected = items
+      .filter(x => this.selectedItemIds.has(x.id))
+      .map(x => ({ url: x.url, title: x.title }))
+    if (selected.length === 0) return
+    this.share(selected)
+    this.exitSelectMode()
   }
 
   private showShareCodeOverlay(code: string): void {

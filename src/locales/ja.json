@@ -321,6 +321,7 @@
   "readLaterViewByDomain": "ドメイン別",
   "readLaterShare": "共有",
   "readLaterShareAll": "すべて共有",
+  "readLaterShareSelected": "選択分を共有",
   "readLaterShareCopied": "共有コードをクリップボードにコピーしました",
   "readLaterShareHint": "このコードをコピーして別のデバイスに送り、そちらで「共有コードを読み込む」を使ってください。",
   "readLaterImport": "共有コードを読み込む",

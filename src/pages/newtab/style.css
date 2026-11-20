@@ -2417,14 +2417,16 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .read-later-group-select-cancel,
-.read-later-group-move-btn {
+.read-later-group-move-btn,
+.read-later-group-share-selected {
   font-size: 11px;
   color: var(--accent);
   cursor: pointer;
   padding: 2px 6px;
 }
 
-.read-later-group-move-btn .remix-icon {
+.read-later-group-move-btn .remix-icon,
+.read-later-group-share-selected .remix-icon {
   font-size: 12px;
   vertical-align: -0.1em;
   margin-right: 2px;

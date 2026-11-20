@@ -321,6 +321,7 @@
   "readLaterViewByDomain": "按域名",
   "readLaterShare": "分享",
   "readLaterShareAll": "分享全部",
+  "readLaterShareSelected": "分享所选",
   "readLaterShareCopied": "分享码已复制到剪贴板",
   "readLaterShareHint": "复制这段分享码发给另一台设备,在那里用「导入分享码」接收。",
   "readLaterImport": "导入分享码",
