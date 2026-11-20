@@ -2,6 +2,7 @@ import type { ReadLaterData, ReadLaterGroup, ReadLaterItem } from '../types'
 import { genId, getReadLaterData, saveReadLaterData, subscribeReadLaterStorage } from '../store/storage'
 import { t } from '../i18n'
 import { escHtml, escAttr, sanitizeHref, validateUrl } from '../utils/escHtml'
+import { decodeReadLaterShare, encodeReadLaterShare } from '../utils/readLaterShare'
 
 type OpenLinkIn = 'newTab' | 'currentTab'
 
@@ -22,6 +23,8 @@ export class ReadLaterWidget {
   private selectOverlayCleanup: (() => void) | null = null
   private addAllOverlay: HTMLElement | null = null
   private regroupOverlay: HTMLElement | null = null
+  private importOverlay: HTMLElement | null = null
+  private shareOverlay: HTMLElement | null = null
   private groupCollapsed = new Map<string, boolean>()
   /** Group id currently in selection mode */
   private selectionModeGroupId: string | null = null
@@ -49,6 +52,8 @@ export class ReadLaterWidget {
       <div class="widget-header">
         <span class="widget-title">// ${t('readLaterTitle')}</span>
         <div class="widget-header-actions">
+          <button type="button" class="widget-action" id="rlShareAll" title="${t('readLaterShareAll')}"><i class="ri-share-forward-line" aria-hidden="true"></i></button>
+          <button type="button" class="widget-action" id="rlImport" title="${t('readLaterImport')}"><i class="ri-file-import-line" aria-hidden="true"></i></button>
           <button type="button" class="widget-action read-later-view-toggle" id="rlViewToggle" title="${t('readLaterViewByDomain')}"><i class="ri-node-tree" aria-hidden="true"></i></button>
           <button type="button" class="widget-action widget-action-danger" id="rlClearAll">${t('readLaterClearAll')}</button>
         </div>
@@ -64,6 +69,13 @@ export class ReadLaterWidget {
     el.querySelector('#rlRestoreAll')!.addEventListener('click', () => this.restoreAll())
     el.querySelector('#rlSelectSome')!.addEventListener('click', () => this.openSelectTabs())
     el.querySelector('#rlClearAll')!.addEventListener('click', () => this.clearAll())
+    el.querySelector('#rlShareAll')!.addEventListener('click', () => this.share(
+      [
+        ...this.data.ungrouped.map(x => ({ url: x.url, title: x.title })),
+        ...this.data.groups.flatMap(g => g.items.map(x => ({ url: x.url, title: x.title }))),
+      ],
+    ))
+    el.querySelector('#rlImport')!.addEventListener('click', () => this.openImportOverlay())
     el.querySelector('#rlViewToggle')!.addEventListener('click', () => {
       this.viewMode = this.viewMode === 'default' ? 'byDomain' : 'default'
       const btn = el.querySelector<HTMLButtonElement>('#rlViewToggle')!
@@ -126,6 +138,7 @@ export class ReadLaterWidget {
         : (canUngroupedSelect
           ? `<span class="read-later-group-select-btn" data-ungrouped role="button" tabindex="0" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>`
           : '') + `
+          <span class="read-later-group-share" data-ungrouped role="button" tabindex="0" title="${t('readLaterShare')}"><i class="ri-share-line" aria-hidden="true"></i></span>
           <span class="read-later-group-restore" data-ungrouped role="button" tabindex="0" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
           <span class="read-later-group-restore-remove" data-ungrouped role="button" tabindex="0" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
           <span class="read-later-group-del" data-ungrouped role="button" tabindex="0" title="${t('delete')}"><i class="ri-close-line" aria-hidden="true"></i></span>
@@ -167,6 +180,10 @@ export class ReadLaterWidget {
         })
       }
       if (!isUngroupedSelectMode) {
+        section.querySelector('.read-later-group-share[data-ungrouped]')!.addEventListener('click', (e) => {
+          e.stopPropagation()
+          this.share(this.data.ungrouped.map(x => ({ url: x.url, title: x.title })))
+        })
         section.querySelector('.read-later-group-restore[data-ungrouped]')!.addEventListener('click', (e) => {
           e.stopPropagation()
           this.restoreUngrouped(false)
@@ -199,6 +216,7 @@ export class ReadLaterWidget {
         : (canSelectMode
           ? `<span class="read-later-group-select-btn" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>`
           : '') + `
+          <span class="read-later-group-share" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterShare')}"><i class="ri-share-line" aria-hidden="true"></i></span>
           <span class="read-later-group-restore" data-group-id="${escAttr(group.id)}" data-remove="false" role="button" tabindex="0" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
           <span class="read-later-group-restore-remove" data-group-id="${escAttr(group.id)}" data-remove="true" role="button" tabindex="0" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
           <span class="read-later-group-del" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('delete')}"><i class="ri-close-line" aria-hidden="true"></i></span>
@@ -247,6 +265,10 @@ export class ReadLaterWidget {
           this.enterSelectMode(group.id)
         })
       }
+      section.querySelector('.read-later-group-share')?.addEventListener('click', (e) => {
+        e.stopPropagation()
+        this.share(group.items.map(x => ({ url: x.url, title: x.title })), group.name)
+      })
       section.querySelector('.read-later-group-restore')?.addEventListener('click', (e) => {
         e.stopPropagation()
         this.restoreGroup(group.id, false)
@@ -966,6 +988,152 @@ export class ReadLaterWidget {
     this.selectOverlayCleanup = null
     this.selectOverlay?.remove()
     this.selectOverlay = null
+  }
+
+  private async copyToClipboard(text: string): Promise<boolean> {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text)
+        return true
+      }
+    } catch { /* fall back to execCommand */ }
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.setAttribute('readonly', '')
+    ta.style.position = 'fixed'
+    ta.style.top = '-1000px'
+    document.body.appendChild(ta)
+    ta.select()
+    let ok = false
+    try { ok = document.execCommand('copy') } catch { /* ignore */ }
+    ta.remove()
+    return ok
+  }
+
+  private async share(items: { url: string; title: string }[], name?: string): Promise<void> {
+    if (items.length === 0) return
+    const code = encodeReadLaterShare({ name, items })
+    if (await this.copyToClipboard(code)) {
+      this.options.onToast?.(t('readLaterShareCopied'))
+      return
+    }
+    this.showShareCodeOverlay(code)
+  }
+
+  private showShareCodeOverlay(code: string): void {
+    this.closeShareOverlay()
+    const overlay = document.createElement('div')
+    overlay.className = 'read-later-select-overlay'
+    overlay.innerHTML = `
+      <div class="read-later-select-modal">
+        <div class="read-later-select-head">
+          <span>${t('readLaterShareAll')}</span>
+          <button type="button" class="read-later-select-close" id="rlShareClose"><i class="ri-close-line"></i></button>
+        </div>
+        <p class="read-later-addall-msg">${t('readLaterShareHint')}</p>
+        <div class="read-later-select-group-name">
+          <textarea class="form-input read-later-import-code" id="rlShareCode" readonly spellcheck="false"></textarea>
+        </div>
+        <div class="read-later-select-footer">
+          <button type="button" class="btn-primary" id="rlShareDone">${t('ok')}</button>
+        </div>
+      </div>
+    `
+    overlay.querySelector<HTMLTextAreaElement>('#rlShareCode')!.value = code
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) this.closeShareOverlay() })
+    overlay.querySelector('#rlShareClose')!.addEventListener('click', () => this.closeShareOverlay())
+    overlay.querySelector('#rlShareDone')!.addEventListener('click', () => this.closeShareOverlay())
+    document.body.appendChild(overlay)
+    this.shareOverlay = overlay
+  }
+
+  private closeShareOverlay(): void {
+    this.shareOverlay?.remove()
+    this.shareOverlay = null
+  }
+
+  private openImportOverlay(): void {
+    this.closeImportOverlay()
+    const overlay = document.createElement('div')
+    overlay.className = 'read-later-select-overlay'
+    overlay.innerHTML = `
+      <div class="read-later-select-modal read-later-import-modal">
+        <div class="read-later-select-head">
+          <span>${t('readLaterImportTitle')}</span>
+          <button type="button" class="read-later-select-close" id="rlImportClose"><i class="ri-close-line"></i></button>
+        </div>
+        <p class="read-later-addall-msg">${t('readLaterImportHint')}</p>
+        <div class="read-later-select-group-name">
+          <label class="read-later-select-label" for="rlImportCode">${t('readLaterImportTitle')}</label>
+          <textarea class="form-input read-later-import-code" id="rlImportCode" placeholder="${t('readLaterImportPlaceholder')}" spellcheck="false"></textarea>
+        </div>
+        <p class="read-later-import-status" id="rlImportStatus">${t('readLaterImportInvalid')}</p>
+        <div class="read-later-select-footer">
+          <button type="button" class="btn-cancel" id="rlImportCancel">${t('cancel')}</button>
+          <button type="button" class="widget-action" id="rlImportSave" disabled>${t('readLaterImportSave')}</button>
+          <button type="button" class="btn-primary" id="rlImportOpen" disabled>${t('readLaterImportOpen')}</button>
+        </div>
+      </div>
+    `
+    const codeEl = overlay.querySelector<HTMLTextAreaElement>('#rlImportCode')!
+    const statusEl = overlay.querySelector<HTMLElement>('#rlImportStatus')!
+    const saveBtn = overlay.querySelector<HTMLButtonElement>('#rlImportSave')!
+    const openBtn = overlay.querySelector<HTMLButtonElement>('#rlImportOpen')!
+    let payload: ReturnType<typeof decodeReadLaterShare> = null
+
+    const update = () => {
+      payload = decodeReadLaterShare(codeEl.value)
+      const valid = payload !== null
+      saveBtn.disabled = !valid
+      openBtn.disabled = !valid
+      statusEl.textContent = valid
+        ? t('readLaterImportFound', { count: String(payload!.items.length) })
+        : t('readLaterImportInvalid')
+      statusEl.classList.toggle('is-valid', valid)
+    }
+    codeEl.addEventListener('input', update)
+
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) this.closeImportOverlay() })
+    overlay.querySelector('#rlImportClose')!.addEventListener('click', () => this.closeImportOverlay())
+    overlay.querySelector('#rlImportCancel')!.addEventListener('click', () => this.closeImportOverlay())
+
+    openBtn.addEventListener('click', async () => {
+      if (!payload) return
+      const count = payload.items.length
+      const ok = await this.options.confirm({
+        title: t('readLaterImportOpen'),
+        message: t('readLaterConfirmRestoreMany', { count: String(count) }),
+        confirmText: t('readLaterImportOpen'),
+        cancelText: t('cancel'),
+      })
+      if (!ok) return
+      await this.openUrls(payload.items.map(x => x.url))
+      this.closeImportOverlay()
+      this.options.onToast?.(t('readLaterOpened', { count: String(count) }))
+    })
+
+    saveBtn.addEventListener('click', async () => {
+      if (!payload) return
+      const count = payload.items.length
+      this.data.groups.push({
+        id: genId(),
+        name: payload.name || t('readLaterImportDefaultName'),
+        addedAt: Date.now(),
+        items: payload.items.map(x => ({ id: genId(), url: x.url, title: x.title })),
+      })
+      await this.persist()
+      this.closeImportOverlay()
+      this.options.onToast?.(t('readLaterImported', { count: String(count) }))
+    })
+
+    document.body.appendChild(overlay)
+    this.importOverlay = overlay
+    codeEl.focus()
+  }
+
+  private closeImportOverlay(): void {
+    this.importOverlay?.remove()
+    this.importOverlay = null
   }
 
   private async deleteGroup(groupId: string): Promise<void> {

@@ -1,4 +1,4 @@
-import type { AppData, NavGroup, NoteItem, QuickLink, QuickLinksMode, ReadLaterData, SidebarWidgetId, Workspace, WorkspaceData } from '../types'
+import type { AppData, NavGroup, NoteItem, QuickLink, QuickLinksMode, ReadLaterGroup, ReadLaterItem, ReadLaterData, SidebarWidgetId, Workspace, WorkspaceData } from '../types'
 import type { LocaleCode } from '../i18n'
 import { detectBrowserLocale } from '../i18n'
 
@@ -196,7 +196,8 @@ export function getPresetGroups(locale: LocaleCode): NavGroup[] {
   return getDefaultData(locale).groups
 }
 
-// Chrome storage wrapper - local only (no sync to avoid 100KB limit issues)
+// Chrome storage wrapper. App data stays local; Read Later is mirrored to
+// storage.sync one record per key to stay under the 8KB-per-item sync limit.
 const FIRST_RUN_KEY = 'lancer_first_run'
 
 function chromeGet(key: string): Promise<string | null> {
@@ -320,9 +321,126 @@ export async function saveBookmarkFolderId(id: string | null): Promise<void> {
 }
 
 const DEFAULT_READ_LATER: ReadLaterData = { ungrouped: [], groups: [] }
+const RL_SYNC_PREFIX = 'rl_sync_'
 
-export async function getReadLaterData(): Promise<ReadLaterData> {
-  const raw = await chromeGet(READ_LATER_KEY)
+/**
+ * One sync key per record. `u` is the last-modified timestamp used to resolve
+ * conflicts; `d` marks a tombstone so deletions propagate to other devices.
+ */
+interface ReadLaterSyncRecord {
+  id: string
+  u: number
+  d?: boolean
+  k: 'i' | 'g' | 'gi'
+  url?: string
+  title?: string
+  addedAt?: number
+  groupId?: string
+  name?: string
+}
+
+let rlSyncCache: Map<string, ReadLaterSyncRecord> | null = null
+
+function hasSync(): boolean {
+  return typeof chrome !== 'undefined' && !!chrome.storage?.sync
+}
+
+function rlSignature(rec: ReadLaterSyncRecord): string {
+  const { u: _u, d: _d, ...rest } = rec
+  return JSON.stringify(rest)
+}
+
+function rlRecords(data: ReadLaterData): ReadLaterSyncRecord[] {
+  const records: ReadLaterSyncRecord[] = []
+  for (const item of data.ungrouped) {
+    records.push({ id: item.id, k: 'i', url: item.url, title: item.title, addedAt: item.addedAt, u: 0 })
+  }
+  for (const group of data.groups) {
+    records.push({ id: group.id, k: 'g', name: group.name, addedAt: group.addedAt, u: 0 })
+    for (const item of group.items) {
+      records.push({ id: item.id, k: 'gi', groupId: group.id, url: item.url, title: item.title, u: 0 })
+    }
+  }
+  return records
+}
+
+function rlDataFromRecords(records: ReadLaterSyncRecord[]): ReadLaterData {
+  const active = records.filter(r => !r.d)
+  const ungrouped: ReadLaterItem[] = active
+    .filter(r => r.k === 'i')
+    .map(r => ({ id: r.id, url: r.url ?? '', title: r.title ?? '', addedAt: r.addedAt ?? 0 }))
+    .sort((a, b) => a.addedAt - b.addedAt)
+
+  const groups: ReadLaterGroup[] = []
+  const groupMap = new Map<string, ReadLaterGroup>()
+  for (const r of active.filter(r => r.k === 'g')) {
+    const group: ReadLaterGroup = { id: r.id, name: r.name, addedAt: r.addedAt ?? 0, items: [] }
+    groupMap.set(r.id, group)
+    groups.push(group)
+  }
+  for (const r of active.filter(r => r.k === 'gi')) {
+    const group = r.groupId ? groupMap.get(r.groupId) : undefined
+    if (group) group.items.push({ id: r.id, url: r.url ?? '', title: r.title ?? '' })
+  }
+  groups.sort((a, b) => a.addedAt - b.addedAt)
+  return { ungrouped, groups }
+}
+
+function rlMerge(local: ReadLaterSyncRecord[], remote: ReadLaterSyncRecord[]): ReadLaterSyncRecord[] {
+  const merged = new Map<string, ReadLaterSyncRecord>()
+  for (const rec of [...local, ...remote]) {
+    const prev = merged.get(rec.id)
+    if (!prev || rec.u > prev.u || (rec.u === prev.u && !!rec.d && !prev.d)) merged.set(rec.id, rec)
+  }
+  return [...merged.values()]
+}
+
+async function ensureRlSyncCache(): Promise<Map<string, ReadLaterSyncRecord>> {
+  if (rlSyncCache) return rlSyncCache
+  const cache = new Map<string, ReadLaterSyncRecord>()
+  if (hasSync()) {
+    try {
+      const raw = await chrome.storage.sync.get(null)
+      for (const [key, value] of Object.entries(raw)) {
+        if (!key.startsWith(RL_SYNC_PREFIX) || typeof value !== 'string') continue
+        try {
+          const rec = JSON.parse(value) as ReadLaterSyncRecord
+          if (rec && typeof rec.id === 'string' && typeof rec.u === 'number') cache.set(rec.id, rec)
+        } catch { /* ignore malformed record */ }
+      }
+    } catch { /* sync unavailable — local-only mode */ }
+  }
+  rlSyncCache = cache
+  return cache
+}
+
+/** Mirror the current data into storage.sync, stamping new/changed records. */
+async function pushRlRecords(data: ReadLaterData, cache: Map<string, ReadLaterSyncRecord>): Promise<void> {
+  const now = Date.now()
+  const current = rlRecords(data)
+  const currentIds = new Set(current.map(r => r.id))
+  const writes: Record<string, string> = {}
+
+  for (const [id, rec] of cache) {
+    if (!currentIds.has(id) && !rec.d) writes[RL_SYNC_PREFIX + id] = JSON.stringify({ ...rec, d: true, u: now })
+  }
+  for (const rec of current) {
+    const prev = cache.get(rec.id)
+    rec.u = prev && !prev.d && rlSignature(prev) === rlSignature(rec) ? prev.u : now
+    writes[RL_SYNC_PREFIX + rec.id] = JSON.stringify(rec)
+  }
+  for (const value of Object.values(writes)) {
+    const rec = JSON.parse(value) as ReadLaterSyncRecord
+    cache.set(rec.id, rec)
+  }
+  if (hasSync() && Object.keys(writes).length > 0) {
+    try {
+      await chrome.storage.sync.set(writes)
+    } catch { /* quota or rate limit — local data is still saved */ }
+  }
+}
+
+function parseLocalReadLater(raw: string | null): ReadLaterData {
   if (!raw) return { ...DEFAULT_READ_LATER, ungrouped: [], groups: [] }
   try {
     const parsed = JSON.parse(raw) as ReadLaterData
@@ -335,18 +453,78 @@ export async function getReadLaterData(): Promise<ReadLaterData> {
   }
 }
 
+export async function getReadLaterData(): Promise<ReadLaterData> {
+  const localData = parseLocalReadLater(await chromeGet(READ_LATER_KEY))
+  const cache = await ensureRlSyncCache()
+  const firstLoad = cache.size === 0
+
+  const localRecords = rlRecords(localData).map(rec => {
+    const cached = cache.get(rec.id)
+    return cached && !cached.d && rlSignature(cached) === rlSignature(rec) ? { ...rec, u: cached.u } : rec
+  })
+  const data = rlDataFromRecords(rlMerge(localRecords, [...cache.values()]))
+
+  if (firstLoad && (data.ungrouped.length > 0 || data.groups.length > 0)) {
+    await pushRlRecords(data, cache)
+  }
+  if (JSON.stringify(data) !== JSON.stringify(localData)) {
+    await chromeSet(READ_LATER_KEY, JSON.stringify(data))
+  }
+  return data
+}
+
 export async function saveReadLaterData(data: ReadLaterData): Promise<void> {
+  const cache = await ensureRlSyncCache()
+  await pushRlRecords(data, cache)
   await chromeSet(READ_LATER_KEY, JSON.stringify(data))
 }
 
-/** Subscribe to read-later storage changes (e.g. from popup). Returns unsubscribe function. */
+/** Subscribe to read-later changes from local pages and from storage.sync. Returns unsubscribe function. */
 export function subscribeReadLaterStorage(callback: () => void): () => void {
   if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) return () => { }
-  const handler = (changes: Record<string, unknown>, areaName: string) => {
+
+  const onLocal = (changes: Record<string, unknown>, areaName: string) => {
     if (areaName === 'local' && (changes as Record<string, unknown>)[READ_LATER_KEY]) callback()
   }
-  chrome.storage.onChanged.addListener(handler)
-  return () => chrome.storage.onChanged.removeListener(handler)
+
+  const onSync = async (changes: Record<string, { newValue?: unknown }>, areaName: string) => {
+    if (areaName !== 'sync') return
+    const cache = await ensureRlSyncCache()
+    let touched = false
+    for (const [key, change] of Object.entries(changes)) {
+      if (!key.startsWith(RL_SYNC_PREFIX)) continue
+      touched = true
+      if (typeof change.newValue === 'string') {
+        try {
+          const rec = JSON.parse(change.newValue) as ReadLaterSyncRecord
+          if (rec?.id) cache.set(rec.id, rec)
+        } catch { /* ignore malformed record */ }
+      } else {
+        const id = key.slice(RL_SYNC_PREFIX.length)
+        const prev = cache.get(id)
+        if (prev) cache.set(id, { ...prev, d: true, u: Date.now() })
+      }
+    }
+    if (!touched) return
+
+    const localData = parseLocalReadLater(await chromeGet(READ_LATER_KEY))
+    const localRecords = rlRecords(localData).map(rec => {
+      const cached = cache.get(rec.id)
+      return cached && !cached.d && rlSignature(cached) === rlSignature(rec) ? { ...rec, u: cached.u } : rec
+    })
+    const merged = rlDataFromRecords(rlMerge(localRecords, [...cache.values()]))
+    if (JSON.stringify(merged) !== JSON.stringify(localData)) {
+      await chromeSet(READ_LATER_KEY, JSON.stringify(merged))
+      // The local onChanged listener above notifies the UI.
+    }
+  }
+
+  chrome.storage.onChanged.addListener(onLocal)
+  chrome.storage.onChanged.addListener(onSync)
+  return () => {
+    chrome.storage.onChanged.removeListener(onLocal)
+    chrome.storage.onChanged.removeListener(onSync)
+  }
 }
 
 // ============ Workspace Management ============

@@ -1881,6 +1881,13 @@ html.is-dragging .sidebar-sortable-chosen {
 .widget-header-actions {
   display: flex;
   gap: 4px;
+  flex-shrink: 0;
+}
+
+.widget-read-later .widget-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ── Bookmark Pick ── */
@@ -2365,19 +2372,22 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .read-later-group-restore,
-.read-later-group-restore-remove {
+.read-later-group-restore-remove,
+.read-later-group-share {
   color: var(--text3);
   cursor: pointer;
   padding: 2px;
 }
 
 .read-later-group-restore:hover,
-.read-later-group-restore-remove:hover {
+.read-later-group-restore-remove:hover,
+.read-later-group-share:hover {
   color: var(--accent);
 }
 
 .read-later-group-restore .remix-icon,
 .read-later-group-restore-remove .remix-icon,
+.read-later-group-share .remix-icon,
 .read-later-group-del .remix-icon {
   font-size: 14px;
 }
@@ -2568,6 +2578,25 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .read-later-select-input:focus {
   border-color: var(--accent);
+}
+
+.read-later-import-code {
+  min-height: 110px;
+  resize: vertical;
+  line-height: 1.5;
+  word-break: break-all;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.read-later-import-status {
+  padding: 8px 16px;
+  font-size: 12px;
+  color: var(--text3);
+}
+
+.read-later-import-status.is-valid {
+  color: var(--accent);
 }
 
 .read-later-addall-modal .read-later-addall-msg {
