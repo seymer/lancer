@@ -1131,11 +1131,25 @@ body.quick-links-hidden .main {
 /* ═══════════════════════════════════════════════
    NAV CARDS
    ═══════════════════════════════════════════════ */
+/* Uniform tile height: cards and the add-placeholder share the same box so
+   an empty group's placeholder matches the one in a group with cards. */
+:root {
+  --card-tile-height: 190px;
+}
+
+[data-card-size="s"] {
+  --card-tile-height: 120px;
+}
+
+[data-card-size="l"] {
+  --card-tile-height: 224px;
+}
+
 .nav-card {
   background: var(--card-bg);
   border: 1px solid var(--border);
   border-radius: 6px;
-  min-height: 120px;
+  height: var(--card-tile-height);
   padding: 20px 16px;
   cursor: pointer;
   display: flex;
@@ -1155,14 +1169,12 @@ body.quick-links-hidden .main {
 }
 
 [data-card-size="s"] .nav-card {
-  min-height: 96px;
   padding: 14px 12px;
   gap: 6px;
   border-radius: 4px;
 }
 
 [data-card-size="l"] .nav-card {
-  min-height: 140px;
   padding: 24px 20px;
   gap: 12px;
   border-radius: 8px;
@@ -1183,7 +1195,7 @@ body.quick-links-hidden .main {
   background: transparent;
   border: 2px dashed var(--border);
   border-radius: 6px;
-  min-height: 120px;
+  height: var(--card-tile-height);
   padding: 20px 16px;
   cursor: pointer;
   display: flex;
@@ -1196,14 +1208,12 @@ body.quick-links-hidden .main {
 }
 
 [data-card-size="s"] .nav-card-add-placeholder {
-  min-height: 96px;
   padding: 14px 12px;
   gap: 6px;
   border-radius: 4px;
 }
 
 [data-card-size="l"] .nav-card-add-placeholder {
-  min-height: 140px;
   padding: 24px 20px;
   gap: 10px;
   border-radius: 8px;
@@ -1393,6 +1403,9 @@ html.is-dragging * {
   margin-top: 4px;
   opacity: 0.7;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 [data-card-size="s"] .card-domain,
