@@ -1134,7 +1134,7 @@ body.quick-links-hidden .main {
 /* Uniform tile height: cards and the add-placeholder share the same box so
    an empty group's placeholder matches the one in a group with cards. */
 :root {
-  --card-tile-height: 190px;
+  --card-tile-height: 172px;
 }
 
 [data-card-size="s"] {
@@ -1142,7 +1142,7 @@ body.quick-links-hidden .main {
 }
 
 [data-card-size="l"] {
-  --card-tile-height: 224px;
+  --card-tile-height: 202px;
 }
 
 .nav-card {
@@ -1380,7 +1380,7 @@ html.is-dragging * {
   font-size: 12px;
   color: var(--text3);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
   line-height: 1.4;
