@@ -53,7 +53,7 @@ export class ReadLaterWidget {
         <span class="widget-title">// ${t('readLaterTitle')}</span>
         <div class="widget-header-actions">
           <button type="button" class="widget-action" id="rlShareAll" title="${t('readLaterShareAll')}"><i class="ri-share-forward-line" aria-hidden="true"></i></button>
-          <button type="button" class="widget-action" id="rlImport" title="${t('readLaterImport')}"><i class="ri-file-import-line" aria-hidden="true"></i></button>
+          <button type="button" class="widget-action" id="rlImport" title="${t('readLaterImport')}"><i class="ri-clipboard-line" aria-hidden="true"></i></button>
           <button type="button" class="widget-action read-later-view-toggle" id="rlViewToggle" title="${t('readLaterViewByDomain')}"><i class="ri-node-tree" aria-hidden="true"></i></button>
           <button type="button" class="widget-action widget-action-danger" id="rlClearAll">${t('readLaterClearAll')}</button>
         </div>
@@ -1070,7 +1070,7 @@ export class ReadLaterWidget {
         <p class="read-later-import-status" id="rlImportStatus">${t('readLaterImportInvalid')}</p>
         <div class="read-later-select-footer">
           <button type="button" class="btn-cancel" id="rlImportCancel">${t('cancel')}</button>
-          <button type="button" class="widget-action" id="rlImportSave" disabled>${t('readLaterImportSave')}</button>
+          <button type="button" class="rl-import-save-btn" id="rlImportSave" disabled>${t('readLaterImportSave')}</button>
           <button type="button" class="btn-primary" id="rlImportOpen" disabled>${t('readLaterImportOpen')}</button>
         </div>
       </div>

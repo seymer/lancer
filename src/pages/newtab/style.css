@@ -2599,7 +2599,29 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--accent);
 }
 
-.read-later-addall-modal .read-later-addall-msg {
+.read-later-import-modal .read-later-select-footer {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.read-later-import-modal .rl-import-save-btn {
+  padding: 8px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.read-later-import-modal .rl-import-save-btn:disabled,
+.read-later-import-modal .btn-primary:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.read-later-addall-modal .read-later-addall-msg,
+.read-later-import-modal .read-later-addall-msg {
   padding: 12px 16px;
   margin: 0;
   font-size: 13px;
