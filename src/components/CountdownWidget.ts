@@ -1,5 +1,6 @@
 import { t } from '../i18n'
 import type { CountdownItem } from '../types'
+import { escAttr, escHtml } from '../utils/escHtml'
 import Sortable from 'sortablejs'
 
 export interface CountdownWidgetOptions {
@@ -157,10 +158,10 @@ export class CountdownWidget {
       const isUrgent = days >= 0 && days <= 7
 
       return `
-        <div class="countdown-item ${isPast ? 'is-past' : ''} ${isToday ? 'is-today' : ''} ${isUrgent ? 'is-urgent' : ''} ${this.editMode ? 'is-edit-mode' : ''}" data-cd-id="${item.id}">
-          ${this.editMode ? `<button type="button" class="countdown-delete-badge" data-cd-del="${item.id}" title="${t('delete')}"><i class="ri-subtract-line"></i></button>` : ''}
+        <div class="countdown-item ${isPast ? 'is-past' : ''} ${isToday ? 'is-today' : ''} ${isUrgent ? 'is-urgent' : ''} ${this.editMode ? 'is-edit-mode' : ''}" data-cd-id="${escAttr(item.id)}">
+          ${this.editMode ? `<button type="button" class="countdown-delete-badge" data-cd-del="${escAttr(item.id)}" title="${t('delete')}"><i class="ri-subtract-line"></i></button>` : ''}
           <div class="countdown-content">
-            <div class="countdown-name" title="${item.name}">${item.name}</div>
+            <div class="countdown-name" title="${escAttr(item.name)}">${escHtml(item.name)}</div>
             <div class="countdown-date">${this.formatDate(item.date)}</div>
           </div>
           <div class="countdown-days">${numberText}</div>

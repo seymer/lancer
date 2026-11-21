@@ -371,6 +371,7 @@
   "workspace.manageTitle": "管理工作区",
   "workspace.empty": "暂无工作区",
   "workspace.current": "当前",
+  "workspaceAriaLabel": "工作区:{name}",
   "workspace.nameRequired": "请输入工作区名称",
   "calNoteTitle": "备注",
   "calNoteEmpty": "该日暂无备注",

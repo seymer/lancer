@@ -371,6 +371,7 @@
   "workspace.manageTitle": "Manage workspaces",
   "workspace.empty": "No workspaces",
   "workspace.current": "Current",
+  "workspaceAriaLabel": "Workspace: {name}",
   "workspace.nameRequired": "Please enter a workspace name",
   "calNoteTitle": "Notes",
   "calNoteEmpty": "No notes for this day",

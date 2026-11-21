@@ -19,8 +19,8 @@ export default defineConfig({
     hmr: true,
   },
   build: {
-    minify: false,      // Web Store 要求可读代码
-    sourcemap: true,
+    minify: 'esbuild',
+    sourcemap: false,
     rollupOptions: {
       output: {
         manualChunks: undefined,

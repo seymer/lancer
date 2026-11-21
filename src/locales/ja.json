@@ -371,6 +371,7 @@
   "workspace.manageTitle": "ワークスペース管理",
   "workspace.empty": "ワークスペースなし",
   "workspace.current": "現在",
+  "workspaceAriaLabel": "ワークスペース: {name}",
   "workspace.nameRequired": "名前を入力してください",
   "calNoteTitle": "メモ",
   "calNoteEmpty": "この日のメモはありません",

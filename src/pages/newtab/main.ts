@@ -1,7 +1,7 @@
 import '../../styles/remixicon.css'
 import { loadData, saveData, getPresetGroups, genId, getWorkspaces, saveWorkspaces, getCurrentWorkspaceId, setCurrentWorkspaceId, loadWorkspaceData, saveWorkspaceData, deleteWorkspaceData, migrateToWorkspaces, isFirstRun, markFirstRunComplete, getCalendarNotes, subscribeCalendarNotes } from '../../store/storage'
 import { upcomingNotes } from '../../utils/reminders'
-import { escHtml } from '../../utils/escHtml'
+import { escAttr, escHtml } from '../../utils/escHtml'
 import { initLocale, t, getLocale, resolveLocale } from '../../i18n'
 import { formatCalendarMini } from '../../utils/time'
 import { filterNavItems } from '../../components/SearchBar'
@@ -229,8 +229,9 @@ function renderWorkspaceIndicator(): void {
   
   indicator.innerHTML = workspaces.map(ws => {
     const isActive = ws.id === currentWorkspaceId
-    const iconDisplay = ws.icon?.startsWith('ri-') ? ws.icon.replace('ri-', '').replace('-line', '').replace('-fill', '') : ws.icon || 'folder'
-    return `<button class="ws-dot ${isActive ? 'active' : ''}" data-id="${ws.id}" title="${iconDisplay} - ${ws.name}" aria-label="Workspace: ${ws.name}"></button>`
+    const rawIcon = ws.icon || 'folder'
+    const iconDisplay = rawIcon.startsWith('ri-') ? rawIcon.replace('ri-', '').replace('-line', '').replace('-fill', '') : rawIcon
+    return `<button class="ws-dot ${isActive ? 'active' : ''}" data-id="${escAttr(ws.id)}" title="${escAttr(iconDisplay)} - ${escAttr(ws.name)}" aria-label="${escAttr(t('workspaceAriaLabel', { name: ws.name }))}"></button>`
   }).join('')
   
   indicator.querySelectorAll('.ws-dot').forEach(dot => {
@@ -677,8 +678,14 @@ async function cardDeleteCallback(item: NavItem): Promise<void> {
   showToast(t('toastDeleted', { name: item.name }))
 }
 
+let groupsAreaSortable: Sortable | null = null
+
 function renderGroups(): void {
   destroyGroupSortables()
+  if (groupsAreaSortable) {
+    try { groupsAreaSortable.destroy() } catch { /* already destroyed */ }
+    groupsAreaSortable = null
+  }
   const area = document.getElementById('groupsArea')!
   area.innerHTML = ''
   const fragment = document.createDocumentFragment()
@@ -689,7 +696,7 @@ function renderGroups(): void {
   area.appendChild(fragment)
 
   // 分组拖拽排序
-  Sortable.create(area, {
+  groupsAreaSortable = Sortable.create(area, {
     draggable: '.group-block',
     handle: '.group-drag-handle',
     animation: 200,
