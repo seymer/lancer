@@ -641,6 +641,9 @@ body {
   color: var(--accent);
 }
 
+.cal-note-edit[hidden] {
+  display: none;
+}
 .cal-note-edit {
   padding: 6px 8px;
   margin-bottom: 4px;

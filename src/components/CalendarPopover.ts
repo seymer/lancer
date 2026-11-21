@@ -139,27 +139,33 @@ export class CalendarPopover {
     this.el.querySelectorAll<HTMLElement>('.cal-note-del').forEach(btn => {
       btn.addEventListener('click', () => { void this.deleteNote(btn.dataset.id!) })
     })
+    this.el.querySelectorAll<HTMLElement>('.cal-note-edit').forEach(edit => {
+      const wrap = edit.closest<HTMLElement>('.cal-note-wrap')!
+      const note = this.notes.find(n => n.id === wrap.dataset.id)
+      if (!note) return
+      const days = note.remindDays ?? []
+      edit.querySelector<HTMLSelectElement>('[data-role="remind"]')!.value = days.length === 0 ? '' : String(Math.max(...days))
+      edit.querySelector<HTMLSelectElement>('[data-role="repeat"]')!.value = note.recurring ?? ''
+    })
     this.el.querySelectorAll<HTMLElement>('.cal-note-remind-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        this.editingNoteId = this.editingNoteId === btn.dataset.id ? null : btn.dataset.id!
-        this.render()
+        const id = btn.dataset.id!
+        const wrap = btn.closest<HTMLElement>('.cal-note-wrap')!
+        const edit = wrap.querySelector<HTMLElement>('.cal-note-edit')!
+        const opening = edit.hidden
+        this.el.querySelectorAll<HTMLElement>('.cal-note-edit').forEach(e => { e.hidden = true })
+        edit.hidden = !opening
+        this.editingNoteId = opening ? id : null
       })
     })
-    this.el.querySelector('#calNoteEditCancel')?.addEventListener('click', () => {
-      this.editingNoteId = null
-      this.render()
+    this.el.querySelectorAll<HTMLElement>('.cal-note-edit').forEach(edit => {
+      const id = edit.closest<HTMLElement>('.cal-note-wrap')!.dataset.id!
+      edit.querySelector('[data-role="cancel"]')!.addEventListener('click', () => {
+        edit.hidden = true
+        if (this.editingNoteId === id) this.editingNoteId = null
+      })
+      edit.querySelector('[data-role="save"]')!.addEventListener('click', () => this.saveNoteEdit(id, edit))
     })
-    this.el.querySelector('#calNoteEditSave')?.addEventListener('click', () => this.saveNoteEdit())
-    const editing = this.notes.find(n => n.id === this.editingNoteId)
-    if (editing) {
-      const remindSel = this.el.querySelector<HTMLSelectElement>('#calNoteEditRemind')
-      const repeatSel = this.el.querySelector<HTMLSelectElement>('#calNoteEditRepeat')
-      if (remindSel) {
-        const days = editing.remindDays ?? []
-        remindSel.value = days.length === 0 ? '' : String(Math.max(...days))
-      }
-      if (repeatSel) repeatSel.value = editing.recurring ?? ''
-    }
     this.el.querySelectorAll<HTMLElement>('.cal-upcoming-item').forEach(btn => {
       btn.addEventListener('click', () => {
         const date = btn.dataset.date!
@@ -179,13 +185,14 @@ export class CalendarPopover {
     const canAdd = this.canAdd(selected)
 
     const items = notes.length
-      ? notes.map(note => note.id === this.editingNoteId
-        ? this.renderNoteEdit()
-        : `
-        <div class="cal-note-item">
-          <span class="cal-note-text">${escHtml(note.text)}</span>
-          <span class="cal-note-remind-btn ${note.remindDays?.length ? 'is-active' : ''}" data-id="${escAttr(note.id)}" role="button" tabindex="0" title="${t('calNoteRemindSettings')}"><i class="ri-alarm-line" aria-hidden="true"></i></span>
-          <span class="cal-note-del" data-id="${escAttr(note.id)}" role="button" tabindex="0" title="${t('delete')}"><i class="ri-close-line" aria-hidden="true"></i></span>
+      ? notes.map(note => `
+        <div class="cal-note-wrap" data-id="${escAttr(note.id)}">
+          <div class="cal-note-item">
+            <span class="cal-note-text">${escHtml(note.text)}</span>
+            <span class="cal-note-remind-btn ${note.remindDays?.length ? 'is-active' : ''}" data-id="${escAttr(note.id)}" role="button" tabindex="0" title="${t('calNoteRemindSettings')}"><i class="ri-alarm-line" aria-hidden="true"></i></span>
+            <span class="cal-note-del" data-id="${escAttr(note.id)}" role="button" tabindex="0" title="${t('delete')}"><i class="ri-close-line" aria-hidden="true"></i></span>
+          </div>
+          ${this.renderNoteEdit(note.id === this.editingNoteId)}
         </div>`).join('')
       : `<p class="cal-note-empty">${t('calNoteEmpty')}</p>`
 
@@ -205,7 +212,7 @@ export class CalendarPopover {
     `
   }
 
-  private renderNoteEdit(): string {
+  private renderNoteEdit(expanded: boolean): string {
     const schemeOptions = [
       `<option value="">${t('calNoteRemindNone')}</option>`,
       `<option value="0">${t('calNoteRemindToday')}</option>`,
@@ -218,29 +225,31 @@ export class CalendarPopover {
       `<option value="yearly">${t('calNoteRecurring')}</option>`,
     ].join('')
     return `
-      <div class="cal-note-edit">
+      <div class="cal-note-edit" ${expanded ? '' : 'hidden'}>
         <div class="cal-note-edit-row">
-          <label><span>${t('calNoteRemind')}</span><select id="calNoteEditRemind">${schemeOptions}</select></label>
-          <label><span>${t('calNoteRepeat')}</span><select id="calNoteEditRepeat">${repeatOptions}</select></label>
+          <label><span>${t('calNoteRemind')}</span><select data-role="remind">${schemeOptions}</select></label>
+          <label><span>${t('calNoteRepeat')}</span><select data-role="repeat">${repeatOptions}</select></label>
         </div>
         <div class="cal-note-edit-actions">
-          <button type="button" class="cal-note-edit-btn" id="calNoteEditCancel">${t('cancel')}</button>
-          <button type="button" class="cal-note-edit-btn cal-note-edit-save" id="calNoteEditSave">${t('save')}</button>
+          <button type="button" class="cal-note-edit-btn" data-role="cancel">${t('cancel')}</button>
+          <button type="button" class="cal-note-edit-btn cal-note-edit-save" data-role="save">${t('save')}</button>
         </div>
       </div>`
   }
 
-  private saveNoteEdit(): void {
-    const note = this.notes.find(n => n.id === this.editingNoteId)
+  private saveNoteEdit(id: string, edit: HTMLElement): void {
+    const note = this.notes.find(n => n.id === id)
     if (!note) return
-    const scheme = this.el.querySelector<HTMLSelectElement>('#calNoteEditRemind')?.value ?? ''
-    const repeat = this.el.querySelector<HTMLSelectElement>('#calNoteEditRepeat')?.value ?? ''
+    const scheme = edit.querySelector<HTMLSelectElement>('[data-role="remind"]')?.value ?? ''
+    const repeat = edit.querySelector<HTMLSelectElement>('[data-role="repeat"]')?.value ?? ''
     note.remindDays = scheme === '' ? [] : scheme === '0' ? [0] : [Number(scheme), 0]
     if (repeat === 'weekly' || repeat === 'monthly' || repeat === 'yearly') note.recurring = repeat
     else delete note.recurring
-    this.editingNoteId = null
+    edit.hidden = true
+    if (this.editingNoteId === id) this.editingNoteId = null
+    const wrap = edit.closest<HTMLElement>('.cal-note-wrap')
+    wrap?.querySelector('.cal-note-remind-btn')?.classList.toggle('is-active', note.remindDays.length > 0)
     void saveCalendarNotes(this.notes)
-    this.render()
   }
 
   private renderUpcomingSection(): string {
