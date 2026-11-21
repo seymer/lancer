@@ -2483,9 +2483,15 @@ html.is-dragging .sidebar-sortable-chosen {
 .widget-read-later .widget-actions-row {
   width: 100%;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  gap: 5px;
   margin-bottom: 12px;
+}
+.widget-read-later .widget-actions-row .widget-action {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  padding: 3px 4px;
 }
 
 .widget-read-later .widget-action-danger {

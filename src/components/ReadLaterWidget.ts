@@ -59,10 +59,10 @@ export class ReadLaterWidget {
         </div>
       </div>
       <div class="widget-actions-row">
-        <button type="button" class="widget-action" id="rlAddAll">${t('readLaterAddAll')}</button>
-        <button type="button" class="widget-action" id="rlSelectSome">${t('readLaterSelectSome')}</button>
-        <button type="button" class="widget-action" id="rlRestoreAll">${t('readLaterRestoreAll')}</button>
-        <button type="button" class="widget-action" id="rlDedupe" title="${t('readLaterDedupeHint')}">${t('readLaterDedupe')}</button>
+        <button type="button" class="widget-action" id="rlAddAll" title="${t('readLaterAddAll')}">${t('readLaterAddAllShort')}</button>
+        <button type="button" class="widget-action" id="rlSelectSome" title="${t('readLaterSelectSome')}">${t('readLaterSelectSomeShort')}</button>
+        <button type="button" class="widget-action" id="rlRestoreAll" title="${t('readLaterRestoreAll')}">${t('readLaterRestoreAllShort')}</button>
+        <button type="button" class="widget-action" id="rlDedupe" title="${t('readLaterDedupeHint')}">${t('readLaterDedupeShort')}</button>
       </div>
       <div class="read-later-list" id="rlList"></div>
     `
