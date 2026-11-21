@@ -1,5 +1,6 @@
 import '../../styles/remixicon.css'
-import { loadData, saveData, getPresetGroups, genId, getWorkspaces, saveWorkspaces, getCurrentWorkspaceId, setCurrentWorkspaceId, loadWorkspaceData, saveWorkspaceData, deleteWorkspaceData, migrateToWorkspaces, isFirstRun, markFirstRunComplete } from '../../store/storage'
+import { loadData, saveData, getPresetGroups, genId, getWorkspaces, saveWorkspaces, getCurrentWorkspaceId, setCurrentWorkspaceId, loadWorkspaceData, saveWorkspaceData, deleteWorkspaceData, migrateToWorkspaces, isFirstRun, markFirstRunComplete, getCalendarNotes, subscribeCalendarNotes } from '../../store/storage'
+import { upcomingNotes } from '../../utils/reminders'
 import { escHtml } from '../../utils/escHtml'
 import { initLocale, t, getLocale, resolveLocale } from '../../i18n'
 import { formatCalendarMini } from '../../utils/time'
@@ -105,6 +106,13 @@ async function init(): Promise<void> {
   document.getElementById('dateMini')!.addEventListener('click', () => {
     calendarPopover.toggle(document.getElementById('dateMini')!)
   })
+  updateCalendarBadge()
+  subscribeCalendarNotes(() => updateCalendarBadge())
+  const notifyParams = new URLSearchParams(location.search)
+  const notifyDate = notifyParams.get('date')
+  if (notifyParams.has('calnote') && notifyDate && /^\d{4}-\d{2}-\d{2}$/.test(notifyDate)) {
+    calendarPopover.openAt(notifyDate)
+  }
 
   await initSidebar(document.getElementById('sidebar')!, {
     getAppData: () => appData,
@@ -912,6 +920,23 @@ function updateDateMini(): void {
   const str = formatCalendarMini(now, getLocale())
   textEl.textContent = str
   wrap.setAttribute('title', str)
+}
+
+function updateCalendarBadge(): void {
+  const anchor = document.getElementById('dateMini')
+  if (!anchor) return
+  let badge = anchor.querySelector<HTMLElement>('#calBadge')
+  if (!badge) {
+    badge = document.createElement('span')
+    badge.id = 'calBadge'
+    badge.className = 'cal-badge'
+    anchor.appendChild(badge)
+  }
+  void getCalendarNotes().then(notes => {
+    const count = upcomingNotes(notes, 7).length
+    badge!.textContent = String(count)
+    badge!.hidden = count === 0
+  })
 }
 
 function resolveTheme(theme: 'dark' | 'light' | 'auto'): 'dark' | 'light' {

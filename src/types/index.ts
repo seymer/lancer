@@ -72,6 +72,8 @@ export interface AppSettings {
   openLinkIn: OpenLinkIn
   /** Opt-in cross-device sync for Read Later and calendar notes */
   syncEnabled: boolean
+  /** Opt-in desktop notifications for calendar note reminders */
+  notificationsEnabled: boolean
   /** Show sidebar clock */
   clockVisible: boolean
   /** Clock time format */
@@ -117,6 +119,10 @@ export interface CalendarNote {
   date: string
   text: string
   createdAt: number
+  /** Days before the date to remind: 0 = on the day. Empty = no reminders. */
+  remindDays?: number[]
+  /** Birthdays/anniversaries repeat every year. */
+  recurring?: 'yearly'
 }
 
 export interface QuickLink {

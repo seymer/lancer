@@ -380,6 +380,7 @@ body {
 
 
 .date-mini {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -606,6 +607,121 @@ body {
 }
 .cal-note-input:focus {
   border-color: var(--accent);
+}
+
+.cal-badge {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 8px;
+  background: var(--red);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+.cal-badge[hidden] {
+  display: none;
+}
+
+.cal-note-remind-btn {
+  color: var(--text3);
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+  padding: 2px;
+}
+.cal-note-remind-btn.is-active,
+.cal-note-remind-btn:hover {
+  color: var(--accent);
+}
+.cal-note-config {
+  padding: 4px 8px 8px;
+  margin: -2px 0 6px;
+  background: var(--bg2);
+  border-radius: 6px;
+}
+.cal-note-config-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 11px;
+  color: var(--text2);
+}
+.cal-note-config-row select {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 11px;
+  padding: 3px 6px;
+}
+.cal-note-config-row input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.cal-upcoming {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.cal-upcoming-head {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  margin-bottom: 6px;
+}
+.cal-upcoming-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 140px;
+  overflow-y: auto;
+}
+.cal-upcoming-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg3);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 5px 6px;
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+  text-align: left;
+}
+.cal-upcoming-item:hover {
+  border-color: var(--accent);
+}
+.cal-upcoming-date {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.cal-upcoming-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cal-upcoming-when {
+  font-size: 10px;
+  color: var(--text3);
+  flex-shrink: 0;
 }
 
 .topbar-btn {

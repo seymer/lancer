@@ -1,4 +1,11 @@
+import type { CalendarNote } from './types'
+import { remindersForNote } from './utils/reminders'
+
 const STATE_KEY = 'sidePanelOpen'
+const NOTES_KEY = 'lancer_calendar_notes'
+const DATA_KEY = 'lancer_data'
+const ALARM_META_KEY = 'lancer_calnote_alarm_meta'
+
 let sidePanelOpen = false
 
 // Restore state on SW wake
@@ -9,7 +16,147 @@ function persist(open: boolean) {
   chrome.storage.session.set({ [STATE_KEY]: open })
 }
 
+interface AlarmMeta {
+  noteId: string
+  occurrence: string
+  text: string
+  fired?: boolean
+}
+
+type AlarmMetaMap = Record<string, AlarmMeta>
+
+async function readMeta(): Promise<AlarmMetaMap> {
+  const raw = await chrome.storage.local.get(ALARM_META_KEY)
+  try {
+    return raw[ALARM_META_KEY] && typeof raw[ALARM_META_KEY] === 'string' ? JSON.parse(raw[ALARM_META_KEY]) : {}
+  } catch {
+    return {}
+  }
+}
+
+async function writeMeta(meta: AlarmMetaMap): Promise<void> {
+  await chrome.storage.local.set({ [ALARM_META_KEY]: JSON.stringify(meta) })
+}
+
+async function notificationsEnabled(): Promise<boolean> {
+  const raw = await chrome.storage.local.get(DATA_KEY)
+  try {
+    return JSON.parse(String(raw[DATA_KEY] ?? ''))?.settings?.notificationsEnabled === true
+  } catch {
+    return false
+  }
+}
+
+async function readCalendarNotes(): Promise<CalendarNote[]> {
+  const raw = await chrome.storage.local.get(NOTES_KEY)
+  try {
+    const parsed = JSON.parse(String(raw[NOTES_KEY] ?? ''))
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+/** Rebuild all calendar-note alarms from the current notes and settings. */
+async function rescheduleReminders(): Promise<void> {
+  const existing = await chrome.alarms.getAll()
+  const calAlarms = existing.filter(a => a.name.startsWith('calnote_'))
+  const meta = await readMeta()
+
+  if (!(await notificationsEnabled())) {
+    for (const a of calAlarms) await chrome.alarms.clear(a.name)
+    return
+  }
+
+  const notes = await readCalendarNotes()
+  const reminders = notes.flatMap(n => remindersForNote(n))
+  const desiredIds = new Set(reminders.map(r => r.alarmId))
+
+  let metaChanged = false
+  for (const r of reminders) {
+    if (meta[r.alarmId]?.fired) continue
+    if (!meta[r.alarmId]) {
+      meta[r.alarmId] = { noteId: r.noteId, occurrence: r.occurrence, text: r.text }
+      metaChanged = true
+    }
+    const already = calAlarms.find(a => a.name === r.alarmId)
+    if (already) {
+      // Chrome keeps the original fire time; recreate if the target moved.
+      if (Math.abs(already.scheduledTime - r.time) > 60_000) {
+        await chrome.alarms.clear(r.alarmId)
+        chrome.alarms.create(r.alarmId, { when: r.time })
+      }
+    } else {
+      chrome.alarms.create(r.alarmId, { when: r.time })
+    }
+  }
+  for (const a of calAlarms) {
+    if (!desiredIds.has(a.name)) await chrome.alarms.clear(a.name)
+  }
+  if (metaChanged) await writeMeta(meta)
+}
+
+async function notificationTitle(): Promise<string> {
+  let language = 'auto'
+  try {
+    language = JSON.parse(String((await chrome.storage.local.get(DATA_KEY))[DATA_KEY] ?? ''))?.settings?.language ?? 'auto'
+  } catch { /* use default */ }
+  const loaders: Record<string, () => Promise<{ default?: Record<string, string>; [key: string]: unknown }>> = {
+    'zh-CN': () => import('./locales/zh-CN.json'),
+    'zh-TW': () => import('./locales/zh-TW.json'),
+    'en': () => import('./locales/en.json'),
+    'ja': () => import('./locales/ja.json'),
+  }
+  const code = language === 'auto' ? 'zh-CN' : language
+  try {
+    const mod = await (loaders[code] ?? loaders['zh-CN'])()
+    const messages = (mod.default ?? mod) as Record<string, string>
+    return messages['calNoteReminderTitle'] ?? 'Lancer'
+  } catch {
+    return 'Lancer'
+  }
+}
+
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (!alarm.name.startsWith('calnote_')) return
+  if (!(await notificationsEnabled())) return
+  const meta = await readMeta()
+  const info = meta[alarm.name]
+  await chrome.alarms.clear(alarm.name)
+  if (!info || info.fired) return
+  try {
+    await chrome.notifications.create(alarm.name, {
+      type: 'basic',
+      iconUrl: chrome.runtime.getURL('icons/icon128.png'),
+      title: await notificationTitle(),
+      message: info.text,
+      priority: 1,
+    })
+    info.fired = true
+    await writeMeta(meta)
+  } catch { /* notification permission denied — ignore */ }
+})
+
+chrome.notifications.onClicked.addListener((id) => {
+  if (!id.startsWith('calnote_')) return
+  void readMeta().then(meta => {
+    const info = meta[id]
+    if (!info) return
+    const url = chrome.runtime.getURL('src/pages/newtab/index.html')
+      + `?calnote=${encodeURIComponent(info.noteId)}&date=${encodeURIComponent(info.occurrence)}`
+    chrome.tabs.create({ url })
+  })
+})
+
+chrome.runtime.onStartup.addListener(() => { void rescheduleReminders() })
+chrome.runtime.onInstalled.addListener(() => { void rescheduleReminders() })
+void rescheduleReminders()
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.type === 'reschedule-reminders') {
+    void rescheduleReminders().then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }))
+    return true
+  }
   if (message.type === 'toggle-side-panel' && sender.tab?.windowId) {
     const windowId = sender.tab.windowId
     if (sidePanelOpen) {

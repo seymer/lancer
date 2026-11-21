@@ -1,6 +1,6 @@
 import type { AppSettings, CardSize, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId } from '../types'
 import { t } from '../i18n'
-import { getQuickLinksMode, saveQuickLinksMode } from '../store/storage'
+import { getQuickLinksMode, requestReminderReschedule, saveQuickLinksMode } from '../store/storage'
 
 export interface SettingsPanelCallbacks {
   onExport: () => void
@@ -185,6 +185,11 @@ export class SettingsPanel {
           <div class="toggle ${this.settings.syncEnabled ? 'on' : ''}" id="syncToggle" role="switch" aria-checked="${this.settings.syncEnabled}" aria-labelledby="syncToggleLabel" tabindex="0"></div>
         </div>
         <p class="settings-hint">${t('syncHint')}</p>
+        <div class="settings-row">
+          <span class="settings-row-label" id="notificationsToggleLabel">${t('notificationsToggle')}</span>
+          <div class="toggle ${this.settings.notificationsEnabled ? 'on' : ''}" id="notificationsToggle" role="switch" aria-checked="${this.settings.notificationsEnabled}" aria-labelledby="notificationsToggleLabel" tabindex="0"></div>
+        </div>
+        <p class="settings-hint">${t('notificationsHint')}</p>
         <div class="action-row action-row--data">
           <button class="action-btn" id="exportBtn"><i class="ri-upload-2-line" aria-hidden="true"></i>${t('dataExport')}</button>
           <button class="action-btn" id="importBtn"><i class="ri-download-2-line" aria-hidden="true"></i>${t('dataImport')}</button>
@@ -236,6 +241,16 @@ export class SettingsPanel {
       el.setAttribute('aria-checked', String(on))
       this.settings.syncEnabled = on
       this.cbs.onSettingsChange(this.settings)
+    })
+
+    panel.querySelector('#notificationsToggle')!.addEventListener('click', (e) => {
+      const el = e.currentTarget as HTMLElement
+      const turningOn = !el.classList.contains('on')
+      el.classList.toggle('on', turningOn)
+      el.setAttribute('aria-checked', String(turningOn))
+      this.settings.notificationsEnabled = turningOn
+      this.cbs.onSettingsChange(this.settings)
+      requestReminderReschedule()
     })
 
     panel.querySelector('#searchEngineSelect')!.addEventListener('change', (e) => {

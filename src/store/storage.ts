@@ -20,6 +20,7 @@ const DEFAULT_SETTINGS = {
   language: 'auto' as const,
   openLinkIn: 'newTab' as const,
   syncEnabled: false as const,
+  notificationsEnabled: false as const,
   clockVisible: true,
   clockFormat: 'auto' as const,
   // Simplified default: only clock and notes visible
@@ -648,7 +649,15 @@ function parseLocalCalendarNotes(raw: string | null): CalendarNote[] {
   try {
     const parsed = JSON.parse(raw) as CalendarNote[]
     return Array.isArray(parsed)
-      ? parsed.filter(n => n && typeof n.id === 'string' && typeof n.date === 'string' && typeof n.text === 'string')
+      ? parsed
+        .filter(n => n && typeof n.id === 'string' && typeof n.date === 'string' && typeof n.text === 'string')
+        .map(n => ({
+          ...n,
+          remindDays: Array.isArray(n.remindDays)
+            ? n.remindDays.filter(d => Number.isInteger(d) && d >= 0 && d <= 365).slice(0, 8)
+            : undefined,
+          recurring: n.recurring === 'yearly' ? 'yearly' as const : undefined,
+        }))
       : []
   } catch {
     return []
@@ -669,11 +678,18 @@ export async function getCalendarNotes(): Promise<CalendarNote[]> {
   return data
 }
 
+export function requestReminderReschedule(): void {
+  if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+    void chrome.runtime.sendMessage({ type: 'reschedule-reminders' }).catch(() => { })
+  }
+}
+
 export async function saveCalendarNotes(notes: CalendarNote[]): Promise<void> {
   const cache = await ensureCalSyncCache()
   const sorted = [...notes].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
   await pushCalRecords(sorted, cache)
   await chromeSet(CALENDAR_NOTES_KEY, JSON.stringify(sorted))
+  requestReminderReschedule()
 }
 
 export function subscribeCalendarNotes(callback: () => void): () => void {
@@ -708,7 +724,10 @@ export function subscribeCalendarNotes(callback: () => void): () => void {
       return cached && !cached.d && calSignature(cached) === calSignature(rec) ? { ...rec, u: cached.u } : rec
     })
     const merged = calNotesFromRecords(calMerge(localRecords, [...cache.values()]))
-    if (JSON.stringify(merged) !== JSON.stringify(local)) await chromeSet(CALENDAR_NOTES_KEY, JSON.stringify(merged))
+    if (JSON.stringify(merged) !== JSON.stringify(local)) {
+      await chromeSet(CALENDAR_NOTES_KEY, JSON.stringify(merged))
+      requestReminderReschedule()
+    }
   }
   chrome.storage.onChanged.addListener(onLocal)
   chrome.storage.onChanged.addListener(onSync)

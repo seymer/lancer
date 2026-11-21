@@ -386,5 +386,17 @@
   "calNoteDeleted": "メモを削除しました",
   "calNoteConfirmDelete": "このメモを削除しますか? {text}",
   "syncToggle": "デバイス間同期",
-  "syncHint": "有効にすると「後で読む」とカレンダーメモがブラウザーアカウント経由で同期されます。無効にしてもクラウド上のデータは削除されません。"
+  "syncHint": "有効にすると「後で読む」とカレンダーメモがブラウザーアカウント経由で同期されます。無効にしてもクラウド上のデータは削除されません。",
+  "calNoteReminderTitle": "Lancer · カレンダーリマインダー",
+  "calNoteRemind": "リマインダー",
+  "calNoteRemindNone": "なし",
+  "calNoteRemindToday": "当日",
+  "calNoteRemindDays": "{count} 日前",
+  "calNoteRecurring": "毎年繰り返す",
+  "calNoteRemindSettings": "リマインダー設定",
+  "calNoteUpcoming": "近日予定",
+  "calNoteToday": "今日",
+  "calNoteInDays": "{count} 日後",
+  "notificationsToggle": "デスクトップ通知",
+  "notificationsHint": "リマインダーはシステム通知に表示されます。通知の許可が必要で、ブラウザー起動中にのみ動作します。"
 }

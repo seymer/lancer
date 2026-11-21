@@ -386,5 +386,17 @@
   "calNoteDeleted": "Note deleted",
   "calNoteConfirmDelete": "Delete this note? {text}",
   "syncToggle": "Cross-device sync",
-  "syncHint": "Sync Read Later and calendar notes through your browser account. Turning this off keeps any existing cloud copy."
+  "syncHint": "Sync Read Later and calendar notes through your browser account. Turning this off keeps any existing cloud copy.",
+  "calNoteReminderTitle": "Lancer · Calendar reminder",
+  "calNoteRemind": "Reminder",
+  "calNoteRemindNone": "None",
+  "calNoteRemindToday": "On the day",
+  "calNoteRemindDays": "{count} days before",
+  "calNoteRecurring": "Repeats yearly",
+  "calNoteRemindSettings": "Reminder settings",
+  "calNoteUpcoming": "Coming up",
+  "calNoteToday": "Today",
+  "calNoteInDays": "In {count} days",
+  "notificationsToggle": "Desktop notifications",
+  "notificationsHint": "Reminders are sent to the system notification bar. Requires the notification permission and only works while the browser is running."
 }

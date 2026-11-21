@@ -4,6 +4,7 @@ import type { HolidayLocale } from '../data/holidays'
 import type { CalendarNote } from '../types'
 import { genId, getCalendarNotes, saveCalendarNotes, subscribeCalendarNotes } from '../store/storage'
 import { escHtml, escAttr } from '../utils/escHtml'
+import { upcomingNotes } from '../utils/reminders'
 
 export interface CalendarPopoverOptions {
   confirm: (opts: { title: string; message: string; confirmText: string; cancelText: string; danger?: boolean }) => Promise<boolean>
@@ -25,6 +26,7 @@ export class CalendarPopover {
   private holidays: [string, string][] = []
   private notes: CalendarNote[] = []
   private selectedDate = toDateStr(new Date())
+  private expandedNoteId: string | null = null
   private options: CalendarPopoverOptions | null = null
   private onClickOutside: ((e: MouseEvent) => void) | null = null
   private unsubscribeStorage: () => void = () => { }
@@ -110,6 +112,7 @@ export class CalendarPopover {
       <div class="cal-weekdays">${weekdays.map(w => `<span>${w}</span>`).join('')}</div>
       <div class="cal-grid">${cells}</div>
       ${this.renderNotesSection()}
+      ${this.renderUpcomingSection()}
     `
 
     this.el.querySelector('#calPrev')!.addEventListener('click', () => {
@@ -136,6 +139,41 @@ export class CalendarPopover {
     this.el.querySelectorAll<HTMLElement>('.cal-note-del').forEach(btn => {
       btn.addEventListener('click', () => { void this.deleteNote(btn.dataset.id!) })
     })
+    this.el.querySelectorAll<HTMLElement>('.cal-note-remind-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.expandedNoteId = this.expandedNoteId === btn.dataset.id ? null : btn.dataset.id!
+        this.render()
+      })
+    })
+    this.el.querySelectorAll<HTMLSelectElement>('.cal-note-remind-select').forEach(sel => {
+      sel.addEventListener('change', () => {
+        const note = this.notes.find(n => n.id === sel.dataset.id)
+        if (!note) return
+        const value = sel.value
+        note.remindDays = value === '' ? [] : [Number(value)]
+        void saveCalendarNotes(this.notes)
+        this.render()
+      })
+    })
+    this.el.querySelectorAll<HTMLInputElement>('.cal-note-recurring').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const note = this.notes.find(n => n.id === cb.dataset.id)
+        if (!note) return
+        if (cb.checked) note.recurring = 'yearly'
+        else delete note.recurring
+        void saveCalendarNotes(this.notes)
+        this.render()
+      })
+    })
+    this.el.querySelectorAll<HTMLElement>('.cal-upcoming-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const date = btn.dataset.date!
+        this.selectedDate = date
+        const [y, m] = date.split('-').map(Number)
+        this.viewDate = new Date(y, m - 1, 1)
+        this.render()
+      })
+    })
   }
 
   private renderNotesSection(): string {
@@ -146,11 +184,31 @@ export class CalendarPopover {
     const canAdd = this.canAdd(selected)
 
     const items = notes.length
-      ? notes.map(note => `
-        <div class="cal-note-item">
-          <span class="cal-note-text">${escHtml(note.text)}</span>
-          <span class="cal-note-del" data-id="${escAttr(note.id)}" role="button" tabindex="0" title="${t('delete')}"><i class="ri-close-line" aria-hidden="true"></i></span>
-        </div>`).join('')
+      ? notes.map(note => {
+        const expanded = this.expandedNoteId === note.id
+        const selected = note.remindDays?.[0]
+        const options = [
+          `<option value="" ${selected === undefined ? 'selected' : ''}>${t('calNoteRemindNone')}</option>`,
+          `<option value="0" ${selected === 0 ? 'selected' : ''}>${t('calNoteRemindToday')}</option>`,
+          ...[1, 3, 7].map(n => `<option value="${n}" ${selected === n ? 'selected' : ''}>${t('calNoteRemindDays', { count: String(n) })}</option>`),
+        ].join('')
+        const config = expanded ? `
+          <div class="cal-note-config">
+            <label class="cal-note-config-row"><span>${t('calNoteRemind')}</span>
+              <select class="cal-note-remind-select" data-id="${escAttr(note.id)}">${options}</select>
+            </label>
+            <label class="cal-note-config-row">
+              <input type="checkbox" class="cal-note-recurring" data-id="${escAttr(note.id)}" ${note.recurring === 'yearly' ? 'checked' : ''}>
+              <span>${t('calNoteRecurring')}</span>
+            </label>
+          </div>` : ''
+        return `
+          <div class="cal-note-item">
+            <span class="cal-note-text">${escHtml(note.text)}</span>
+            <span class="cal-note-remind-btn ${note.remindDays?.length ? 'is-active' : ''}" data-id="${escAttr(note.id)}" role="button" tabindex="0" title="${t('calNoteRemindSettings')}"><i class="ri-alarm-line" aria-hidden="true"></i></span>
+            <span class="cal-note-del" data-id="${escAttr(note.id)}" role="button" tabindex="0" title="${t('delete')}"><i class="ri-close-line" aria-hidden="true"></i></span>
+          </div>${config}`
+      }).join('')
       : `<p class="cal-note-empty">${t('calNoteEmpty')}</p>`
 
     const input = canAdd
@@ -169,11 +227,25 @@ export class CalendarPopover {
     `
   }
 
+  private renderUpcomingSection(): string {
+    const upcoming = upcomingNotes(this.notes, 7)
+    if (upcoming.length === 0) return ''
+    const items = upcoming.slice(0, 8).map(o => {
+      const when = o.daysUntil === 0 ? t('calNoteToday') : t('calNoteInDays', { count: String(o.daysUntil) })
+      return `<button type="button" class="cal-upcoming-item" data-date="${o.date}">
+        <span class="cal-upcoming-date">${o.date.slice(5)}</span>
+        <span class="cal-upcoming-text">${escHtml(o.note.text)}</span>
+        <span class="cal-upcoming-when">${when}</span>
+      </button>`
+    }).join('')
+    return `<div class="cal-upcoming"><div class="cal-upcoming-head">${t('calNoteUpcoming')}</div><div class="cal-upcoming-list">${items}</div></div>`
+  }
+
   private async addNote(): Promise<void> {
     const input = this.el.querySelector<HTMLTextAreaElement>('#calNoteInput')
     const text = (input?.value ?? '').trim()
     if (!text || !this.canAdd(this.selectedDate)) return
-    this.notes.push({ id: genId(), date: this.selectedDate, text: text.slice(0, MAX_NOTE_LENGTH), createdAt: Date.now() })
+    this.notes.push({ id: genId(), date: this.selectedDate, text: text.slice(0, MAX_NOTE_LENGTH), createdAt: Date.now(), remindDays: [0] })
     await saveCalendarNotes(this.notes)
     this.render()
     this.options?.onToast?.(t('calNoteAdded'))
@@ -196,6 +268,23 @@ export class CalendarPopover {
     await saveCalendarNotes(this.notes)
     this.render()
     this.options?.onToast?.(t('calNoteDeleted'))
+  }
+
+  /** Open the popover focused on a specific date (used by notification clicks). */
+  openAt(date: string): void {
+    this.selectedDate = date
+    const [y, m] = date.split('-').map(Number)
+    this.viewDate = new Date(y, m - 1, 1)
+    this.holidays = getHolidays(getLocale() as HolidayLocale)
+    void this.loadNotes()
+    this.render()
+    const anchor = document.getElementById('dateMini')
+    if (anchor && !this.el.classList.contains('visible')) {
+      const rect = anchor.getBoundingClientRect()
+      this.el.style.top = `${rect.bottom + 8}px`
+      this.el.style.right = `${window.innerWidth - rect.right}px`
+      this.el.classList.add('visible')
+    }
   }
 
   toggle(anchor: HTMLElement): void {

@@ -11,7 +11,9 @@
     "storage",
     "bookmarks",
     "tabs",
-    "sidePanel"
+    "sidePanel",
+    "notifications",
+    "alarms"
   ],
   "background": {
     "service_worker": "src/background.ts",
