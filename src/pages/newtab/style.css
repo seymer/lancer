@@ -2368,7 +2368,15 @@ html.is-dragging .sidebar-sortable-chosen {
 .read-later-group-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.read-later-section-head .read-later-section-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .read-later-group-restore,
@@ -2422,14 +2430,8 @@ html.is-dragging .sidebar-sortable-chosen {
   font-size: 11px;
   color: var(--accent);
   cursor: pointer;
-  padding: 2px 6px;
-}
-
-.read-later-group-move-btn .remix-icon,
-.read-later-group-share-selected .remix-icon {
-  font-size: 12px;
-  vertical-align: -0.1em;
-  margin-right: 2px;
+  padding: 2px 4px;
+  white-space: nowrap;
 }
 
 .read-later-section-head.is-select-mode .read-later-selected-count {

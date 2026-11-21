@@ -133,8 +133,8 @@ export class ReadLaterWidget {
       const ungroupedHeadActions = isUngroupedSelectMode
         ? `
           <span class="read-later-group-select-cancel" data-ungrouped role="button" tabindex="0">${t('readLaterSelectModeCancel')}</span>
-          <span class="read-later-group-share-selected" data-ungrouped role="button" tabindex="0" title="${t('readLaterShareSelected')}"><i class="ri-share-line" aria-hidden="true"></i> ${t('readLaterShare')}</span>
-          <span class="read-later-group-move-btn" data-ungrouped role="button" tabindex="0" title="${t('readLaterMoveSelected')}"><i class="ri-arrow-right-up-line" aria-hidden="true"></i> ${t('readLaterMoveSelected')}</span>
+          <span class="read-later-group-share-selected" data-ungrouped role="button" tabindex="0" title="${t('readLaterShareSelected')}">${t('readLaterShare')}</span>
+          <span class="read-later-group-move-btn" data-ungrouped role="button" tabindex="0" title="${t('readLaterMoveSelected')}">${t('readLaterMoveSelected')}</span>
         `
         : (canUngroupedSelect
           ? `<span class="read-later-group-select-btn" data-ungrouped role="button" tabindex="0" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>`
@@ -216,8 +216,8 @@ export class ReadLaterWidget {
       const headActions = isSelectMode
         ? `
           <span class="read-later-group-select-cancel" data-group-id="${escAttr(group.id)}" role="button" tabindex="0">${t('readLaterSelectModeCancel')}</span>
-          <span class="read-later-group-share-selected" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterShareSelected')}"><i class="ri-share-line" aria-hidden="true"></i> ${t('readLaterShare')}</span>
-          <span class="read-later-group-move-btn" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterMoveSelected')}"><i class="ri-arrow-right-up-line" aria-hidden="true"></i> ${t('readLaterMoveSelected')}</span>
+          <span class="read-later-group-share-selected" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterShareSelected')}">${t('readLaterShare')}</span>
+          <span class="read-later-group-move-btn" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterMoveSelected')}">${t('readLaterMoveSelected')}</span>
         `
         : (canSelectMode
           ? `<span class="read-later-group-select-btn" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>`
