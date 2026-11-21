@@ -2185,46 +2185,21 @@ html.is-dragging .sidebar-sortable-chosen {
   margin-bottom: 10px;
 }
 
-.note-calendar {
-  display: none;
-  margin-bottom: 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg3);
+.note-item-calendar {
+  box-shadow: inset 2px 0 0 var(--red);
 }
-.note-calendar.visible {
-  display: block;
-}
-.note-calendar-head {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  color: var(--red);
-  text-transform: uppercase;
-  letter-spacing: .1em;
-  margin-bottom: 6px;
-}
-.note-calendar-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.note-calendar-item {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  font-size: 12px;
-  color: var(--red);
-  cursor: default;
-}
-.note-calendar-date {
+.note-item-calendar .note-calendar-date {
   font-family: var(--font-mono);
   font-size: 10px;
+  color: var(--red);
   opacity: .8;
   flex-shrink: 0;
 }
-.note-calendar-text {
+.note-item-calendar .note-calendar-text {
+  flex: 1;
   min-width: 0;
+  font-size: 12px;
+  color: var(--red);
   word-break: break-word;
 }
 
