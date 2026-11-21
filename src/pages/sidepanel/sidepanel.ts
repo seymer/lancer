@@ -11,6 +11,7 @@ import { ReadLaterWidget } from '../../components/ReadLaterWidget'
 import { WorldClockWidget } from '../../components/WorldClockWidget'
 import { CountdownWidget } from '../../components/CountdownWidget'
 import { ConfirmModal } from '../../components/ConfirmModal'
+import { enableRoleKeyboardActivation } from '../../utils/keyboardActivation'
 import type { AppData, SidebarWidgetId, NoteItem } from '../../types'
 
 // Connect to service worker so it can detect when side panel closes
@@ -186,6 +187,7 @@ function applyTheme(theme: 'dark' | 'light' | 'auto') {
 }
 
 async function init() {
+  enableRoleKeyboardActivation()
   appData = await loadData()
   await initLocale(appData.settings.language)
   notes = await loadNotes()

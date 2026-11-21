@@ -11,6 +11,8 @@ export interface ConfirmOptions {
 export class ConfirmModal {
   private el: HTMLElement
   private resolve: ((ok: boolean) => void) | null = null
+  private onKeyDown: ((e: KeyboardEvent) => void) | null = null
+  private previouslyFocused: HTMLElement | null = null
 
   constructor() {
     this.el = this.build()
@@ -22,7 +24,7 @@ export class ConfirmModal {
     overlay.className = 'modal-overlay confirm-modal-overlay'
     overlay.id = 'confirmModalOverlay'
     overlay.innerHTML = `
-      <div class="modal confirm-modal" role="dialog" aria-modal="true">
+      <div class="modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle" aria-describedby="confirmModalMsg">
         <div class="confirm-modal-title" id="confirmModalTitle">${t('confirm')}</div>
         <p class="confirm-modal-msg" id="confirmModalMsg"></p>
         <div class="modal-footer">
@@ -49,12 +51,27 @@ export class ConfirmModal {
     this.el.querySelector('#confirmCancelBtn')!.textContent = options.cancelText ?? t('cancel')
     okBtn.classList.toggle('btn-danger', options.danger === true)
     this.resolve?.(false)
+    this.previouslyFocused = document.activeElement as HTMLElement | null
     this.el.classList.add('visible')
+
+    // Focus the safe default (Cancel); Escape cancels.
+    this.onKeyDown = (e: KeyboardEvent) => {
+      if (!this.el.classList.contains('visible')) return
+      if (e.key === 'Escape') { e.preventDefault(); this.close(false) }
+    }
+    document.addEventListener('keydown', this.onKeyDown)
+    requestAnimationFrame(() => this.el.querySelector<HTMLButtonElement>('#confirmCancelBtn')?.focus())
     return new Promise(resolve => { this.resolve = resolve })
   }
 
   private close(ok: boolean): void {
     this.el.classList.remove('visible')
+    if (this.onKeyDown) {
+      document.removeEventListener('keydown', this.onKeyDown)
+      this.onKeyDown = null
+    }
+    this.previouslyFocused?.focus()
+    this.previouslyFocused = null
     this.resolve?.(ok)
     this.resolve = null
   }

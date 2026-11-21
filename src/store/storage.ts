@@ -308,6 +308,16 @@ export async function saveNotes(notes: NoteItem[]): Promise<void> {
   await chromeSet(NOTES_KEY, JSON.stringify(notes))
 }
 
+/** Subscribe to note changes made in other pages (e.g. newtab <-> side panel). */
+export function subscribeNotesStorage(callback: () => void): () => void {
+  if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) return () => { }
+  const handler = (changes: Record<string, unknown>, areaName: string) => {
+    if (areaName === 'local' && changes[NOTES_KEY]) callback()
+  }
+  chrome.storage.onChanged.addListener(handler)
+  return () => chrome.storage.onChanged.removeListener(handler)
+}
+
 const QUICK_LINKS_MODE_KEY = 'lancer_quick_links_mode'
 const QUICK_LINKS_EDIT_KEY = 'lancer_quick_links_edit'
 const BOOKMARK_FOLDER_KEY = 'lancer_bookmark_folder_id'
@@ -381,6 +391,21 @@ interface ReadLaterSyncRecord {
   name?: string
 }
 
+/** Validate a cloud record before it can reach rendering code. */
+function isValidRlRecord(rec: unknown): rec is ReadLaterSyncRecord {
+  if (!rec || typeof rec !== 'object') return false
+  const r = rec as Record<string, unknown>
+  if (typeof r.id !== 'string' || !r.id || typeof r.u !== 'number' || !Number.isFinite(r.u)) return false
+  if (r.d !== undefined && typeof r.d !== 'boolean') return false
+  if (r.k !== 'i' && r.k !== 'g' && r.k !== 'gi') return false
+  if (r.url !== undefined && typeof r.url !== 'string') return false
+  if (r.title !== undefined && typeof r.title !== 'string') return false
+  if (r.name !== undefined && typeof r.name !== 'string') return false
+  if (r.groupId !== undefined && typeof r.groupId !== 'string') return false
+  if (r.addedAt !== undefined && (typeof r.addedAt !== 'number' || !Number.isFinite(r.addedAt))) return false
+  return true
+}
+
 let rlSyncCache: Map<string, ReadLaterSyncRecord> | null = null
 
 function rlSignature(rec: ReadLaterSyncRecord): string {
@@ -442,8 +467,8 @@ async function ensureRlSyncCache(): Promise<Map<string, ReadLaterSyncRecord>> {
       for (const [key, value] of Object.entries(raw)) {
         if (!key.startsWith(RL_SYNC_PREFIX) || typeof value !== 'string') continue
         try {
-          const rec = JSON.parse(value) as ReadLaterSyncRecord
-          if (rec && typeof rec.id === 'string' && typeof rec.u === 'number') cache.set(rec.id, rec)
+          const rec: unknown = JSON.parse(value)
+          if (isValidRlRecord(rec)) cache.set(rec.id, rec)
         } catch { /* ignore malformed record */ }
       }
     } catch { /* sync unavailable — local-only mode */ }
@@ -482,10 +507,17 @@ function parseLocalReadLater(raw: string | null): ReadLaterData {
   if (!raw) return { ...DEFAULT_READ_LATER, ungrouped: [], groups: [] }
   try {
     const parsed = JSON.parse(raw) as ReadLaterData
-    return {
-      ungrouped: Array.isArray(parsed.ungrouped) ? parsed.ungrouped : [],
-      groups: Array.isArray(parsed.groups) ? parsed.groups : [],
-    }
+    const ungrouped = Array.isArray(parsed.ungrouped)
+      ? parsed.ungrouped.filter(x => x && typeof x.id === 'string' && typeof x.url === 'string' && typeof x.title === 'string')
+      : []
+    const groups = Array.isArray(parsed.groups)
+      ? parsed.groups.filter(g => g && typeof g.id === 'string' && Array.isArray(g.items)).map(g => ({
+        ...g,
+        items: g.items.filter((it: unknown) => it && typeof (it as { id?: unknown }).id === 'string'
+          && typeof (it as { url?: unknown }).url === 'string' && typeof (it as { title?: unknown }).title === 'string'),
+      }))
+      : []
+    return { ungrouped, groups }
   } catch {
     return { ...DEFAULT_READ_LATER, ungrouped: [], groups: [] }
   }
@@ -536,8 +568,8 @@ export function subscribeReadLaterStorage(callback: () => void): () => void {
       touched = true
       if (typeof change.newValue === 'string') {
         try {
-          const rec = JSON.parse(change.newValue) as ReadLaterSyncRecord
-          if (rec?.id) cache.set(rec.id, rec)
+          const rec: unknown = JSON.parse(change.newValue)
+          if (isValidRlRecord(rec)) cache.set(rec.id, rec)
         } catch { /* ignore malformed record */ }
       } else {
         const id = key.slice(RL_SYNC_PREFIX.length)
@@ -574,6 +606,19 @@ const CAL_SYNC_PREFIX = 'caln_'
 interface CalendarSyncRecord extends CalendarNote {
   u: number
   d?: boolean
+}
+
+function isValidCalRecord(rec: unknown): rec is CalendarSyncRecord {
+  if (!rec || typeof rec !== 'object') return false
+  const r = rec as Record<string, unknown>
+  if (typeof r.id !== 'string' || !r.id || typeof r.u !== 'number' || !Number.isFinite(r.u)) return false
+  if (r.d !== undefined && typeof r.d !== 'boolean') return false
+  if (typeof r.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) return false
+  if (typeof r.text !== 'string') return false
+  if (typeof r.createdAt !== 'number' || !Number.isFinite(r.createdAt)) return false
+  if (r.remindDays !== undefined && (!Array.isArray(r.remindDays) || !r.remindDays.every(d => Number.isInteger(d) && d >= 0))) return false
+  if (r.recurring !== undefined && r.recurring !== 'weekly' && r.recurring !== 'monthly' && r.recurring !== 'yearly') return false
+  return true
 }
 
 let calSyncCache: Map<string, CalendarSyncRecord> | null = null
@@ -619,8 +664,8 @@ async function ensureCalSyncCache(): Promise<Map<string, CalendarSyncRecord>> {
       for (const [key, value] of Object.entries(raw)) {
         if (!key.startsWith(CAL_SYNC_PREFIX) || typeof value !== 'string') continue
         try {
-          const rec = JSON.parse(value) as CalendarSyncRecord
-          if (rec?.id && typeof rec.u === 'number') cache.set(rec.id, rec)
+          const rec: unknown = JSON.parse(value)
+          if (isValidCalRecord(rec)) cache.set(rec.id, rec)
         } catch { /* ignore malformed record */ }
       }
     } catch { /* sync unavailable — local-only mode */ }
@@ -733,8 +778,8 @@ export function subscribeCalendarNotes(callback: () => void): () => void {
       touched = true
       if (typeof change.newValue === 'string') {
         try {
-          const rec = JSON.parse(change.newValue) as CalendarSyncRecord
-          if (rec?.id) cache.set(rec.id, rec)
+          const rec: unknown = JSON.parse(change.newValue)
+          if (isValidCalRecord(rec)) cache.set(rec.id, rec)
         } catch { /* ignore malformed record */ }
       } else {
         const id = key.slice(CAL_SYNC_PREFIX.length)

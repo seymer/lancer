@@ -18,6 +18,7 @@ import { renderQuickLinks } from '../../components/QuickLinks'
 import { WorkspaceSwipeGesture } from '../../components/WorkspaceSwipeGesture'
 import { initSidebar, mountSidebarWidgets, remountAllWidgets } from './sidebar'
 import { CalendarPopover } from '../../components/CalendarPopover'
+import { enableRoleKeyboardActivation } from '../../utils/keyboardActivation'
 import { exportData, importData } from './data-io'
 import type { AppData, NavItem, NavGroup, Workspace } from '../../types'
 import Sortable from 'sortablejs'
@@ -537,10 +538,10 @@ function openFirstCardInGroup(groupIndex: number): void {
 
 function initKeyboardShortcuts(): void {
   const searchInput = document.getElementById('searchInput') as HTMLInputElement
+  enableRoleKeyboardActivation()
 
   document.addEventListener('keydown', e => {
     const tag = (document.activeElement as HTMLElement).tagName
-    const el = e.target as HTMLElement
     const isInputFocused = tag === 'INPUT' || tag === 'TEXTAREA'
 
     // Workspace navigation: Alt + Arrow Left/Right
@@ -610,13 +611,6 @@ function initKeyboardShortcuts(): void {
         searchInput.focus()
         return
       }
-    }
-
-    // Role=button keyboard activation
-    if (el.getAttribute('role') === 'button' && (e.key === 'Enter' || e.key === ' ')) {
-      e.preventDefault()
-      el.click()
-      return
     }
 
     // Modal focus trap

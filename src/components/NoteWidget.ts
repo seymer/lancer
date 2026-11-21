@@ -1,5 +1,5 @@
 import type { NoteItem } from '../types'
-import { saveNotes, genId } from '../store/storage'
+import { loadNotes, saveNotes, genId, subscribeNotesStorage } from '../store/storage'
 import { t } from '../i18n'
 import { escHtml } from '../utils/escHtml'
 import Sortable from 'sortablejs'
@@ -8,10 +8,19 @@ export class NoteWidget {
   private el: HTMLElement
   private notes: NoteItem[]
   private sortable: Sortable | null = null
+  private unsubscribeStorage: () => void = () => {}
 
   constructor(notes: NoteItem[]) {
     this.notes = notes
     this.el = this.build()
+    this.renderItems()
+    this.unsubscribeStorage = subscribeNotesStorage(() => { void this.reload() })
+  }
+
+  private async reload(): Promise<void> {
+    const notes = await loadNotes()
+    if (JSON.stringify(notes) === JSON.stringify(this.notes)) return
+    this.notes = notes
     this.renderItems()
   }
 
@@ -126,6 +135,7 @@ export class NoteWidget {
   }
 
   destroy(): void {
+    this.unsubscribeStorage()
     if (this.sortable) {
       this.sortable.destroy()
       this.sortable = null
