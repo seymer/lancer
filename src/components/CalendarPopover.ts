@@ -47,7 +47,9 @@ export class CalendarPopover {
   }
 
   private async loadNotes(): Promise<void> {
-    this.notes = await getCalendarNotes()
+    const notes = await getCalendarNotes()
+    if (JSON.stringify(notes) === JSON.stringify(this.notes)) return
+    this.notes = notes
     if (this.el.classList.contains('visible')) this.render()
   }
 
