@@ -624,9 +624,11 @@ body {
   line-height: 15px;
   text-align: center;
   pointer-events: none;
+  transition: opacity .45s ease, transform .45s ease;
 }
-.cal-badge[hidden] {
-  display: none;
+.cal-badge.is-hidden {
+  opacity: 0;
+  transform: scale(1.9);
 }
 
 .cal-note-remind-btn {

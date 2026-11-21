@@ -945,7 +945,7 @@ function updateCalendarBadge(): void {
   if (!badge) {
     badge = document.createElement('span')
     badge.id = 'calBadge'
-    badge.className = 'cal-badge'
+    badge.className = 'cal-badge is-hidden'
     anchor.appendChild(badge)
   }
   void Promise.all([getCalendarNotes(), getSeenReminders()]).then(([notes, seen]) => {
@@ -953,7 +953,7 @@ function updateCalendarBadge(): void {
     const count = upcomingNotes(notes, 7)
       .filter(o => !seenSet.has(reminderKey(o.note.id, o.date))).length
     badge!.textContent = String(count)
-    badge!.hidden = count === 0
+    badge!.classList.toggle('is-hidden', count === 0)
   })
 }
 
