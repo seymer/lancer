@@ -51,12 +51,12 @@
   --border-h: rgba(0, 0, 0, 0.18);
   --text: #1a1d23;
   --text2: #555c66;
-  --text3: #6b7280; /* Improved contrast for placeholders (was #9099a8) */
-  --accent: #3b82f6;
-  --green: #16a34a;
+  --text3: #5f6672; /* WCAG AA on all backgrounds */
+  --accent: #2563eb;
+  --green: #137a37;
   --red: #dc2626;
   --red-hover: rgba(220, 38, 38, 0.1);
-  --accent-hover: rgba(59, 130, 246, 0.08);
+  --accent-hover: rgba(37, 99, 235, 0.08);
   --btn-primary: #2da771;
   --card-bg: #f9f9f9;
   --card-bg-hover: #f0f0f0;

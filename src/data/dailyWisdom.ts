@@ -69,7 +69,14 @@ export function getQuotes(locale: LocaleCode = 'en'): Quote[] {
   const raw = localStorage.getItem(QUOTES_KEY)
   if (!raw) return getDefaultQuotesByLocale(locale)
   try {
-    return JSON.parse(raw)
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return getDefaultQuotesByLocale(locale)
+    const quotes = parsed.filter(
+      (q): q is Quote => !!q && typeof q === 'object'
+        && typeof (q as { text?: unknown }).text === 'string'
+        && ((q as { author?: unknown }).author === undefined || typeof (q as { author?: unknown }).author === 'string'),
+    )
+    return quotes.length > 0 ? quotes : getDefaultQuotesByLocale(locale)
   } catch {
     return getDefaultQuotesByLocale(locale)
   }
