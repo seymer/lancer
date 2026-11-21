@@ -400,5 +400,10 @@
   "calNoteToday": "Today",
   "calNoteInDays": "In {count} days",
   "notificationsToggle": "Desktop notifications",
-  "notificationsHint": "Reminders are sent to the system notification bar. Requires the notification permission and only works while the browser is running."
+  "notificationsHint": "Reminders are sent to the system notification bar. Requires the notification permission and only works while the browser is running.",
+  "cloudClear": "Clear cloud data",
+  "cloudClearBtn": "Clear now",
+  "cloudClearHint": "Delete the cloud copies of Read Later and calendar notes from your browser account. Local data is kept and sync will be turned off.",
+  "cloudClearConfirm": "Delete all Read Later and calendar notes stored in your browser account? Local data stays on this device and sync will be turned off. Other devices on the same account may re-upload their copies if sync is enabled there.",
+  "cloudCleared": "Cloud data cleared"
 }

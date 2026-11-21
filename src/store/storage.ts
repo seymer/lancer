@@ -701,6 +701,22 @@ export async function saveCalendarNotes(notes: CalendarNote[]): Promise<void> {
   requestReminderReschedule()
 }
 
+/**
+ * Delete only the cloud copies of Read Later and calendar notes from
+ * chrome.storage.sync. Local data is untouched. Caches are reset so a later
+ * re-enable starts from an empty cloud and re-uploads the local data.
+ */
+export async function clearSyncedCloudData(): Promise<void> {
+  rlSyncCache = null
+  calSyncCache = null
+  if (typeof chrome === 'undefined' || !chrome.storage?.sync) return
+  try {
+    const raw = await chrome.storage.sync.get(null)
+    const keys = Object.keys(raw).filter(k => k.startsWith(RL_SYNC_PREFIX) || k.startsWith(CAL_SYNC_PREFIX))
+    if (keys.length > 0) await chrome.storage.sync.remove(keys)
+  } catch { /* sync unavailable — nothing to clear */ }
+}
+
 export function subscribeCalendarNotes(callback: () => void): () => void {
   if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) return () => { }
   const onLocal = (changes: Record<string, unknown>, areaName: string) => {

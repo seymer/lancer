@@ -400,5 +400,10 @@
   "calNoteToday": "今天",
   "calNoteInDays": "{count} 天后",
   "notificationsToggle": "桌面通知",
-  "notificationsHint": "提醒会发送到系统通知栏。需要通知权限,且仅在浏览器运行时有效。"
+  "notificationsHint": "提醒会发送到系统通知栏。需要通知权限,且仅在浏览器运行时有效。",
+  "cloudClear": "清除云端数据",
+  "cloudClearBtn": "立即清除",
+  "cloudClearHint": "删除浏览器账号中稍后阅读和日历备注的云端副本。本地数据保留,并自动关闭同步。",
+  "cloudClearConfirm": "删除浏览器账号中保存的全部稍后阅读和日历备注?本地数据会保留在本机,并自动关闭同步。同一账号下的其他设备若仍开启同步,可能会重新上传它们的数据。",
+  "cloudCleared": "云端数据已清除"
 }

@@ -126,6 +126,14 @@ async function init(): Promise<void> {
     onRestorePreset: () => restoreFromPreset(),
     onRefreshQuickLinks: renderQuickLinksBar,
     onSettingsChange: handleSettingsChange,
+    confirmClearCloud: () => confirmModal.open({
+      title: t('cloudClear'),
+      message: t('cloudClearConfirm'),
+      confirmText: t('cloudClearBtn'),
+      cancelText: t('cancel'),
+      danger: true,
+    }),
+    onToast: showToast,
   })
 
   initSearch()

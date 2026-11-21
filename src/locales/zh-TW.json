@@ -400,5 +400,10 @@
   "calNoteToday": "今天",
   "calNoteInDays": "{count} 天後",
   "notificationsToggle": "桌面通知",
-  "notificationsHint": "提醒會傳送到系統通知欄。需要通知權限,且僅在瀏覽器執行時有效。"
+  "notificationsHint": "提醒會傳送到系統通知欄。需要通知權限,且僅在瀏覽器執行時有效。",
+  "cloudClear": "清除雲端資料",
+  "cloudClearBtn": "立即清除",
+  "cloudClearHint": "刪除瀏覽器帳號中稍後閱讀與日曆備註的雲端副本。本機資料保留,並自動關閉同步。",
+  "cloudClearConfirm": "刪除瀏覽器帳號中保存的全部稍後閱讀與日曆備註?本機資料會保留在此裝置,並自動關閉同步。同一帳號下的其他裝置若仍開啟同步,可能會重新上傳它們的資料。",
+  "cloudCleared": "雲端資料已清除"
 }

@@ -1,15 +1,18 @@
 import type { AppSettings, CardSize, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId } from '../types'
 import { t } from '../i18n'
-import { getQuickLinksMode, requestReminderReschedule, saveQuickLinksMode } from '../store/storage'
+import { clearSyncedCloudData, getQuickLinksMode, requestReminderReschedule, saveQuickLinksMode } from '../store/storage'
 
 export interface SettingsPanelCallbacks {
   onExport: () => void
   onImport: () => void
   /** Restore navigation from current-language preset (with preview + confirm in main) */
   onRestorePreset?: () => void
-  onSettingsChange: (settings: AppSettings) => void
+  onSettingsChange: (settings: AppSettings) => void | Promise<void>
   /** Refresh top quick links bar when display mode changes */
   onRefreshQuickLinks?: () => void
+  /** Confirm destructive cloud-data clearing. Return true to proceed. */
+  confirmClearCloud?: () => Promise<boolean>
+  onToast?: (msg: string) => void
 }
 
 export class SettingsPanel {
@@ -185,6 +188,11 @@ export class SettingsPanel {
           <div class="toggle ${this.settings.syncEnabled ? 'on' : ''}" id="syncToggle" role="switch" aria-checked="${this.settings.syncEnabled}" aria-labelledby="syncToggleLabel" tabindex="0"></div>
         </div>
         <p class="settings-hint">${t('syncHint')}</p>
+        <div class="settings-row settings-row--cloud-clear">
+          <span class="settings-row-label">${t('cloudClear')}</span>
+          <button type="button" class="action-btn action-btn--danger" id="clearCloudBtn"><i class="ri-delete-bin-line" aria-hidden="true"></i>${t('cloudClearBtn')}</button>
+        </div>
+        <p class="settings-hint">${t('cloudClearHint')}</p>
         <div class="settings-row">
           <span class="settings-row-label" id="notificationsToggleLabel">${t('notificationsToggle')}</span>
           <div class="toggle ${this.settings.notificationsEnabled ? 'on' : ''}" id="notificationsToggle" role="switch" aria-checked="${this.settings.notificationsEnabled}" aria-labelledby="notificationsToggleLabel" tabindex="0"></div>
@@ -241,6 +249,21 @@ export class SettingsPanel {
       el.setAttribute('aria-checked', String(on))
       this.settings.syncEnabled = on
       this.cbs.onSettingsChange(this.settings)
+    })
+
+    panel.querySelector('#clearCloudBtn')!.addEventListener('click', async () => {
+      const ok = this.cbs.confirmClearCloud ? await this.cbs.confirmClearCloud() : true
+      if (!ok) return
+      // Turn sync off first so the cleared cloud copy isn't immediately pushed back.
+      if (this.settings.syncEnabled) {
+        this.settings.syncEnabled = false
+        const toggle = panel.querySelector<HTMLElement>('#syncToggle')!
+        toggle.classList.remove('on')
+        toggle.setAttribute('aria-checked', 'false')
+        await this.cbs.onSettingsChange(this.settings)
+      }
+      await clearSyncedCloudData()
+      this.cbs.onToast?.(t('cloudCleared'))
     })
 
     panel.querySelector('#notificationsToggle')!.addEventListener('click', (e) => {
