@@ -1090,58 +1090,133 @@ export class ReadLaterWidget {
           <textarea class="form-input read-later-import-code" id="rlImportCode" placeholder="${t('readLaterImportPlaceholder')}" spellcheck="false"></textarea>
         </div>
         <p class="read-later-import-status" id="rlImportStatus">${t('readLaterImportInvalid')}</p>
+        <details class="read-later-import-links" id="rlImportDetails" open hidden>
+          <summary class="read-later-import-links-head" id="rlImportListLabel"></summary>
+          <div class="read-later-import-tools">
+            <button type="button" class="read-later-import-tool" id="rlImportAll">${t('readLaterSelectAll')}</button>
+            <button type="button" class="read-later-import-tool" id="rlImportNone">${t('readLaterSelectNone')}</button>
+          </div>
+          <div class="read-later-import-list" id="rlImportList"></div>
+        </details>
         <div class="read-later-select-footer">
           <button type="button" class="btn-cancel" id="rlImportCancel">${t('cancel')}</button>
-          <button type="button" class="rl-import-save-btn" id="rlImportSave" disabled>${t('readLaterImportSave')}</button>
-          <button type="button" class="btn-primary" id="rlImportOpen" disabled>${t('readLaterImportOpen')}</button>
+          <button type="button" class="rl-import-save-btn" id="rlImportSave" disabled>${t('readLaterImportSaveSelected')}</button>
+          <button type="button" class="btn-primary" id="rlImportOpen" disabled>${t('readLaterImportOpenSelected')}</button>
         </div>
       </div>
     `
     const codeEl = overlay.querySelector<HTMLTextAreaElement>('#rlImportCode')!
     const statusEl = overlay.querySelector<HTMLElement>('#rlImportStatus')!
+    const detailsEl = overlay.querySelector<HTMLDetailsElement>('#rlImportDetails')!
+    const labelEl = overlay.querySelector<HTMLElement>('#rlImportListLabel')!
+    const listEl = overlay.querySelector<HTMLElement>('#rlImportList')!
     const saveBtn = overlay.querySelector<HTMLButtonElement>('#rlImportSave')!
     const openBtn = overlay.querySelector<HTMLButtonElement>('#rlImportOpen')!
     let payload: ReturnType<typeof decodeReadLaterShare> = null
+    let checked = new Set<number>()
+
+    const selectedItems = () => payload
+      ? payload.items.filter((_, i) => checked.has(i))
+      : []
+
+    const updateButtons = () => {
+      const total = payload?.items.length ?? 0
+      const count = checked.size
+      labelEl.textContent = t('readLaterImportLinks', { count: String(total), selected: String(count) })
+      saveBtn.disabled = count === 0
+      openBtn.disabled = count === 0
+    }
+
+    const rebuildList = () => {
+      listEl.innerHTML = ''
+      detailsEl.hidden = !payload
+      if (!payload) return
+      // Build with DOM APIs — titles/URLs come from an untrusted share code.
+      payload.items.forEach((item, i) => {
+        const row = document.createElement('label')
+        row.className = 'read-later-import-item'
+        const cb = document.createElement('input')
+        cb.type = 'checkbox'
+        cb.className = 'read-later-import-cb'
+        cb.dataset.index = String(i)
+        cb.checked = checked.has(i)
+        const text = document.createElement('span')
+        text.className = 'read-later-import-item-text'
+        const title = document.createElement('span')
+        title.className = 'read-later-import-item-title'
+        title.textContent = item.title
+        const url = document.createElement('span')
+        url.className = 'read-later-import-item-url'
+        url.textContent = item.url
+        text.append(title, url)
+        row.append(cb, text)
+        listEl.appendChild(row)
+      })
+      updateButtons()
+    }
+
+    const setAll = (on: boolean) => {
+      listEl.querySelectorAll<HTMLInputElement>('.read-later-import-cb').forEach(cb => {
+        cb.checked = on
+        const i = Number(cb.dataset.index)
+        if (on) checked.add(i)
+        else checked.delete(i)
+      })
+      updateButtons()
+    }
 
     const update = () => {
       payload = decodeReadLaterShare(codeEl.value)
+      checked = new Set(payload ? payload.items.map((_, i) => i) : [])
       const valid = payload !== null
-      saveBtn.disabled = !valid
-      openBtn.disabled = !valid
       statusEl.textContent = valid
         ? t('readLaterImportFound', { count: String(payload!.items.length) })
         : t('readLaterImportInvalid')
       statusEl.classList.toggle('is-valid', valid)
+      rebuildList()
     }
     codeEl.addEventListener('input', update)
+
+    listEl.addEventListener('change', (e) => {
+      const cb = e.target as HTMLInputElement
+      if (!cb.matches('.read-later-import-cb')) return
+      const i = Number(cb.dataset.index)
+      if (cb.checked) checked.add(i)
+      else checked.delete(i)
+      updateButtons()
+    })
+    overlay.querySelector('#rlImportAll')!.addEventListener('click', () => setAll(true))
+    overlay.querySelector('#rlImportNone')!.addEventListener('click', () => setAll(false))
 
     overlay.addEventListener('click', (e) => { if (e.target === overlay) this.closeImportOverlay() })
     overlay.querySelector('#rlImportClose')!.addEventListener('click', () => this.closeImportOverlay())
     overlay.querySelector('#rlImportCancel')!.addEventListener('click', () => this.closeImportOverlay())
 
     openBtn.addEventListener('click', async () => {
-      if (!payload) return
-      const count = payload.items.length
+      const items = selectedItems()
+      if (items.length === 0) return
+      const count = items.length
       const ok = await this.options.confirm({
-        title: t('readLaterImportOpen'),
+        title: t('readLaterImportOpenSelected'),
         message: t('readLaterConfirmRestoreMany', { count: String(count) }),
-        confirmText: t('readLaterImportOpen'),
+        confirmText: t('readLaterImportOpenSelected'),
         cancelText: t('cancel'),
       })
       if (!ok) return
-      await this.openUrls(payload.items.map(x => x.url))
+      await this.openUrls(items.map(x => x.url))
       this.closeImportOverlay()
       this.options.onToast?.(t('readLaterOpened', { count: String(count) }))
     })
 
     saveBtn.addEventListener('click', async () => {
-      if (!payload) return
-      const count = payload.items.length
+      const items = selectedItems()
+      if (items.length === 0) return
+      const count = items.length
       this.data.groups.push({
         id: genId(),
-        name: payload.name || t('readLaterImportDefaultName'),
+        name: payload?.name || t('readLaterImportDefaultName'),
         addedAt: Date.now(),
-        items: payload.items.map(x => ({ id: genId(), url: x.url, title: x.title })),
+        items: items.map(x => ({ id: genId(), url: x.url, title: x.title })),
       })
       await this.persist()
       this.closeImportOverlay()
