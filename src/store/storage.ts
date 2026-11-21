@@ -1,4 +1,4 @@
-import type { AppData, CalendarNote, NavGroup, NoteItem, QuickLink, QuickLinksMode, ReadLaterGroup, ReadLaterItem, ReadLaterData, SidebarWidgetId, Workspace, WorkspaceData } from '../types'
+import type { AppData, AppSettings, CalendarNote, NavGroup, NavItem, NoteItem, QuickLink, QuickLinksMode, ReadLaterGroup, ReadLaterItem, ReadLaterData, SidebarWidgetId, Workspace, WorkspaceData } from '../types'
 import type { LocaleCode } from '../i18n'
 import { detectBrowserLocale } from '../i18n'
 
@@ -274,17 +274,130 @@ export async function markFirstRunComplete(): Promise<void> {
   await chromeSet(FIRST_RUN_KEY, 'done')
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+const VALID_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater', 'worldClock', 'countdown']
+const VALID_SEARCH_ENGINES = [
+  'https://www.google.com/search?q=',
+  'https://www.bing.com/search?q=',
+  'https://duckduckgo.com/?q=',
+  'https://kagi.com/search?q=',
+  'https://yandex.com/search/?text=',
+  'https://www.baidu.com/s?wd=',
+]
+
+function isNavItem(value: unknown): value is NavItem {
+  if (!isRecord(value) || !isRecord(value.icon)) return false
+  const icon = value.icon
+  return typeof value.id === 'string'
+    && typeof value.name === 'string'
+    && typeof value.url === 'string'
+    && typeof value.desc === 'string'
+    && typeof value.createdAt === 'number' && Number.isFinite(value.createdAt)
+    && ['remix', 'auto', 'upload', 'text'].includes(String(icon.type))
+    && typeof icon.value === 'string'
+    && typeof icon.color === 'string'
+}
+
+function normalizeGroups(value: unknown): NavGroup[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((candidate, index) => {
+    if (!isRecord(candidate) || typeof candidate.id !== 'string' || typeof candidate.name !== 'string') return []
+    return [{
+      id: candidate.id,
+      name: candidate.name,
+      collapsed: typeof candidate.collapsed === 'boolean' ? candidate.collapsed : false,
+      order: typeof candidate.order === 'number' && Number.isFinite(candidate.order) ? candidate.order : index,
+      items: Array.isArray(candidate.items) ? candidate.items.filter(isNavItem) : [],
+    }]
+  })
+}
+
+function normalizeSettings(value: unknown): AppSettings {
+  const raw = isRecord(value) ? value : {}
+  const defaults = DEFAULT_SETTINGS as AppSettings
+  const validWidgetIds = (items: unknown): SidebarWidgetId[] => Array.isArray(items)
+    ? items.filter((id): id is SidebarWidgetId => VALID_WIDGET_IDS.includes(id as SidebarWidgetId))
+    : defaults.sidebarOrder
+  const worldClocks = Array.isArray(raw.worldClocks)
+    ? raw.worldClocks.filter((city): city is AppSettings['worldClocks'][number] => {
+      if (!isRecord(city) || typeof city.id !== 'string' || typeof city.label !== 'string' || typeof city.timezone !== 'string') return false
+      try {
+        new Intl.DateTimeFormat('en', { timeZone: city.timezone })
+        return true
+      } catch {
+        return false
+      }
+    })
+    : defaults.worldClocks
+  const countdowns = Array.isArray(raw.countdowns)
+    ? raw.countdowns.filter((item): item is AppSettings['countdowns'][number] => isRecord(item)
+      && typeof item.id === 'string' && typeof item.name === 'string'
+      && typeof item.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date)
+      && Number.isFinite(Date.parse(`${item.date}T00:00:00`)))
+    : defaults.countdowns
+
+  return {
+    ...defaults,
+    searchEngine: typeof raw.searchEngine === 'string' && VALID_SEARCH_ENGINES.includes(raw.searchEngine) ? raw.searchEngine : defaults.searchEngine,
+    theme: raw.theme === 'dark' || raw.theme === 'light' || raw.theme === 'auto' ? raw.theme : defaults.theme,
+    gridBg: typeof raw.gridBg === 'boolean' ? raw.gridBg : defaults.gridBg,
+    cardSize: raw.cardSize === 's' || raw.cardSize === 'm' || raw.cardSize === 'l' ? raw.cardSize : defaults.cardSize,
+    iconStyle: raw.iconStyle === 'line' || raw.iconStyle === 'fill' ? raw.iconStyle : defaults.iconStyle,
+    language: raw.language === 'auto' || raw.language === 'zh-CN' || raw.language === 'zh-TW' || raw.language === 'en' || raw.language === 'ja' ? raw.language : defaults.language,
+    openLinkIn: raw.openLinkIn === 'newTab' || raw.openLinkIn === 'currentTab' ? raw.openLinkIn : defaults.openLinkIn,
+    syncEnabled: typeof raw.syncEnabled === 'boolean' ? raw.syncEnabled : defaults.syncEnabled,
+    notificationsEnabled: typeof raw.notificationsEnabled === 'boolean' ? raw.notificationsEnabled : defaults.notificationsEnabled,
+    clockVisible: typeof raw.clockVisible === 'boolean' ? raw.clockVisible : defaults.clockVisible,
+    clockFormat: raw.clockFormat === 'auto' || raw.clockFormat === '12h' || raw.clockFormat === '24h' ? raw.clockFormat : defaults.clockFormat,
+    sidebarOrder: validWidgetIds(raw.sidebarOrder),
+    sidebarHidden: Array.isArray(raw.sidebarHidden)
+      ? raw.sidebarHidden.filter((id): id is SidebarWidgetId => VALID_WIDGET_IDS.includes(id as SidebarWidgetId))
+      : defaults.sidebarHidden,
+    worldClocks,
+    worldClockViewMode: raw.worldClockViewMode === 'list' || raw.worldClockViewMode === 'grid' ? raw.worldClockViewMode : defaults.worldClockViewMode,
+    countdowns,
+    countdownViewMode: raw.countdownViewMode === 'list' || raw.countdownViewMode === 'grid' ? raw.countdownViewMode : defaults.countdownViewMode,
+    countdownSortMode: raw.countdownSortMode === 'manual' || raw.countdownSortMode === 'date' ? raw.countdownSortMode : defaults.countdownSortMode,
+  }
+}
+
+function normalizeNotes(value: unknown): NoteItem[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((item): item is NoteItem => isRecord(item)
+    && typeof item.id === 'string' && typeof item.text === 'string'
+    && typeof item.done === 'boolean'
+    && typeof item.createdAt === 'number' && Number.isFinite(item.createdAt))
+}
+
+function normalizeWorkspaces(value: unknown): Workspace[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((item): item is Workspace => isRecord(item)
+    && typeof item.id === 'string' && typeof item.name === 'string'
+    && typeof item.createdAt === 'number' && Number.isFinite(item.createdAt)
+    && (item.icon === undefined || typeof item.icon === 'string'))
+}
+
+function normalizeQuickLinks(value: unknown): QuickLink[] | null {
+  if (!Array.isArray(value)) return null
+  return value.filter((item): item is QuickLink => isRecord(item)
+    && typeof item.id === 'string' && typeof item.name === 'string'
+    && typeof item.url === 'string' && typeof item.icon === 'string'
+    && (item.favorite === undefined || typeof item.favorite === 'boolean'))
+}
+
 export async function loadData(): Promise<AppData> {
   const raw = await chromeGet(DATA_KEY)
   if (!raw) return getDefaultData(detectBrowserLocale())
   try {
-    const parsed = JSON.parse(raw) as Partial<AppData>
-    const settings = { ...DEFAULT_SETTINGS, ...parsed.settings }
-    
+    const parsed: unknown = JSON.parse(raw)
+    if (!isRecord(parsed)) return getDefaultData(detectBrowserLocale())
     return {
-      version: parsed.version ?? '1.0.0',
-      groups: parsed.groups ?? [],
-      settings,
+      version: typeof parsed.version === 'string' ? parsed.version : '1.0.0',
+      groups: normalizeGroups(parsed.groups),
+      settings: normalizeSettings(parsed.settings),
     }
   } catch {
     return getDefaultData(detectBrowserLocale())
@@ -299,7 +412,7 @@ export async function loadNotes(): Promise<NoteItem[]> {
   const raw = await chromeGet(NOTES_KEY)
   if (!raw) return []
   try {
-    return JSON.parse(raw) as NoteItem[]
+    return normalizeNotes(JSON.parse(raw))
   } catch {
     return []
   }
@@ -333,7 +446,9 @@ const DEFAULT_QUICK_LINKS: QuickLink[] = [
 export async function getQuickLinks(): Promise<QuickLink[]> {
   const raw = await chromeGet(QUICK_LINKS_KEY)
   if (!raw) return DEFAULT_QUICK_LINKS
-  try { return JSON.parse(raw) } catch { return DEFAULT_QUICK_LINKS }
+  try {
+    return normalizeQuickLinks(JSON.parse(raw)) ?? DEFAULT_QUICK_LINKS
+  } catch { return DEFAULT_QUICK_LINKS }
 }
 
 export async function saveQuickLinks(links: QuickLink[]): Promise<void> {
@@ -833,7 +948,7 @@ export async function getWorkspaces(): Promise<Workspace[]> {
   const raw = await chromeGet(WORKSPACES_KEY)
   if (!raw) return []
   try {
-    return JSON.parse(raw) as Workspace[]
+    return normalizeWorkspaces(JSON.parse(raw))
   } catch {
     return []
   }
@@ -855,8 +970,8 @@ export async function loadWorkspaceData(workspaceId: string): Promise<WorkspaceD
   const raw = await chromeGet(WORKSPACE_DATA_PREFIX + workspaceId)
   if (!raw) return { groups: [] }
   try {
-    const parsed = JSON.parse(raw) as WorkspaceData
-    return { groups: parsed.groups ?? [] }
+    const parsed: unknown = JSON.parse(raw)
+    return { groups: isRecord(parsed) ? normalizeGroups(parsed.groups) : [] }
   } catch {
     return { groups: [] }
   }

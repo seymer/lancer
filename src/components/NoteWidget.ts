@@ -63,14 +63,15 @@ export class NoteWidget {
       item.dataset.idx = String(i)
       const isQuote = note.text.startsWith('> ')
       const displayText = isQuote ? note.text.slice(2) : note.text
+      const deleteLabel = escHtml(`${t('delete')}: ${displayText}`)
       item.innerHTML = isQuote
         ? `<blockquote class="note-blockquote${note.done ? ' done' : ''}">${escHtml(displayText)}</blockquote>
-           <span class="note-del" data-idx="${i}" role="button" tabindex="0"><i class="ri-close-line" aria-hidden="true"></i></span>`
-        : `<div class="note-checkbox${note.done ? ' done' : ''}" data-idx="${i}"></div>
+           <button type="button" class="note-del" data-idx="${i}" aria-label="${deleteLabel}"><i class="ri-close-line" aria-hidden="true"></i></button>`
+        : `<button type="button" class="note-checkbox${note.done ? ' done' : ''}" data-idx="${i}" aria-pressed="${note.done}" aria-label="${escHtml(`${t(note.done ? 'markUndone' : 'markDone')}: ${displayText}`)}"></button>
            <span class="note-text${note.done ? ' done' : ''}">${escHtml(displayText)}</span>
-           <span class="note-del" data-idx="${i}" role="button" tabindex="0"><i class="ri-close-line" aria-hidden="true"></i></span>`
-      item.querySelector('.note-checkbox')?.addEventListener('click', () => this.toggle(i))
-      item.querySelector('.note-del')!.addEventListener('click', () => this.delete(i))
+           <button type="button" class="note-del" data-idx="${i}" aria-label="${deleteLabel}"><i class="ri-close-line" aria-hidden="true"></i></button>`
+      item.querySelector<HTMLButtonElement>('.note-checkbox')?.addEventListener('click', () => this.toggle(i))
+      item.querySelector<HTMLButtonElement>('.note-del')!.addEventListener('click', () => this.delete(i))
       container.appendChild(item)
     })
     this.sortable = Sortable.create(container, {

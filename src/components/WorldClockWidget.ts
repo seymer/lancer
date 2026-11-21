@@ -20,6 +20,7 @@ export class WorldClockWidget {
     private options: WorldClockWidgetOptions
     private sortable: Sortable | null = null
     private viewMode: 'grid' | 'list'
+    private formatters = new Map<string, { time: Intl.DateTimeFormat; date: Intl.DateTimeFormat }>()
 
     constructor(options: WorldClockWidgetOptions) {
         this.options = options
@@ -145,21 +146,25 @@ export class WorldClockWidget {
 
             if (timeEl && dateEl) {
                 try {
-                    // We only want HH:MM for world clocks usually to keep it cleaner
-                    const options: Intl.DateTimeFormatOptions = {
-                        timeZone: tz.timezone,
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        hour12: false // Force 24h format for simplicity, or we could respect global settings
+                    let formatter = this.formatters.get(tz.timezone)
+                    if (!formatter) {
+                        formatter = {
+                            time: new Intl.DateTimeFormat(undefined, {
+                                timeZone: tz.timezone,
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                hour12: false,
+                            }),
+                            date: new Intl.DateTimeFormat(undefined, {
+                                timeZone: tz.timezone,
+                                month: 'short',
+                                day: 'numeric',
+                            }),
+                        }
+                        this.formatters.set(tz.timezone, formatter)
                     }
-                    const timeStr = new Intl.DateTimeFormat(undefined, options).format(now)
-
-                    const dateOptions: Intl.DateTimeFormatOptions = {
-                        timeZone: tz.timezone,
-                        month: 'short',
-                        day: 'numeric'
-                    }
-                    const dateStr = new Intl.DateTimeFormat(undefined, dateOptions).format(now)
+                    const timeStr = formatter.time.format(now)
+                    const dateStr = formatter.date.format(now)
 
                     timeEl.textContent = timeStr
                     dateEl.textContent = dateStr

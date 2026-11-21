@@ -136,10 +136,23 @@ export function createGroupBlock(
     <div class="group-drag-handle" title="${t('dragToReorder')}">
       <i class="ri-draggable" aria-hidden="true"></i>
     </div>
-    <div class="group-collapse-btn ${group.collapsed ? 'collapsed' : ''}">▾</div>
     <span class="group-name">${escHtml(group.name)}</span>
     <span class="group-count">${group.items.length}</span>
   `
+  const collapseButton = document.createElement('button')
+  const collapseLabel = t(group.collapsed ? 'expandGroup' : 'collapseGroup', { name: group.name })
+  collapseButton.type = 'button'
+  collapseButton.className = `group-collapse-btn ${group.collapsed ? 'collapsed' : ''}`
+  collapseButton.textContent = '▾'
+  collapseButton.setAttribute('aria-label', collapseLabel)
+  collapseButton.setAttribute('aria-expanded', String(!group.collapsed))
+  collapseButton.setAttribute('aria-controls', `grid_${group.id}`)
+  collapseButton.title = collapseLabel
+  header.querySelector('.group-drag-handle')?.after(collapseButton)
+  collapseButton.addEventListener('click', e => {
+    e.stopPropagation()
+    cbs.onToggleCollapse(group.id)
+  })
   const addBtn = document.createElement('button')
   addBtn.className = 'group-add-btn'
   addBtn.innerHTML = '<i class="ri-add-line" aria-hidden="true"></i>'

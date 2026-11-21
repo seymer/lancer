@@ -79,6 +79,10 @@ export class AddCardModal {
               <div class="icon-preview-label">Favicon</div>
             </div>
           </div>
+          <label class="favicon-remote-toggle">
+            <input type="checkbox" id="remoteFaviconToggle">
+            <span>${t('remoteFaviconNotice')}</span>
+          </label>
           <input class="form-input icon-search-input" id="iconSearchInput" placeholder="${t('iconSearchPlaceholder')}" autocomplete="off">
           <div class="remix-icon-grid" id="remixIconGrid"></div>
         </div>
@@ -107,6 +111,18 @@ export class AddCardModal {
     const grid = overlay.querySelector('#remixIconGrid')!
     const countEl = overlay.querySelector('#iconCountLabel') as HTMLElement | null
     this.renderIconGridWithOptions(grid, countEl)
+
+    overlay.querySelector<HTMLInputElement>('#remoteFaviconToggle')!.addEventListener('change', e => {
+      const enabled = (e.currentTarget as HTMLInputElement).checked
+      this._faviconGeneration++
+      if (!enabled) {
+        this.loadedFaviconUrl = null
+        if (this.iconMode === 'auto') this.iconMode = 'remix'
+        this.updateDualPreview()
+      } else {
+        void this.tryAutoFetchFavicon(overlay)
+      }
+    })
 
     overlay.querySelector('#iconSearchInput')!.addEventListener('input', () => {
       const q = (overlay.querySelector('#iconSearchInput') as HTMLInputElement).value.trim()
@@ -191,11 +207,13 @@ export class AddCardModal {
     const nameInput = container.querySelector<HTMLInputElement>('#cardNameInput')
     
     if (!urlInput || !nameInput) return
-    
+    if (!container.querySelector<HTMLInputElement>('#remoteFaviconToggle')?.checked) return
+
     const url = urlInput.value.trim()
     const domainOverride = domainInput?.value.trim() || undefined
-    
+
     if (!url) {
+      this._faviconGeneration++
       this.loadedFaviconUrl = null
       this.updateDualPreview()
       return
@@ -412,6 +430,7 @@ export class AddCardModal {
 
     const isAuto = prefill?.icon?.type === 'auto'
     this.iconMode = isAuto ? 'auto' : 'remix'
+    this.el.querySelector<HTMLInputElement>('#remoteFaviconToggle')!.checked = isAuto
     this.selectedFaviconSource = prefill?.faviconSource ?? 'favicon_im'
     this.loadedFaviconUrl = null
     this.matchedRemixIcon = null
@@ -424,6 +443,7 @@ export class AddCardModal {
     this.renderIconGridWithOptions(grid, countEl)
     
     this.updateDualPreview()
+    if (isAuto && urlInput.value) void this.tryAutoFetchFavicon(this.el)
 
     this.resolve?.(null)
     this.el.classList.add('visible')

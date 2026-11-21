@@ -17,10 +17,32 @@ export class ClockWidget {
   private timer: ReturnType<typeof setInterval> | null = null
   private getSettings: () => AppSettings
   private cachedAutoFormat: TimeFormat | null = null
+  private cachedGreeting: string | null = null
+  private cachedCalendar: string | null = null
+  private elements!: {
+    greeting: HTMLElement
+    time: HTMLElement
+    date: HTMLElement
+    week: HTMLElement
+    weekNum: HTMLElement
+    dayOfYear: HTMLElement
+    progressBar: HTMLElement
+    progressPct: HTMLElement
+  }
 
   constructor(getSettings: () => AppSettings) {
     this.getSettings = getSettings
     this.el = this.build()
+    this.elements = {
+      greeting: this.el.querySelector<HTMLElement>('#clockGreeting')!,
+      time: this.el.querySelector<HTMLElement>('#clockTime')!,
+      date: this.el.querySelector<HTMLElement>('#clockDate')!,
+      week: this.el.querySelector<HTMLElement>('#clockWeek')!,
+      weekNum: this.el.querySelector<HTMLElement>('#clockWeekNum')!,
+      dayOfYear: this.el.querySelector<HTMLElement>('#clockDayOfYear')!,
+      progressBar: this.el.querySelector<HTMLElement>('#clockProgressBar')!,
+      progressPct: this.el.querySelector<HTMLElement>('#clockProgressPct')!,
+    }
     this.tick()
     this.timer = setInterval(() => this.tick(), 1000)
   }
@@ -62,7 +84,11 @@ export class ClockWidget {
 
   private tick(): void {
     const settings = this.getSettings()
-    this.el.style.display = settings.clockVisible ? '' : 'none'
+    if (!settings.clockVisible) {
+      this.el.style.display = 'none'
+      return
+    }
+    this.el.style.display = ''
     if (settings.clockFormat === 'auto' && this.cachedAutoFormat === null) {
       const resolved = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions() as unknown as Record<string, unknown>
       const hc = resolved.hourCycle as string | undefined
@@ -73,28 +99,26 @@ export class ClockWidget {
     const locale = getLocale()
     const period = getGreetingPeriod(now)
     const greetingKey = `clockGreeting${period.charAt(0).toUpperCase() + period.slice(1)}` as 'clockGreetingMorning' | 'clockGreetingAfternoon' | 'clockGreetingEvening' | 'clockGreetingNight'
+    const greetingCacheKey = `${locale}:${greetingKey}`
 
-    const greetingEl = this.el.querySelector<HTMLElement>('#clockGreeting')
-    const timeEl = this.el.querySelector<HTMLElement>('#clockTime')
-    const dateEl = this.el.querySelector<HTMLElement>('#clockDate')
-    const weekEl = this.el.querySelector<HTMLElement>('#clockWeek')
-    const weekNumEl = this.el.querySelector<HTMLElement>('#clockWeekNum')
-    const dayOfYearEl = this.el.querySelector<HTMLElement>('#clockDayOfYear')
-    const progressBarEl = this.el.querySelector<HTMLElement>('#clockProgressBar')
-    const progressPctEl = this.el.querySelector<HTMLElement>('#clockProgressPct')
-
-    if (greetingEl) greetingEl.textContent = t(greetingKey)
-    if (timeEl) {
-      timeEl.textContent = formatTime(now, format)
-      timeEl.title = `Unix: ${Math.floor(now.getTime() / 1000)}`
+    if (this.cachedGreeting !== greetingCacheKey) {
+      this.elements.greeting.textContent = t(greetingKey)
+      this.cachedGreeting = greetingCacheKey
     }
-    if (dateEl) dateEl.textContent = formatDate(now)
-    if (weekEl) weekEl.textContent = formatWeek(now, locale)
-    if (weekNumEl) weekNumEl.textContent = `W${getWeekNumber(now)}`
-    if (dayOfYearEl) dayOfYearEl.textContent = `${getDayOfYear(now)}/${getDaysInYear(now)}`
-    const pct = getYearProgress(now)
-    if (progressBarEl) progressBarEl.style.width = `${pct}%`
-    if (progressPctEl) progressPctEl.textContent = `${pct}%`
+    this.elements.time.textContent = formatTime(now, format)
+    this.elements.time.title = `Unix: ${Math.floor(now.getTime() / 1000)}`
+
+    const calendarCacheKey = `${locale}:${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`
+    if (this.cachedCalendar !== calendarCacheKey) {
+      this.elements.date.textContent = formatDate(now)
+      this.elements.week.textContent = formatWeek(now, locale)
+      this.elements.weekNum.textContent = `W${getWeekNumber(now)}`
+      this.elements.dayOfYear.textContent = `${getDayOfYear(now)}/${getDaysInYear(now)}`
+      const pct = getYearProgress(now)
+      this.elements.progressBar.style.width = `${pct}%`
+      this.elements.progressPct.textContent = `${pct}%`
+      this.cachedCalendar = calendarCacheKey
+    }
   }
 
   mount(parent: HTMLElement): void {

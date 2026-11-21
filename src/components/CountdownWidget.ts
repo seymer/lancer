@@ -19,7 +19,7 @@ export interface CountdownWidgetOptions {
 export class CountdownWidget {
   private el!: HTMLElement
   private options: CountdownWidgetOptions
-  private timer: ReturnType<typeof setInterval> | null = null
+  private timer: ReturnType<typeof setTimeout> | null = null
   private viewMode: 'grid' | 'list'
   private sortMode: 'date' | 'manual'
   private sortable: Sortable | null = null
@@ -30,7 +30,7 @@ export class CountdownWidget {
     this.viewMode = options.viewMode
     this.sortMode = options.sortMode || 'date'
     this.build()
-    this.timer = setInterval(() => this.tick(), 60000 * 60)
+    this.scheduleNextMidnight()
   }
 
   private build(): void {
@@ -222,6 +222,16 @@ export class CountdownWidget {
     return `${month}/${day}`
   }
 
+  private scheduleNextMidnight(): void {
+    const now = new Date()
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+    const delay = Math.max(1, nextMidnight.getTime() - now.getTime())
+    this.timer = setTimeout(() => {
+      this.tick()
+      this.scheduleNextMidnight()
+    }, delay)
+  }
+
   private tick(): void {
     this.render()
   }
@@ -232,6 +242,6 @@ export class CountdownWidget {
 
   destroy(): void {
     if (this.sortable) this.sortable.destroy()
-    if (this.timer) clearInterval(this.timer)
+    if (this.timer) clearTimeout(this.timer)
   }
 }

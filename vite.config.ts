@@ -12,9 +12,8 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    cors: true,
-    headers: {
-      'Access-Control-Allow-Origin': '*',
+    cors: {
+      origin: /^chrome-extension:\/\/[a-p]{32}$/,
     },
     hmr: true,
   },
