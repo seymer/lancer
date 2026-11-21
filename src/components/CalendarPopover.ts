@@ -1,17 +1,40 @@
-import { getLocale } from '../i18n'
+import { getLocale, t } from '../i18n'
 import { getHolidays } from '../data/holidays'
 import type { HolidayLocale } from '../data/holidays'
+import type { CalendarNote } from '../types'
+import { genId, getCalendarNotes, saveCalendarNotes, subscribeCalendarNotes } from '../store/storage'
+import { escHtml, escAttr } from '../utils/escHtml'
+
+export interface CalendarPopoverOptions {
+  confirm: (opts: { title: string; message: string; confirmText: string; cancelText: string; danger?: boolean }) => Promise<boolean>
+  onToast?: (msg: string) => void
+}
+
+function toDateStr(d: Date): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+const MAX_NOTE_LENGTH = 500
 
 export class CalendarPopover {
   private el: HTMLElement
   private viewDate: Date
   private holidays: [string, string][] = []
+  private notes: CalendarNote[] = []
+  private selectedDate = toDateStr(new Date())
+  private options: CalendarPopoverOptions | null = null
   private onClickOutside: ((e: MouseEvent) => void) | null = null
+  private unsubscribeStorage: () => void = () => { }
 
-  constructor() {
+  constructor(options?: CalendarPopoverOptions) {
+    this.options = options ?? null
     this.viewDate = new Date()
     this.el = this.build()
     document.body.appendChild(this.el)
+    this.unsubscribeStorage = subscribeCalendarNotes(() => { void this.loadNotes() })
   }
 
   private build(): HTMLElement {
@@ -21,11 +44,23 @@ export class CalendarPopover {
     return el
   }
 
+  private async loadNotes(): Promise<void> {
+    this.notes = await getCalendarNotes()
+    if (this.el.classList.contains('visible')) this.render()
+  }
+
+  private notesFor(date: string): CalendarNote[] {
+    return this.notes.filter(n => n.date === date)
+  }
+
+  private canAdd(date: string): boolean {
+    return date >= toDateStr(new Date())
+  }
+
   private render(): void {
     const year = this.viewDate.getFullYear()
     const month = this.viewDate.getMonth()
     const today = new Date()
-
     const locale = getLocale()
     const monthName = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long' }).format(this.viewDate)
 
@@ -38,7 +73,6 @@ export class CalendarPopover {
     const offset = (firstDay + 6) % 7
     const daysInMonth = new Date(year, month + 1, 0).getDate()
 
-    // Build holiday lookup for this month
     const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`
     const holidayMap = new Map<number, string>()
     for (const [date, name] of this.holidays) {
@@ -49,14 +83,22 @@ export class CalendarPopover {
       }
     }
 
+    const noteDates = new Set(this.notes.map(n => n.date))
     let cells = ''
     for (let i = 0; i < offset; i++) cells += '<span class="cal-day cal-empty"></span>'
     for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${monthStr}-${String(d).padStart(2, '0')}`
       const isToday = d === today.getDate() && month === today.getMonth() && year === today.getFullYear()
       const holiday = holidayMap.get(d)
-      const cls = `cal-day${isToday ? ' cal-today' : ''}${holiday ? ' cal-holiday' : ''}`
+      const cls = [
+        'cal-day',
+        isToday ? 'cal-today' : '',
+        holiday ? 'cal-holiday' : '',
+        noteDates.has(dateStr) ? 'cal-has-note' : '',
+        this.selectedDate === dateStr ? 'cal-selected' : '',
+      ].filter(Boolean).join(' ')
       const title = holiday ? ` title="${holiday.replace(/"/g, '&quot;')}"` : ''
-      cells += `<span class="${cls}"${title}>${d}</span>`
+      cells += `<span class="${cls}" data-date="${dateStr}"${title}>${d}</span>`
     }
 
     this.el.innerHTML = `
@@ -67,6 +109,7 @@ export class CalendarPopover {
       </div>
       <div class="cal-weekdays">${weekdays.map(w => `<span>${w}</span>`).join('')}</div>
       <div class="cal-grid">${cells}</div>
+      ${this.renderNotesSection()}
     `
 
     this.el.querySelector('#calPrev')!.addEventListener('click', () => {
@@ -77,6 +120,82 @@ export class CalendarPopover {
       this.viewDate = new Date(this.viewDate.getFullYear(), this.viewDate.getMonth() + 1, 1)
       this.render()
     })
+    this.el.querySelectorAll<HTMLElement>('.cal-day[data-date]').forEach(cell => {
+      cell.addEventListener('click', () => {
+        this.selectedDate = cell.dataset.date!
+        this.render()
+      })
+    })
+    this.el.querySelector('#calNoteAdd')?.addEventListener('click', () => this.addNote())
+    this.el.querySelector<HTMLTextAreaElement>('#calNoteInput')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault()
+        this.addNote()
+      }
+    })
+    this.el.querySelectorAll<HTMLElement>('.cal-note-del').forEach(btn => {
+      btn.addEventListener('click', () => { void this.deleteNote(btn.dataset.id!) })
+    })
+  }
+
+  private renderNotesSection(): string {
+    const selected = this.selectedDate
+    const [y, m, d] = selected.split('-').map(Number)
+    const label = new Intl.DateTimeFormat(getLocale(), { month: 'long', day: 'numeric' }).format(new Date(y, m - 1, d))
+    const notes = this.notesFor(selected)
+    const canAdd = this.canAdd(selected)
+
+    const items = notes.length
+      ? notes.map(note => `
+        <div class="cal-note-item">
+          <span class="cal-note-text">${escHtml(note.text)}</span>
+          <span class="cal-note-del" data-id="${escAttr(note.id)}" role="button" tabindex="0" title="${t('delete')}"><i class="ri-close-line" aria-hidden="true"></i></span>
+        </div>`).join('')
+      : `<p class="cal-note-empty">${t('calNoteEmpty')}</p>`
+
+    const input = canAdd
+      ? `<textarea class="cal-note-input" id="calNoteInput" maxlength="${MAX_NOTE_LENGTH}" placeholder="${t('calNotePlaceholder')}"></textarea>`
+      : `<p class="cal-note-past">${t('calNotePastHint')}</p>`
+
+    return `
+      <div class="cal-notes">
+        <div class="cal-notes-head">
+          <span class="cal-notes-title">${label} · ${t('calNoteTitle')}</span>
+          ${canAdd ? `<button type="button" class="cal-note-add" id="calNoteAdd">${t('add')}</button>` : ''}
+        </div>
+        <div class="cal-note-list">${items}</div>
+        ${input}
+      </div>
+    `
+  }
+
+  private async addNote(): Promise<void> {
+    const input = this.el.querySelector<HTMLTextAreaElement>('#calNoteInput')
+    const text = (input?.value ?? '').trim()
+    if (!text || !this.canAdd(this.selectedDate)) return
+    this.notes.push({ id: genId(), date: this.selectedDate, text: text.slice(0, MAX_NOTE_LENGTH), createdAt: Date.now() })
+    await saveCalendarNotes(this.notes)
+    this.render()
+    this.options?.onToast?.(t('calNoteAdded'))
+  }
+
+  private async deleteNote(id: string): Promise<void> {
+    const note = this.notes.find(n => n.id === id)
+    if (!note) return
+    const ok = this.options
+      ? await this.options.confirm({
+        title: t('delete'),
+        message: t('calNoteConfirmDelete', { text: note.text.length > 40 ? note.text.slice(0, 40) + '…' : note.text }),
+        confirmText: t('delete'),
+        cancelText: t('cancel'),
+        danger: true,
+      })
+      : true
+    if (!ok) return
+    this.notes = this.notes.filter(n => n.id !== id)
+    await saveCalendarNotes(this.notes)
+    this.render()
+    this.options?.onToast?.(t('calNoteDeleted'))
   }
 
   toggle(anchor: HTMLElement): void {
@@ -85,7 +204,9 @@ export class CalendarPopover {
       return
     }
     this.viewDate = new Date()
+    this.selectedDate = toDateStr(new Date())
     this.holidays = getHolidays(getLocale() as HolidayLocale)
+    void this.loadNotes()
     this.render()
 
     const rect = anchor.getBoundingClientRect()
@@ -109,5 +230,10 @@ export class CalendarPopover {
       document.removeEventListener('click', this.onClickOutside)
       this.onClickOutside = null
     }
+  }
+
+  destroy(): void {
+    this.close()
+    this.unsubscribeStorage()
   }
 }

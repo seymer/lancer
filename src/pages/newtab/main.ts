@@ -90,11 +90,6 @@ async function init(): Promise<void> {
     setInterval(updateDateMini, 60000)
   }, msToNextMinute)
 
-  const calendarPopover = new CalendarPopover()
-  document.getElementById('dateMini')!.addEventListener('click', () => {
-    calendarPopover.toggle(document.getElementById('dateMini')!)
-  })
-
   renderQuickLinksBar()
   renderWorkspaceSelector()
 
@@ -102,6 +97,14 @@ async function init(): Promise<void> {
   confirmModal = new ConfirmModal()
   groupModal = new GroupModal()
   importModeModal = new ImportModeModal()
+
+  const calendarPopover = new CalendarPopover({
+    confirm: opts => confirmModal.open(opts),
+    onToast: showToast,
+  })
+  document.getElementById('dateMini')!.addEventListener('click', () => {
+    calendarPopover.toggle(document.getElementById('dateMini')!)
+  })
 
   await initSidebar(document.getElementById('sidebar')!, {
     getAppData: () => appData,

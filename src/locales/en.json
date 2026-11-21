@@ -377,5 +377,16 @@
   "workspace.manageTitle": "Manage workspaces",
   "workspace.empty": "No workspaces",
   "workspace.current": "Current",
-  "workspace.nameRequired": "Please enter a workspace name"
+  "workspace.nameRequired": "Please enter a workspace name",
+  "calNoteTitle": "Notes",
+  "calNoteEmpty": "No notes for this day",
+  "calNotePlaceholder": "Add a note…",
+  "calNotePastHint": "Notes can't be added to past dates",
+  "calNoteAdded": "Note added",
+  "calNoteDeleted": "Note deleted",
+  "calNoteConfirmDelete": "Delete this note? {text}",
+  "noteCalendarTitle": "Calendar notes",
+  "noteCalendarHint": "Manage in the calendar",
+  "syncToggle": "Cross-device sync",
+  "syncHint": "Sync Read Later and calendar notes through your browser account. Turning this off keeps any existing cloud copy."
 }

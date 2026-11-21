@@ -1,5 +1,5 @@
-import type { NoteItem } from '../types'
-import { saveNotes, genId } from '../store/storage'
+import type { CalendarNote, NoteItem } from '../types'
+import { getCalendarNotes, saveNotes, genId, subscribeCalendarNotes } from '../store/storage'
 import { t } from '../i18n'
 import { escHtml } from '../utils/escHtml'
 import Sortable from 'sortablejs'
@@ -8,11 +8,50 @@ export class NoteWidget {
   private el: HTMLElement
   private notes: NoteItem[]
   private sortable: Sortable | null = null
+  private calendarNotes: CalendarNote[] = []
+  private unsubscribeCalendar: () => void = () => { }
 
   constructor(notes: NoteItem[]) {
     this.notes = notes
     this.el = this.build()
     this.renderItems()
+    this.unsubscribeCalendar = subscribeCalendarNotes(() => { void this.loadCalendarNotes() })
+    void this.loadCalendarNotes()
+  }
+
+  private async loadCalendarNotes(): Promise<void> {
+    this.calendarNotes = await getCalendarNotes()
+    this.renderCalendarNotes()
+  }
+
+  private renderCalendarNotes(): void {
+    const container = this.el.querySelector<HTMLElement>('#noteCalendarContainer')!
+    container.innerHTML = ''
+    if (this.calendarNotes.length === 0) {
+      container.classList.remove('visible')
+      return
+    }
+    container.classList.add('visible')
+    const head = document.createElement('div')
+    head.className = 'note-calendar-head'
+    head.textContent = t('noteCalendarTitle')
+    container.appendChild(head)
+    const list = document.createElement('div')
+    list.className = 'note-calendar-list'
+    for (const note of this.calendarNotes) {
+      const row = document.createElement('div')
+      row.className = 'note-calendar-item'
+      row.title = t('noteCalendarHint')
+      const date = document.createElement('span')
+      date.className = 'note-calendar-date'
+      date.textContent = note.date.slice(5)
+      const text = document.createElement('span')
+      text.className = 'note-calendar-text'
+      text.textContent = note.text
+      row.append(date, text)
+      list.appendChild(row)
+    }
+    container.appendChild(list)
   }
 
   private build(): HTMLElement {
@@ -24,6 +63,7 @@ export class NoteWidget {
         <button class="widget-action" id="clearDoneBtn">${t('clearDone')}</button>
       </div>
       <div class="note-items" id="noteItemsContainer"></div>
+      <div class="note-calendar" id="noteCalendarContainer"></div>
       <div class="note-input-wrap">
         <input
           class="note-input"
@@ -126,6 +166,7 @@ export class NoteWidget {
   }
 
   destroy(): void {
+    this.unsubscribeCalendar()
     if (this.sortable) {
       this.sortable.destroy()
       this.sortable = null

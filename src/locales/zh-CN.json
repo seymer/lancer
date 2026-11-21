@@ -377,5 +377,16 @@
   "workspace.manageTitle": "管理工作区",
   "workspace.empty": "暂无工作区",
   "workspace.current": "当前",
-  "workspace.nameRequired": "请输入工作区名称"
+  "workspace.nameRequired": "请输入工作区名称",
+  "calNoteTitle": "备注",
+  "calNoteEmpty": "该日暂无备注",
+  "calNotePlaceholder": "添加备注…",
+  "calNotePastHint": "过去的日期不能添加备注",
+  "calNoteAdded": "备注已添加",
+  "calNoteDeleted": "备注已删除",
+  "calNoteConfirmDelete": "删除这条备注?{text}",
+  "noteCalendarTitle": "日历备注",
+  "noteCalendarHint": "在日历中管理",
+  "syncToggle": "跨设备同步",
+  "syncHint": "开启后,稍后阅读和日历备注会通过浏览器账号同步到其他设备。关闭不会删除云端数据。"
 }

@@ -180,6 +180,11 @@ export class SettingsPanel {
 
       <div class="settings-section">
         <div class="settings-section-title">// ${t('dataMgmt')}</div>
+        <div class="settings-row">
+          <span class="settings-row-label" id="syncToggleLabel">${t('syncToggle')}</span>
+          <div class="toggle ${this.settings.syncEnabled ? 'on' : ''}" id="syncToggle" role="switch" aria-checked="${this.settings.syncEnabled}" aria-labelledby="syncToggleLabel" tabindex="0"></div>
+        </div>
+        <p class="settings-hint">${t('syncHint')}</p>
         <div class="action-row action-row--data">
           <button class="action-btn" id="exportBtn"><i class="ri-upload-2-line" aria-hidden="true"></i>${t('dataExport')}</button>
           <button class="action-btn" id="importBtn"><i class="ri-download-2-line" aria-hidden="true"></i>${t('dataImport')}</button>
@@ -221,6 +226,15 @@ export class SettingsPanel {
       const on = el.classList.contains('on')
       el.setAttribute('aria-checked', String(on))
       this.settings.gridBg = on
+      this.cbs.onSettingsChange(this.settings)
+    })
+
+    panel.querySelector('#syncToggle')!.addEventListener('click', (e) => {
+      const el = e.currentTarget as HTMLElement
+      el.classList.toggle('on')
+      const on = el.classList.contains('on')
+      el.setAttribute('aria-checked', String(on))
+      this.settings.syncEnabled = on
       this.cbs.onSettingsChange(this.settings)
     })
 

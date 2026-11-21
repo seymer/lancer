@@ -31,6 +31,7 @@ function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): App
     iconStyle: VALID_ICON_STYLES.includes(raw.iconStyle as RemixIconStyle) ? raw.iconStyle as RemixIconStyle : defaults.iconStyle,
     language: VALID_LANGUAGES.includes(raw.language as LanguageSetting) ? raw.language as LanguageSetting : defaults.language,
     openLinkIn: VALID_OPEN_LINK.includes(raw.openLinkIn as OpenLinkIn) ? raw.openLinkIn as OpenLinkIn : defaults.openLinkIn,
+    syncEnabled: typeof raw.syncEnabled === 'boolean' ? raw.syncEnabled : defaults.syncEnabled,
     clockVisible: typeof raw.clockVisible === 'boolean' ? raw.clockVisible : defaults.clockVisible,
     clockFormat: VALID_CLOCK_FORMATS.includes(raw.clockFormat as ClockFormat) ? raw.clockFormat as ClockFormat : defaults.clockFormat,
     sidebarOrder: Array.isArray(raw.sidebarOrder) ? raw.sidebarOrder.filter((id): id is SidebarWidgetId => VALID_WIDGET_IDS.includes(id as SidebarWidgetId)) : defaults.sidebarOrder,

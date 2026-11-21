@@ -70,6 +70,8 @@ export interface AppSettings {
   language: LanguageSetting
   /** Open links in new tab or current tab */
   openLinkIn: OpenLinkIn
+  /** Opt-in cross-device sync for Read Later and calendar notes */
+  syncEnabled: boolean
   /** Show sidebar clock */
   clockVisible: boolean
   /** Clock time format */
@@ -106,6 +108,14 @@ export interface NoteItem {
   id: string
   text: string
   done: boolean
+  createdAt: number
+}
+
+/** A note attached to a single calendar day (local date, YYYY-MM-DD). */
+export interface CalendarNote {
+  id: string
+  date: string
+  text: string
   createdAt: number
 }
 

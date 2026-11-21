@@ -377,5 +377,16 @@
   "workspace.manageTitle": "ワークスペース管理",
   "workspace.empty": "ワークスペースなし",
   "workspace.current": "現在",
-  "workspace.nameRequired": "名前を入力してください"
+  "workspace.nameRequired": "名前を入力してください",
+  "calNoteTitle": "メモ",
+  "calNoteEmpty": "この日のメモはありません",
+  "calNotePlaceholder": "メモを追加…",
+  "calNotePastHint": "過去の日付にはメモを追加できません",
+  "calNoteAdded": "メモを追加しました",
+  "calNoteDeleted": "メモを削除しました",
+  "calNoteConfirmDelete": "このメモを削除しますか? {text}",
+  "noteCalendarTitle": "カレンダーメモ",
+  "noteCalendarHint": "カレンダーで管理",
+  "syncToggle": "デバイス間同期",
+  "syncHint": "有効にすると「後で読む」とカレンダーメモがブラウザーアカウント経由で同期されます。無効にしてもクラウド上のデータは削除されません。"
 }

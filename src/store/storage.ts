@@ -1,4 +1,4 @@
-import type { AppData, NavGroup, NoteItem, QuickLink, QuickLinksMode, ReadLaterGroup, ReadLaterItem, ReadLaterData, SidebarWidgetId, Workspace, WorkspaceData } from '../types'
+import type { AppData, CalendarNote, NavGroup, NoteItem, QuickLink, QuickLinksMode, ReadLaterGroup, ReadLaterItem, ReadLaterData, SidebarWidgetId, Workspace, WorkspaceData } from '../types'
 import type { LocaleCode } from '../i18n'
 import { detectBrowserLocale } from '../i18n'
 
@@ -6,6 +6,7 @@ const DATA_KEY = 'lancer_data'
 const NOTES_KEY = 'lancer_notes'
 const QUICK_LINKS_KEY = 'lancer_quick_links'
 const READ_LATER_KEY = 'lancer_read_later'
+const CALENDAR_NOTES_KEY = 'lancer_calendar_notes'
 const WORKSPACES_KEY = 'lancer_workspaces'
 const CURRENT_WORKSPACE_KEY = 'lancer_current_workspace'
 const WORKSPACE_DATA_PREFIX = 'lancer_workspace_'
@@ -18,6 +19,7 @@ const DEFAULT_SETTINGS = {
   iconStyle: 'line' as const,
   language: 'auto' as const,
   openLinkIn: 'newTab' as const,
+  syncEnabled: false as const,
   clockVisible: true,
   clockFormat: 'auto' as const,
   // Simplified default: only clock and notes visible
@@ -222,6 +224,45 @@ function chromeSet(key: string, value: string): Promise<void> {
   return Promise.resolve()
 }
 
+// ── Cross-device sync opt-in ───────────────────────────────────────
+let syncListenerRegistered = false
+
+function readSyncEnabled(raw: string | null): boolean {
+  if (!raw) return false
+  try {
+    return (JSON.parse(raw) as Partial<AppData>).settings?.syncEnabled === true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Sync is opt-in and stored in local app settings (not synced itself).
+ * Turning it off keeps any cloud copy intact; turning it on re-merges it.
+ */
+export async function getSyncEnabled(): Promise<boolean> {
+  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged && !syncListenerRegistered) {
+    syncListenerRegistered = true
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== 'local' || !changes[DATA_KEY]) return
+      const change = changes[DATA_KEY] as { oldValue?: unknown; newValue?: unknown }
+      const before = readSyncEnabled(typeof change.oldValue === 'string' ? change.oldValue : null)
+      const after = readSyncEnabled(typeof change.newValue === 'string' ? change.newValue : null)
+      if (before !== after) {
+        // Drop cached cloud records so the next read re-fetches with the new setting.
+        rlSyncCache = null
+        calSyncCache = null
+      }
+    })
+  }
+  return readSyncEnabled(await chromeGet(DATA_KEY))
+}
+
+async function hasSync(): Promise<boolean> {
+  if (typeof chrome === 'undefined' || !chrome.storage?.sync) return false
+  return getSyncEnabled()
+}
+
 export async function isFirstRun(): Promise<boolean> {
   const raw = await chromeGet(FIRST_RUN_KEY)
   return raw !== 'done'
@@ -341,10 +382,6 @@ interface ReadLaterSyncRecord {
 
 let rlSyncCache: Map<string, ReadLaterSyncRecord> | null = null
 
-function hasSync(): boolean {
-  return typeof chrome !== 'undefined' && !!chrome.storage?.sync
-}
-
 function rlSignature(rec: ReadLaterSyncRecord): string {
   const { u: _u, d: _d, ...rest } = rec
   return JSON.stringify(rest)
@@ -398,7 +435,7 @@ function rlMerge(local: ReadLaterSyncRecord[], remote: ReadLaterSyncRecord[]): R
 async function ensureRlSyncCache(): Promise<Map<string, ReadLaterSyncRecord>> {
   if (rlSyncCache) return rlSyncCache
   const cache = new Map<string, ReadLaterSyncRecord>()
-  if (hasSync()) {
+  if (await hasSync()) {
     try {
       const raw = await chrome.storage.sync.get(null)
       for (const [key, value] of Object.entries(raw)) {
@@ -433,7 +470,7 @@ async function pushRlRecords(data: ReadLaterData, cache: Map<string, ReadLaterSy
     const rec = JSON.parse(value) as ReadLaterSyncRecord
     cache.set(rec.id, rec)
   }
-  if (hasSync() && Object.keys(writes).length > 0) {
+  if (await hasSync() && Object.keys(writes).length > 0) {
     try {
       await chrome.storage.sync.set(writes)
     } catch { /* quota or rate limit — local data is still saved */ }
@@ -484,7 +521,9 @@ export function subscribeReadLaterStorage(callback: () => void): () => void {
   if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) return () => { }
 
   const onLocal = (changes: Record<string, unknown>, areaName: string) => {
-    if (areaName === 'local' && (changes as Record<string, unknown>)[READ_LATER_KEY]) callback()
+    if (areaName !== 'local') return
+    if (changes[DATA_KEY]) rlSyncCache = null // settings may have toggled sync
+    if (changes[READ_LATER_KEY] || changes[DATA_KEY]) callback()
   }
 
   const onSync = async (changes: Record<string, { newValue?: unknown }>, areaName: string) => {
@@ -519,6 +558,158 @@ export function subscribeReadLaterStorage(callback: () => void): () => void {
     }
   }
 
+  chrome.storage.onChanged.addListener(onLocal)
+  chrome.storage.onChanged.addListener(onSync)
+  return () => {
+    chrome.storage.onChanged.removeListener(onLocal)
+    chrome.storage.onChanged.removeListener(onSync)
+  }
+}
+
+// ============ Calendar Notes ============
+
+const CAL_SYNC_PREFIX = 'caln_'
+
+interface CalendarSyncRecord extends CalendarNote {
+  u: number
+  d?: boolean
+}
+
+let calSyncCache: Map<string, CalendarSyncRecord> | null = null
+
+function calSignature(rec: CalendarSyncRecord): string {
+  const { u: _u, d: _d, ...rest } = rec
+  return JSON.stringify(rest)
+}
+
+function calLocalRecords(notes: CalendarNote[]): CalendarSyncRecord[] {
+  return notes.map(n => ({ ...n, u: 0 }))
+}
+
+function calMerge(local: CalendarSyncRecord[], remote: CalendarSyncRecord[]): CalendarSyncRecord[] {
+  const merged = new Map<string, CalendarSyncRecord>()
+  for (const rec of [...local, ...remote]) {
+    const prev = merged.get(rec.id)
+    if (!prev || rec.u > prev.u || (rec.u === prev.u && !!rec.d && !prev.d)) merged.set(rec.id, rec)
+  }
+  return [...merged.values()]
+}
+
+function calNotesFromRecords(records: CalendarSyncRecord[]): CalendarNote[] {
+  return records
+    .filter(r => !r.d)
+    .map(({ id, date, text, createdAt }) => ({ id, date, text, createdAt }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
+}
+
+async function ensureCalSyncCache(): Promise<Map<string, CalendarSyncRecord>> {
+  if (calSyncCache) return calSyncCache
+  const cache = new Map<string, CalendarSyncRecord>()
+  if (await hasSync()) {
+    try {
+      const raw = await chrome.storage.sync.get(null)
+      for (const [key, value] of Object.entries(raw)) {
+        if (!key.startsWith(CAL_SYNC_PREFIX) || typeof value !== 'string') continue
+        try {
+          const rec = JSON.parse(value) as CalendarSyncRecord
+          if (rec?.id && typeof rec.u === 'number') cache.set(rec.id, rec)
+        } catch { /* ignore malformed record */ }
+      }
+    } catch { /* sync unavailable — local-only mode */ }
+  }
+  calSyncCache = cache
+  return cache
+}
+
+async function pushCalRecords(notes: CalendarNote[], cache: Map<string, CalendarSyncRecord>): Promise<void> {
+  const now = Date.now()
+  const current = calLocalRecords(notes)
+  const currentIds = new Set(current.map(r => r.id))
+  const writes: Record<string, string> = {}
+  for (const [id, rec] of cache) {
+    if (!currentIds.has(id) && !rec.d) writes[CAL_SYNC_PREFIX + id] = JSON.stringify({ ...rec, d: true, u: now })
+  }
+  for (const rec of current) {
+    const prev = cache.get(rec.id)
+    rec.u = prev && !prev.d && calSignature(prev) === calSignature(rec) ? prev.u : now
+    writes[CAL_SYNC_PREFIX + rec.id] = JSON.stringify(rec)
+  }
+  for (const value of Object.values(writes)) {
+    const rec = JSON.parse(value) as CalendarSyncRecord
+    cache.set(rec.id, rec)
+  }
+  if (await hasSync() && Object.keys(writes).length > 0) {
+    try { await chrome.storage.sync.set(writes) } catch { /* quota — local data is still saved */ }
+  }
+}
+
+function parseLocalCalendarNotes(raw: string | null): CalendarNote[] {
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw) as CalendarNote[]
+    return Array.isArray(parsed)
+      ? parsed.filter(n => n && typeof n.id === 'string' && typeof n.date === 'string' && typeof n.text === 'string')
+      : []
+  } catch {
+    return []
+  }
+}
+
+export async function getCalendarNotes(): Promise<CalendarNote[]> {
+  const local = parseLocalCalendarNotes(await chromeGet(CALENDAR_NOTES_KEY))
+  const cache = await ensureCalSyncCache()
+  const firstLoad = cache.size === 0
+  const localRecords = calLocalRecords(local).map(rec => {
+    const cached = cache.get(rec.id)
+    return cached && !cached.d && calSignature(cached) === calSignature(rec) ? { ...rec, u: cached.u } : rec
+  })
+  const data = calNotesFromRecords(calMerge(localRecords, [...cache.values()]))
+  if (firstLoad && data.length > 0 && await hasSync()) await pushCalRecords(data, cache)
+  if (JSON.stringify(data) !== JSON.stringify(local)) await chromeSet(CALENDAR_NOTES_KEY, JSON.stringify(data))
+  return data
+}
+
+export async function saveCalendarNotes(notes: CalendarNote[]): Promise<void> {
+  const cache = await ensureCalSyncCache()
+  const sorted = [...notes].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
+  await pushCalRecords(sorted, cache)
+  await chromeSet(CALENDAR_NOTES_KEY, JSON.stringify(sorted))
+}
+
+export function subscribeCalendarNotes(callback: () => void): () => void {
+  if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) return () => { }
+  const onLocal = (changes: Record<string, unknown>, areaName: string) => {
+    if (areaName !== 'local') return
+    if (changes[DATA_KEY]) calSyncCache = null // settings may have toggled sync
+    if (changes[CALENDAR_NOTES_KEY] || changes[DATA_KEY]) callback()
+  }
+  const onSync = async (changes: Record<string, { newValue?: unknown }>, areaName: string) => {
+    if (areaName !== 'sync' || !(await getSyncEnabled())) return
+    const cache = await ensureCalSyncCache()
+    let touched = false
+    for (const [key, change] of Object.entries(changes)) {
+      if (!key.startsWith(CAL_SYNC_PREFIX)) continue
+      touched = true
+      if (typeof change.newValue === 'string') {
+        try {
+          const rec = JSON.parse(change.newValue) as CalendarSyncRecord
+          if (rec?.id) cache.set(rec.id, rec)
+        } catch { /* ignore malformed record */ }
+      } else {
+        const id = key.slice(CAL_SYNC_PREFIX.length)
+        const prev = cache.get(id)
+        if (prev) cache.set(id, { ...prev, d: true, u: Date.now() })
+      }
+    }
+    if (!touched) return
+    const local = parseLocalCalendarNotes(await chromeGet(CALENDAR_NOTES_KEY))
+    const localRecords = calLocalRecords(local).map(rec => {
+      const cached = cache.get(rec.id)
+      return cached && !cached.d && calSignature(cached) === calSignature(rec) ? { ...rec, u: cached.u } : rec
+    })
+    const merged = calNotesFromRecords(calMerge(localRecords, [...cache.values()]))
+    if (JSON.stringify(merged) !== JSON.stringify(local)) await chromeSet(CALENDAR_NOTES_KEY, JSON.stringify(merged))
+  }
   chrome.storage.onChanged.addListener(onLocal)
   chrome.storage.onChanged.addListener(onSync)
   return () => {
