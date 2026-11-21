@@ -937,6 +937,28 @@ function reminderKey(noteId: string, date: string): string {
   return `${noteId}:${date}`
 }
 
+let badgeCount = 0
+
+/** Scatter a few ash-like specks outward from the badge as it clears. */
+function scatterBadgeAsh(badge: HTMLElement): void {
+  const rect = badge.getBoundingClientRect()
+  const cx = rect.left + rect.width / 2
+  const cy = rect.top + rect.height / 2
+  for (let i = 0; i < 12; i++) {
+    const speck = document.createElement('span')
+    speck.className = 'cal-badge-ash'
+    const angle = (i / 12) * Math.PI * 2 + Math.random() * 0.5
+    const dist = 14 + Math.random() * 22
+    speck.style.left = `${cx}px`
+    speck.style.top = `${cy}px`
+    speck.style.setProperty('--ash-x', `${Math.cos(angle) * dist}px`)
+    speck.style.setProperty('--ash-y', `${Math.sin(angle) * dist}px`)
+    speck.style.setProperty('--ash-delay', `${Math.random() * 90}ms`)
+    document.body.appendChild(speck)
+    speck.addEventListener('animationend', () => speck.remove())
+  }
+}
+
 /** Count upcoming reminders the user hasn't acknowledged by opening the calendar. */
 function updateCalendarBadge(): void {
   const anchor = document.getElementById('dateMini')
@@ -952,6 +974,8 @@ function updateCalendarBadge(): void {
     const seenSet = new Set(seen)
     const count = upcomingNotes(notes, 7)
       .filter(o => !seenSet.has(reminderKey(o.note.id, o.date))).length
+    if (count === 0 && badgeCount > 0) scatterBadgeAsh(badge!)
+    badgeCount = count
     badge!.textContent = String(count)
     badge!.classList.toggle('is-hidden', count === 0)
   })
