@@ -7,6 +7,7 @@ const NOTES_KEY = 'lancer_notes'
 const QUICK_LINKS_KEY = 'lancer_quick_links'
 const READ_LATER_KEY = 'lancer_read_later'
 const CALENDAR_NOTES_KEY = 'lancer_calendar_notes'
+const CAL_BADGE_SEEN_KEY = 'lancer_cal_badge_seen'
 const WORKSPACES_KEY = 'lancer_workspaces'
 const CURRENT_WORKSPACE_KEY = 'lancer_current_workspace'
 const WORKSPACE_DATA_PREFIX = 'lancer_workspace_'
@@ -760,6 +761,25 @@ export async function clearSyncedCloudData(): Promise<void> {
     const keys = Object.keys(raw).filter(k => k.startsWith(RL_SYNC_PREFIX) || k.startsWith(CAL_SYNC_PREFIX))
     if (keys.length > 0) await chrome.storage.sync.remove(keys)
   } catch { /* sync unavailable — nothing to clear */ }
+}
+
+/**
+ * Keys of reminder occurrences the user has already seen (`id:occurrence`).
+ * Only current-window keys are kept, so the list never grows unbounded.
+ */
+export async function getSeenReminders(): Promise<string[]> {
+  const raw = await chromeGet(CAL_BADGE_SEEN_KEY)
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+export async function saveSeenReminders(keys: string[]): Promise<void> {
+  await chromeSet(CAL_BADGE_SEEN_KEY, JSON.stringify(keys))
 }
 
 export function subscribeCalendarNotes(callback: () => void): () => void {

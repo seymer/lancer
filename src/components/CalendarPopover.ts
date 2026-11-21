@@ -9,6 +9,8 @@ import { upcomingNotes } from '../utils/reminders'
 export interface CalendarPopoverOptions {
   confirm: (opts: { title: string; message: string; confirmText: string; cancelText: string; danger?: boolean }) => Promise<boolean>
   onToast?: (msg: string) => void
+  /** Fired when the popover becomes visible, so the host can acknowledge reminders. */
+  onOpen?: () => void
 }
 
 function toDateStr(d: Date): string {
@@ -311,6 +313,7 @@ export class CalendarPopover {
       this.el.style.top = `${rect.bottom + 8}px`
       this.el.style.right = `${window.innerWidth - rect.right}px`
       this.el.classList.add('visible')
+      this.options?.onOpen?.()
     }
   }
 
@@ -329,6 +332,7 @@ export class CalendarPopover {
     this.el.style.top = `${rect.bottom + 8}px`
     this.el.style.right = `${window.innerWidth - rect.right}px`
     this.el.classList.add('visible')
+    this.options?.onOpen?.()
 
     this.onClickOutside = (e: MouseEvent) => {
       const target = e.target as Element

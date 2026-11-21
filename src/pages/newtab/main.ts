@@ -1,5 +1,5 @@
 import '../../styles/remixicon.css'
-import { loadData, saveData, getPresetGroups, genId, getWorkspaces, saveWorkspaces, getCurrentWorkspaceId, setCurrentWorkspaceId, loadWorkspaceData, saveWorkspaceData, deleteWorkspaceData, migrateToWorkspaces, isFirstRun, markFirstRunComplete, getCalendarNotes, subscribeCalendarNotes } from '../../store/storage'
+import { loadData, saveData, getPresetGroups, genId, getWorkspaces, saveWorkspaces, getCurrentWorkspaceId, setCurrentWorkspaceId, loadWorkspaceData, saveWorkspaceData, deleteWorkspaceData, migrateToWorkspaces, isFirstRun, markFirstRunComplete, getCalendarNotes, subscribeCalendarNotes, getSeenReminders, saveSeenReminders } from '../../store/storage'
 import { upcomingNotes } from '../../utils/reminders'
 import { escAttr, escHtml } from '../../utils/escHtml'
 import { initLocale, t, getLocale, resolveLocale } from '../../i18n'
@@ -103,6 +103,7 @@ async function init(): Promise<void> {
   const calendarPopover = new CalendarPopover({
     confirm: opts => confirmModal.open(opts),
     onToast: showToast,
+    onOpen: markUpcomingSeen,
   })
   document.getElementById('dateMini')!.addEventListener('click', () => {
     calendarPopover.toggle(document.getElementById('dateMini')!)
@@ -931,6 +932,12 @@ function updateDateMini(): void {
   wrap.setAttribute('title', str)
 }
 
+/** Stable key for a reminder occurrence: same note on a new recurrence is new. */
+function reminderKey(noteId: string, date: string): string {
+  return `${noteId}:${date}`
+}
+
+/** Count upcoming reminders the user hasn't acknowledged by opening the calendar. */
 function updateCalendarBadge(): void {
   const anchor = document.getElementById('dateMini')
   if (!anchor) return
@@ -941,10 +948,21 @@ function updateCalendarBadge(): void {
     badge.className = 'cal-badge'
     anchor.appendChild(badge)
   }
-  void getCalendarNotes().then(notes => {
-    const count = upcomingNotes(notes, 7).length
+  void Promise.all([getCalendarNotes(), getSeenReminders()]).then(([notes, seen]) => {
+    const seenSet = new Set(seen)
+    const count = upcomingNotes(notes, 7)
+      .filter(o => !seenSet.has(reminderKey(o.note.id, o.date))).length
     badge!.textContent = String(count)
     badge!.hidden = count === 0
+  })
+}
+
+/** Called when the calendar popover opens — mark all currently upcoming as seen. */
+function markUpcomingSeen(): void {
+  void getCalendarNotes().then(async notes => {
+    const keys = upcomingNotes(notes, 7).map(o => reminderKey(o.note.id, o.date))
+    await saveSeenReminders(keys)
+    updateCalendarBadge()
   })
 }
 
