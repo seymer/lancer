@@ -350,24 +350,6 @@ function mergeGroupsByName(current: ReadLaterGroup[], incoming: ReadLaterGroup[]
   return result
 }
 
-/** Legacy v1 backup: appData only (current workspace groups + settings). */
-async function importLegacyBackup(imported: Partial<AppData>, mode: 'overwrite' | 'merge', deps: DataIODeps): Promise<void> {
-  if (!Array.isArray(imported.groups)) throw new Error('Invalid format')
-  const appData = deps.getAppData()
-  let newData: AppData
-  if (mode === 'overwrite') {
-    newData = {
-      version: imported.version ?? appData.version,
-      settings: sanitizeSettings(imported.settings ?? {}, appData.settings),
-      groups: imported.groups.map((g, i) => sanitizeGroup(g, i)),
-    }
-  } else {
-    newData = { ...appData, groups: mergeGroups(appData.groups, imported.groups.map((g, i) => sanitizeGroup(g, i))) }
-  }
-  deps.setAppData(newData)
-  await deps.saveCurrentWorkspace()
-}
-
 export async function importData(deps: DataIODeps): Promise<void> {
   const mode = await deps.importModeModal.open()
   if (mode === null) return
@@ -385,13 +367,9 @@ export async function importData(deps: DataIODeps): Promise<void> {
       return
     }
     try {
-      const imported = JSON.parse(text)
-      if (!imported || typeof imported !== 'object') throw new Error('Invalid format')
-      if (imported.version === 2) {
-        await importFullBackup(imported as BackupV2, mode, deps)
-      } else {
-        await importLegacyBackup(imported as Partial<AppData>, mode, deps)
-      }
+      const imported = JSON.parse(text) as BackupV2
+      if (imported.version !== 2) throw new Error('Invalid backup version')
+      await importFullBackup(imported, mode, deps)
       deps.onDataChanged()
       deps.showToast(t('toastImported'))
     } catch {

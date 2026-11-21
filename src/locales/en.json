@@ -57,7 +57,7 @@
   "preview": "Preview",
   "searchEngine": "Search engine",
   "dataMgmt": "Data management",
-  "backupHint": "Export creates a full backup of all workspaces, navigation, notes, read-later links and calendar notes. Import restores everything and accepts older backups.",
+  "backupHint": "Export creates a full backup of all workspaces, navigation, notes, read-later links and calendar notes. Import restores everything.",
   "exportData": "Export",
   "importDataBtn": "Import",
   "dataExport": "Export",

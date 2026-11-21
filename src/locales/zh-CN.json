@@ -57,7 +57,7 @@
   "preview": "预览",
   "searchEngine": "搜索引擎",
   "dataMgmt": "数据管理",
-  "backupHint": "导出会完整备份所有工作区、导航、笔记、稍后阅读和日历备注。导入会恢复全部内容,也兼容旧版备份。",
+  "backupHint": "导出会完整备份所有工作区、导航、笔记、稍后阅读和日历备注。导入会恢复全部内容。",
   "exportData": "导出",
   "importDataBtn": "导入",
   "dataExport": "导出",
