@@ -1090,7 +1090,7 @@ export class ReadLaterWidget {
           <textarea class="form-input read-later-import-code" id="rlImportCode" placeholder="${t('readLaterImportPlaceholder')}" spellcheck="false"></textarea>
         </div>
         <p class="read-later-import-status" id="rlImportStatus">${t('readLaterImportInvalid')}</p>
-        <details class="read-later-import-links" id="rlImportDetails" open hidden>
+        <details class="read-later-import-links" id="rlImportDetails" hidden>
           <summary class="read-later-import-links-head" id="rlImportListLabel"></summary>
           <div class="read-later-import-tools">
             <button type="button" class="read-later-import-tool" id="rlImportAll">${t('readLaterSelectAll')}</button>
