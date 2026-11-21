@@ -198,6 +198,7 @@ export class SettingsPanel {
           <div class="toggle ${this.settings.notificationsEnabled ? 'on' : ''}" id="notificationsToggle" role="switch" aria-checked="${this.settings.notificationsEnabled}" aria-labelledby="notificationsToggleLabel" tabindex="0"></div>
         </div>
         <p class="settings-hint">${t('notificationsHint')}</p>
+        <p class="settings-hint">${t('backupHint')}</p>
         <div class="action-row action-row--data">
           <button class="action-btn" id="exportBtn"><i class="ri-upload-2-line" aria-hidden="true"></i>${t('dataExport')}</button>
           <button class="action-btn" id="importBtn"><i class="ri-download-2-line" aria-hidden="true"></i>${t('dataImport')}</button>

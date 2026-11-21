@@ -987,7 +987,7 @@ function dataIODeps() {
     setAppData: (d: AppData) => { appData = d },
     importModeModal,
     showToast,
-    onDataChanged: () => { renderGroups(); applyTheme(); settingsPanel.refresh(appData.settings) },
+    onDataChanged: () => { renderGroups(); applyTheme(); settingsPanel.refresh(appData.settings); void mountSidebarWidgets() },
     saveCurrentWorkspace,
   }
 }

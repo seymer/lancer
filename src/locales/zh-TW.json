@@ -57,6 +57,7 @@
   "preview": "預覽",
   "searchEngine": "搜尋引擎",
   "dataMgmt": "資料管理",
+  "backupHint": "匯出會完整備份所有工作區、導覽、筆記、稍後閱讀與日曆備註。匯入會還原全部內容,也相容舊版備份。",
   "exportData": "匯出",
   "importDataBtn": "匯入",
   "dataExport": "匯出",
