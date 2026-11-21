@@ -62,6 +62,7 @@ export class ReadLaterWidget {
         <button type="button" class="widget-action" id="rlAddAll">${t('readLaterAddAll')}</button>
         <button type="button" class="widget-action" id="rlSelectSome">${t('readLaterSelectSome')}</button>
         <button type="button" class="widget-action" id="rlRestoreAll">${t('readLaterRestoreAll')}</button>
+        <button type="button" class="widget-action" id="rlDedupe" title="${t('readLaterDedupeHint')}">${t('readLaterDedupe')}</button>
       </div>
       <div class="read-later-list" id="rlList"></div>
     `
@@ -69,6 +70,7 @@ export class ReadLaterWidget {
     el.querySelector('#rlRestoreAll')!.addEventListener('click', () => this.restoreAll())
     el.querySelector('#rlSelectSome')!.addEventListener('click', () => this.openSelectTabs())
     el.querySelector('#rlClearAll')!.addEventListener('click', () => this.clearAll())
+    el.querySelector('#rlDedupe')!.addEventListener('click', () => { void this.dedupeAll() })
     el.querySelector('#rlShareAll')!.addEventListener('click', () => this.share(
       [
         ...this.data.ungrouped.map(x => ({ url: x.url, title: x.title })),
@@ -1253,6 +1255,39 @@ export class ReadLaterWidget {
     this.data.groups = this.data.groups.filter((g) => g.id !== groupId)
     await this.persist()
     this.options.onToast?.(t('toastGroupDeleted', { name: label }))
+  }
+
+  private async dedupeAll(): Promise<void> {
+    const seen = new Set<string>()
+    let removed = 0
+
+    const filterItems = <T extends { id: string; url: string }>(items: T[]): T[] =>
+      items.filter(item => {
+        if (seen.has(item.url)) { removed++; return false }
+        seen.add(item.url)
+        return true
+      })
+
+    const newData: ReadLaterData = {
+      ungrouped: filterItems(this.data.ungrouped),
+      groups: this.data.groups.map(g => ({ ...g, items: filterItems(g.items) })),
+    }
+
+    if (removed === 0) {
+      this.options.onToast?.(t('readLaterDedupeNone'))
+      return
+    }
+    const ok = await this.options.confirm({
+      title: t('readLaterDedupe'),
+      message: t('readLaterDedupeConfirm', { count: String(removed) }),
+      confirmText: t('readLaterDedupe'),
+      cancelText: t('cancel'),
+      danger: true,
+    })
+    if (!ok) return
+    this.data = newData
+    await this.persist()
+    this.options.onToast?.(t('readLaterDedupeDone', { count: String(removed) }))
   }
 
   private async clearAll(): Promise<void> {

@@ -270,22 +270,29 @@ async function saveCurrent() {
   if (!tab?.id || !tab.url || isBlockedUrl(tab.url)) return
 
   const data = await getReadLaterData()
-  const item: ReadLaterItem = {
-    id: genId(),
-    url: tab.url,
-    title: tab.title || tab.url,
-    addedAt: Date.now(),
-  }
-  data.ungrouped.push(item)
-  await saveReadLaterData(data)
+  const alreadySaved = data.ungrouped.some(x => x.url === tab.url)
+    || data.groups.some(g => g.items.some(x => x.url === tab.url))
 
   btnCurrent?.classList.add('is-success')
   const icon = btnCurrent?.querySelector('i')
   if (icon) icon.className = 'ri-check-line'
-  if (lblCurrent) lblCurrent.textContent = t('popupSaved')
+
+  if (!alreadySaved) {
+    const item: ReadLaterItem = {
+      id: genId(),
+      url: tab.url,
+      title: tab.title || tab.url,
+      addedAt: Date.now(),
+    }
+    data.ungrouped.push(item)
+    await saveReadLaterData(data)
+  }
+
+  if (lblCurrent) lblCurrent.textContent = t(alreadySaved ? 'popupAlreadySaved' : 'popupSaved')
   if (lblCurrentSub) lblCurrentSub.textContent = ''
 
-  await retryTabOperation(() => chrome.tabs.remove(tab.id!))
+  // A duplicate is not saved, so keep the tab open rather than closing it.
+  if (!alreadySaved) await retryTabOperation(() => chrome.tabs.remove(tab.id!))
   setTimeout(() => window.close(), 350)
 }
 
