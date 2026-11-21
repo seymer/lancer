@@ -1142,9 +1142,15 @@ export class ReadLaterWidget {
         cb.checked = checked.has(i)
         const text = document.createElement('span')
         text.className = 'read-later-import-item-text'
-        const title = document.createElement('span')
+        const title = document.createElement('button')
+        title.type = 'button'
         title.className = 'read-later-import-item-title'
         title.textContent = item.title
+        title.addEventListener('click', (e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          this.openUrl(item.url)
+        })
         const url = document.createElement('span')
         url.className = 'read-later-import-item-url'
         url.textContent = item.url
