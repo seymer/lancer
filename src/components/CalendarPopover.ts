@@ -26,7 +26,7 @@ export class CalendarPopover {
   private holidays: [string, string][] = []
   private notes: CalendarNote[] = []
   private selectedDate = toDateStr(new Date())
-  private expandedNoteId: string | null = null
+  private noteSettingsOverlay: HTMLElement | null = null
   private options: CalendarPopoverOptions | null = null
   private onClickOutside: ((e: MouseEvent) => void) | null = null
   private unsubscribeStorage: () => void = () => { }
@@ -140,30 +140,7 @@ export class CalendarPopover {
       btn.addEventListener('click', () => { void this.deleteNote(btn.dataset.id!) })
     })
     this.el.querySelectorAll<HTMLElement>('.cal-note-remind-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        this.expandedNoteId = this.expandedNoteId === btn.dataset.id ? null : btn.dataset.id!
-        this.render()
-      })
-    })
-    this.el.querySelectorAll<HTMLSelectElement>('.cal-note-remind-select').forEach(sel => {
-      sel.addEventListener('change', () => {
-        const note = this.notes.find(n => n.id === sel.dataset.id)
-        if (!note) return
-        const value = sel.value
-        note.remindDays = value === '' ? [] : [Number(value)]
-        void saveCalendarNotes(this.notes)
-        this.render()
-      })
-    })
-    this.el.querySelectorAll<HTMLInputElement>('.cal-note-recurring').forEach(cb => {
-      cb.addEventListener('change', () => {
-        const note = this.notes.find(n => n.id === cb.dataset.id)
-        if (!note) return
-        if (cb.checked) note.recurring = 'yearly'
-        else delete note.recurring
-        void saveCalendarNotes(this.notes)
-        this.render()
-      })
+      btn.addEventListener('click', () => this.openNoteSettings(btn.dataset.id!))
     })
     this.el.querySelectorAll<HTMLElement>('.cal-upcoming-item').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -184,31 +161,12 @@ export class CalendarPopover {
     const canAdd = this.canAdd(selected)
 
     const items = notes.length
-      ? notes.map(note => {
-        const expanded = this.expandedNoteId === note.id
-        const selected = note.remindDays?.[0]
-        const options = [
-          `<option value="" ${selected === undefined ? 'selected' : ''}>${t('calNoteRemindNone')}</option>`,
-          `<option value="0" ${selected === 0 ? 'selected' : ''}>${t('calNoteRemindToday')}</option>`,
-          ...[1, 3, 7].map(n => `<option value="${n}" ${selected === n ? 'selected' : ''}>${t('calNoteRemindDays', { count: String(n) })}</option>`),
-        ].join('')
-        const config = expanded ? `
-          <div class="cal-note-config">
-            <label class="cal-note-config-row"><span>${t('calNoteRemind')}</span>
-              <select class="cal-note-remind-select" data-id="${escAttr(note.id)}">${options}</select>
-            </label>
-            <label class="cal-note-config-row">
-              <input type="checkbox" class="cal-note-recurring" data-id="${escAttr(note.id)}" ${note.recurring === 'yearly' ? 'checked' : ''}>
-              <span>${t('calNoteRecurring')}</span>
-            </label>
-          </div>` : ''
-        return `
-          <div class="cal-note-item">
-            <span class="cal-note-text">${escHtml(note.text)}</span>
-            <span class="cal-note-remind-btn ${note.remindDays?.length ? 'is-active' : ''}" data-id="${escAttr(note.id)}" role="button" tabindex="0" title="${t('calNoteRemindSettings')}"><i class="ri-alarm-line" aria-hidden="true"></i></span>
-            <span class="cal-note-del" data-id="${escAttr(note.id)}" role="button" tabindex="0" title="${t('delete')}"><i class="ri-close-line" aria-hidden="true"></i></span>
-          </div>${config}`
-      }).join('')
+      ? notes.map(note => `
+        <div class="cal-note-item">
+          <span class="cal-note-text">${escHtml(note.text)}</span>
+          <span class="cal-note-remind-btn ${note.remindDays?.length ? 'is-active' : ''}" data-id="${escAttr(note.id)}" role="button" tabindex="0" title="${t('calNoteRemindSettings')}"><i class="ri-alarm-line" aria-hidden="true"></i></span>
+          <span class="cal-note-del" data-id="${escAttr(note.id)}" role="button" tabindex="0" title="${t('delete')}"><i class="ri-close-line" aria-hidden="true"></i></span>
+        </div>`).join('')
       : `<p class="cal-note-empty">${t('calNoteEmpty')}</p>`
 
     const input = canAdd
@@ -225,6 +183,65 @@ export class CalendarPopover {
         ${input}
       </div>
     `
+  }
+
+  private openNoteSettings(id: string): void {
+    const note = this.notes.find(n => n.id === id)
+    if (!note) return
+    this.closeNoteSettings()
+    const remindOptions = [
+      `<option value="">${t('calNoteRemindNone')}</option>`,
+      `<option value="0">${t('calNoteRemindToday')}</option>`,
+      ...[1, 3, 7].map(n => `<option value="${n}">${t('calNoteRemindDays', { count: String(n) })}</option>`),
+    ].join('')
+    const overlay = document.createElement('div')
+    overlay.className = 'read-later-select-overlay'
+    overlay.innerHTML = `
+      <div class="read-later-select-modal">
+        <div class="read-later-select-head">
+          <span>${t('calNoteRemindSettings')}</span>
+          <button type="button" class="read-later-select-close" id="calNoteSetClose"><i class="ri-close-line"></i></button>
+        </div>
+        <p class="read-later-addall-msg">${escHtml(note.text)}</p>
+        <div class="read-later-select-group-name">
+          <label class="read-later-select-label" for="calNoteSetRemind">${t('calNoteRemind')}</label>
+          <select class="form-input" id="calNoteSetRemind">${remindOptions}</select>
+        </div>
+        <div class="read-later-select-group-name">
+          <label class="read-later-select-label" for="calNoteSetRepeat">${t('calNoteRepeat')}</label>
+          <select class="form-input" id="calNoteSetRepeat">
+            <option value="">${t('calNoteRepeatNone')}</option>
+            <option value="yearly">${t('calNoteRecurring')}</option>
+          </select>
+        </div>
+        <div class="read-later-select-footer">
+          <button type="button" class="btn-cancel" id="calNoteSetCancel">${t('cancel')}</button>
+          <button type="button" class="btn-primary" id="calNoteSetSave">${t('save')}</button>
+        </div>
+      </div>
+    `
+    overlay.querySelector<HTMLSelectElement>('#calNoteSetRemind')!.value = note.remindDays?.length ? String(note.remindDays[0]) : ''
+    overlay.querySelector<HTMLSelectElement>('#calNoteSetRepeat')!.value = note.recurring === 'yearly' ? 'yearly' : ''
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) this.closeNoteSettings() })
+    overlay.querySelector('#calNoteSetClose')!.addEventListener('click', () => this.closeNoteSettings())
+    overlay.querySelector('#calNoteSetCancel')!.addEventListener('click', () => this.closeNoteSettings())
+    overlay.querySelector('#calNoteSetSave')!.addEventListener('click', () => {
+      const remind = overlay.querySelector<HTMLSelectElement>('#calNoteSetRemind')!.value
+      const repeat = overlay.querySelector<HTMLSelectElement>('#calNoteSetRepeat')!.value
+      note.remindDays = remind === '' ? [] : [Number(remind)]
+      if (repeat === 'yearly') note.recurring = 'yearly'
+      else delete note.recurring
+      void saveCalendarNotes(this.notes)
+      this.closeNoteSettings()
+      this.render()
+    })
+    document.body.appendChild(overlay)
+    this.noteSettingsOverlay = overlay
+  }
+
+  private closeNoteSettings(): void {
+    this.noteSettingsOverlay?.remove()
+    this.noteSettingsOverlay = null
   }
 
   private renderUpcomingSection(): string {
@@ -322,6 +339,7 @@ export class CalendarPopover {
   }
 
   destroy(): void {
+    this.closeNoteSettings()
     this.close()
     this.unsubscribeStorage()
   }

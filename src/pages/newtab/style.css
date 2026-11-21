@@ -640,33 +640,6 @@ body {
 .cal-note-remind-btn:hover {
   color: var(--accent);
 }
-.cal-note-config {
-  padding: 4px 8px 8px;
-  margin: -2px 0 6px;
-  background: var(--bg2);
-  border-radius: 6px;
-}
-.cal-note-config-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 3px 0;
-  font-size: 11px;
-  color: var(--text2);
-}
-.cal-note-config-row select {
-  background: var(--bg3);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  font-size: 11px;
-  padding: 3px 6px;
-}
-.cal-note-config-row input[type="checkbox"] {
-  margin: 0;
-  accent-color: var(--accent);
-}
 
 .cal-upcoming {
   margin-top: 12px;
