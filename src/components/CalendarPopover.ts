@@ -154,8 +154,11 @@ export class CalendarPopover {
     if (editing) {
       const remindSel = this.el.querySelector<HTMLSelectElement>('#calNoteEditRemind')
       const repeatSel = this.el.querySelector<HTMLSelectElement>('#calNoteEditRepeat')
-      if (remindSel) remindSel.value = editing.remindDays?.length ? String(editing.remindDays[0]) : ''
-      if (repeatSel) repeatSel.value = editing.recurring === 'yearly' ? 'yearly' : ''
+      if (remindSel) {
+        const days = editing.remindDays ?? []
+        remindSel.value = days.length === 0 ? '' : String(Math.max(...days))
+      }
+      if (repeatSel) repeatSel.value = editing.recurring ?? ''
     }
     this.el.querySelectorAll<HTMLElement>('.cal-upcoming-item').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -203,21 +206,22 @@ export class CalendarPopover {
   }
 
   private renderNoteEdit(): string {
-    const remindOptions = [
+    const schemeOptions = [
       `<option value="">${t('calNoteRemindNone')}</option>`,
       `<option value="0">${t('calNoteRemindToday')}</option>`,
-      ...[1, 3, 7].map(n => `<option value="${n}">${t('calNoteRemindDays', { count: String(n) })}</option>`),
+      ...[1, 3, 7].map(n => `<option value="${n}">${t('calNoteRemindLeadAndDay', { count: String(n) })}</option>`),
+    ].join('')
+    const repeatOptions = [
+      `<option value="">${t('calNoteRepeatNone')}</option>`,
+      `<option value="weekly">${t('calNoteRepeatWeekly')}</option>`,
+      `<option value="monthly">${t('calNoteRepeatMonthly')}</option>`,
+      `<option value="yearly">${t('calNoteRecurring')}</option>`,
     ].join('')
     return `
       <div class="cal-note-edit">
         <div class="cal-note-edit-row">
-          <label><span>${t('calNoteRemind')}</span><select id="calNoteEditRemind">${remindOptions}</select></label>
-          <label><span>${t('calNoteRepeat')}</span>
-            <select id="calNoteEditRepeat">
-              <option value="">${t('calNoteRepeatNone')}</option>
-              <option value="yearly">${t('calNoteRecurring')}</option>
-            </select>
-          </label>
+          <label><span>${t('calNoteRemind')}</span><select id="calNoteEditRemind">${schemeOptions}</select></label>
+          <label><span>${t('calNoteRepeat')}</span><select id="calNoteEditRepeat">${repeatOptions}</select></label>
         </div>
         <div class="cal-note-edit-actions">
           <button type="button" class="cal-note-edit-btn" id="calNoteEditCancel">${t('cancel')}</button>
@@ -229,10 +233,10 @@ export class CalendarPopover {
   private saveNoteEdit(): void {
     const note = this.notes.find(n => n.id === this.editingNoteId)
     if (!note) return
-    const remind = this.el.querySelector<HTMLSelectElement>('#calNoteEditRemind')?.value ?? ''
+    const scheme = this.el.querySelector<HTMLSelectElement>('#calNoteEditRemind')?.value ?? ''
     const repeat = this.el.querySelector<HTMLSelectElement>('#calNoteEditRepeat')?.value ?? ''
-    note.remindDays = remind === '' ? [] : [Number(remind)]
-    if (repeat === 'yearly') note.recurring = 'yearly'
+    note.remindDays = scheme === '' ? [] : scheme === '0' ? [0] : [Number(scheme), 0]
+    if (repeat === 'weekly' || repeat === 'monthly' || repeat === 'yearly') note.recurring = repeat
     else delete note.recurring
     this.editingNoteId = null
     void saveCalendarNotes(this.notes)
@@ -257,7 +261,7 @@ export class CalendarPopover {
     const input = this.el.querySelector<HTMLTextAreaElement>('#calNoteInput')
     const text = (input?.value ?? '').trim()
     if (!text || !this.canAdd(this.selectedDate)) return
-    this.notes.push({ id: genId(), date: this.selectedDate, text: text.slice(0, MAX_NOTE_LENGTH), createdAt: Date.now(), remindDays: [0] })
+    this.notes.push({ id: genId(), date: this.selectedDate, text: text.slice(0, MAX_NOTE_LENGTH), createdAt: Date.now(), remindDays: [1, 0] })
     await saveCalendarNotes(this.notes)
     this.render()
     this.options?.onToast?.(t('calNoteAdded'))

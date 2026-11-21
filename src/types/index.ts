@@ -121,8 +121,8 @@ export interface CalendarNote {
   createdAt: number
   /** Days before the date to remind: 0 = on the day. Empty = no reminders. */
   remindDays?: number[]
-  /** Birthdays/anniversaries repeat every year. */
-  recurring?: 'yearly'
+  /** Repeats on the same weekday / day-of-month / month-day. */
+  recurring?: 'weekly' | 'monthly' | 'yearly'
 }
 
 export interface QuickLink {

@@ -599,7 +599,14 @@ function calMerge(local: CalendarSyncRecord[], remote: CalendarSyncRecord[]): Ca
 function calNotesFromRecords(records: CalendarSyncRecord[]): CalendarNote[] {
   return records
     .filter(r => !r.d)
-    .map(({ id, date, text, createdAt }) => ({ id, date, text, createdAt }))
+    .map(r => ({
+      id: r.id,
+      date: r.date,
+      text: r.text,
+      createdAt: r.createdAt,
+      ...(r.remindDays ? { remindDays: r.remindDays } : {}),
+      ...(r.recurring ? { recurring: r.recurring } : {}),
+    }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
 }
 
@@ -656,7 +663,9 @@ function parseLocalCalendarNotes(raw: string | null): CalendarNote[] {
           remindDays: Array.isArray(n.remindDays)
             ? n.remindDays.filter(d => Number.isInteger(d) && d >= 0 && d <= 365).slice(0, 8)
             : undefined,
-          recurring: n.recurring === 'yearly' ? 'yearly' as const : undefined,
+          recurring: n.recurring === 'weekly' || n.recurring === 'monthly' || n.recurring === 'yearly'
+            ? n.recurring
+            : undefined,
         }))
       : []
   } catch {

@@ -35,16 +35,39 @@ function startOfToday(now: Date): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate())
 }
 
-/** Next occurrence of a note at or after today (handles yearly recurrence). */
+function daysInMonth(year: number, monthIndex: number): number {
+  return new Date(year, monthIndex + 1, 0).getDate()
+}
+
+/** Next occurrence of a note at or after today, including recurrence. */
 export function nextOccurrence(note: CalendarNote, now: Date = new Date()): string | null {
   const today = startOfToday(now)
-  if (note.recurring !== 'yearly') {
-    return note.date >= toDateStr(today) ? note.date : null
+  const [oy, om, od] = note.date.split('-').map(Number)
+  const original = new Date(oy, om - 1, od)
+
+  if (!note.recurring) {
+    return original >= today ? toDateStr(original) : null
   }
-  const [, mm, dd] = note.date.split('-').map(Number)
-  const thisYear = new Date(today.getFullYear(), mm - 1, dd)
-  const next = thisYear >= today ? thisYear : new Date(today.getFullYear() + 1, mm - 1, dd)
-  return toDateStr(next)
+
+  let candidate: Date | null = null
+  if (note.recurring === 'weekly') {
+    const delta = (original.getDay() - today.getDay() + 7) % 7
+    candidate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + delta)
+  } else if (note.recurring === 'monthly') {
+    for (let i = 0; i < 24 && !candidate; i++) {
+      const year = today.getFullYear()
+      const month = today.getMonth() + i
+      const d = new Date(year, month, Math.min(od, daysInMonth(year, month)))
+      if (d >= today) candidate = d
+    }
+  } else if (note.recurring === 'yearly') {
+    for (let i = 0; i < 3 && !candidate; i++) {
+      const year = today.getFullYear() + i
+      const d = new Date(year, om - 1, Math.min(od, daysInMonth(year, om - 1)))
+      if (d >= today) candidate = d
+    }
+  }
+  return candidate ? toDateStr(candidate) : null
 }
 
 /** Occurrences within the next `windowDays` days, for the in-page panel/badge. */
