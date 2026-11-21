@@ -385,8 +385,6 @@
   "calNoteAdded": "メモを追加しました",
   "calNoteDeleted": "メモを削除しました",
   "calNoteConfirmDelete": "このメモを削除しますか? {text}",
-  "noteCalendarTitle": "カレンダーメモ",
-  "noteCalendarHint": "カレンダーで管理",
   "syncToggle": "デバイス間同期",
   "syncHint": "有効にすると「後で読む」とカレンダーメモがブラウザーアカウント経由で同期されます。無効にしてもクラウド上のデータは削除されません。"
 }

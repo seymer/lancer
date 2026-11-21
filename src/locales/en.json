@@ -385,8 +385,6 @@
   "calNoteAdded": "Note added",
   "calNoteDeleted": "Note deleted",
   "calNoteConfirmDelete": "Delete this note? {text}",
-  "noteCalendarTitle": "Calendar notes",
-  "noteCalendarHint": "Manage in the calendar",
   "syncToggle": "Cross-device sync",
   "syncHint": "Sync Read Later and calendar notes through your browser account. Turning this off keeps any existing cloud copy."
 }

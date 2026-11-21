@@ -7,7 +7,6 @@ const NOTES_KEY = 'lancer_notes'
 const QUICK_LINKS_KEY = 'lancer_quick_links'
 const READ_LATER_KEY = 'lancer_read_later'
 const CALENDAR_NOTES_KEY = 'lancer_calendar_notes'
-const NOTE_ORDER_KEY = 'lancer_note_order'
 const WORKSPACES_KEY = 'lancer_workspaces'
 const CURRENT_WORKSPACE_KEY = 'lancer_current_workspace'
 const WORKSPACE_DATA_PREFIX = 'lancer_workspace_'
@@ -675,22 +674,6 @@ export async function saveCalendarNotes(notes: CalendarNote[]): Promise<void> {
   const sorted = [...notes].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
   await pushCalRecords(sorted, cache)
   await chromeSet(CALENDAR_NOTES_KEY, JSON.stringify(sorted))
-}
-
-/** Local-only display order mixing note ids and calendar-note ids. */
-export async function getNoteOrder(): Promise<string[]> {
-  const raw = await chromeGet(NOTE_ORDER_KEY)
-  if (!raw) return []
-  try {
-    const parsed = JSON.parse(raw) as string[]
-    return Array.isArray(parsed) ? parsed.filter(id => typeof id === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-export async function saveNoteOrder(order: string[]): Promise<void> {
-  await chromeSet(NOTE_ORDER_KEY, JSON.stringify(order))
 }
 
 export function subscribeCalendarNotes(callback: () => void): () => void {

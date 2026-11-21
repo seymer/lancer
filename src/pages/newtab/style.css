@@ -2185,23 +2185,6 @@ html.is-dragging .sidebar-sortable-chosen {
   margin-bottom: 10px;
 }
 
-.note-item-calendar {
-  box-shadow: inset 2px 0 0 var(--red);
-}
-.note-item-calendar .note-calendar-date {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--red);
-  opacity: .8;
-  flex-shrink: 0;
-}
-.note-item-calendar .note-calendar-text {
-  flex: 1;
-  min-width: 0;
-  font-size: 12px;
-  color: var(--red);
-  word-break: break-word;
-}
 
 .note-item {
   display: flex;

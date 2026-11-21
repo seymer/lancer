@@ -385,8 +385,6 @@
   "calNoteAdded": "備註已新增",
   "calNoteDeleted": "備註已刪除",
   "calNoteConfirmDelete": "刪除這則備註?{text}",
-  "noteCalendarTitle": "日曆備註",
-  "noteCalendarHint": "在日曆中管理",
   "syncToggle": "跨裝置同步",
   "syncHint": "開啟後,稍後閱讀與日曆備註會透過瀏覽器帳號同步到其他裝置。關閉不會刪除雲端資料。"
 }
