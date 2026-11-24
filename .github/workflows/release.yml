@@ -26,6 +26,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check version and locale consistency
+        run: npm run check
+        env:
+          EXPECTED_VERSION: ${{ github.ref_name }}
+
+      - name: Run tests
+        run: npm test
+
       - name: Build project
         run: npm run build
 

@@ -32,6 +32,9 @@
   "faviconDomainPlaceholder": "例：gitlab.com（アイコン取得用）",
   "descPlaceholder": "任意の説明",
   "iconLabel": "アイコン",
+  "iconUploadLabel": "アイコンをアップロード",
+  "iconUploadHint": "PNG/JPG/WebP・2 MB 以下。64×64 に圧縮してローカルに保存します。",
+  "iconUploadError": "2 MB 以下の PNG/JPG/WebP 画像を選択してください。",
   "remoteFaviconNotice": "favicon.im からサイトアイコンを読み込みます（サイトのドメインを同サービスに送信します）。",
   "iconClickToChange": "クリックしてアイコンを変更",
   "iconAutoMatched": "Remix アイコンを自動マッチ",
@@ -418,5 +421,7 @@
   "cloudClearBtn": "今すぐ削除",
   "cloudClearHint": "ブラウザーアカウント上の「後で読む」とカレンダーメモのクラウドコピーを削除します。ローカルデータは保持され、同期はオフになります。",
   "cloudClearConfirm": "ブラウザーアカウントに保存された「後で読む」とカレンダーメモをすべて削除しますか?ローカルデータはこの端末に残り、同期はオフになります。同じアカウントの他の端末で同期が有効な場合、データが再アップロードされることがあります。",
-  "cloudCleared": "クラウドデータを削除しました"
+  "cloudCleared": "クラウドデータを削除しました",
+  "calPrevMonth": "前月",
+  "calNextMonth": "次月"
 }

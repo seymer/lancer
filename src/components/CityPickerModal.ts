@@ -9,7 +9,18 @@ interface City {
   country: string
   countryEn: string
   timezone: string
-  offset: string
+  offset?: string
+}
+
+function getDynamicOffset(timezone: string): string {
+  try {
+    const now = new Date()
+    const str = new Intl.DateTimeFormat('en-US', { timeZone: timezone, timeZoneName: 'shortOffset' }).format(now)
+    const match = str.match(/GMT([+-]\d+(:?\d+)?)/)
+    return match ? `UTC${match[1]}` : 'UTC'
+  } catch {
+    return 'UTC'
+  }
 }
 
 export interface CityPickerModalOptions {
@@ -19,6 +30,8 @@ export interface CityPickerModalOptions {
 export class CityPickerModal {
   private el: HTMLElement
   private options: CityPickerModalOptions
+  private onKeyDown: ((e: KeyboardEvent) => void) | null = null
+  private previouslyFocused: HTMLElement | null = null
 
   constructor(options: CityPickerModalOptions) {
     this.options = options
@@ -162,7 +175,17 @@ export class CityPickerModal {
 
   open(): void {
     this.renderCities()
+    this.previouslyFocused = document.activeElement as HTMLElement | null
     this.el.style.display = 'flex'
+    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown)
+    this.onKeyDown = (e: KeyboardEvent) => {
+      if (this.el.style.display === 'none') return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        this.close()
+      }
+    }
+    document.addEventListener('keydown', this.onKeyDown)
     setTimeout(() => {
       const input = this.el.querySelector<HTMLInputElement>('#citySearchInput')
       input?.focus()
@@ -173,6 +196,12 @@ export class CityPickerModal {
     this.el.style.display = 'none'
     const input = this.el.querySelector<HTMLInputElement>('#citySearchInput')
     if (input) input.value = ''
+    if (this.onKeyDown) {
+      document.removeEventListener('keydown', this.onKeyDown)
+      this.onKeyDown = null
+    }
+    this.previouslyFocused?.focus()
+    this.previouslyFocused = null
   }
 
   private renderCities(filter = ''): void {
@@ -195,15 +224,17 @@ export class CityPickerModal {
       return
     }
 
-    list.innerHTML = filtered.map(city => `
+    list.innerHTML = filtered.map(city => {
+      const offset = city.offset || getDynamicOffset(city.timezone)
+      return `
       <div class="city-picker-item" data-timezone="${escHtml(city.timezone)}" data-label="${escHtml(city.nameEn)}">
         <div class="city-picker-item-main">
           <span class="city-picker-city">${escHtml(city.name)}</span>
           <span class="city-picker-country">${escHtml(city.country)}</span>
         </div>
-        <span class="city-picker-offset">${escHtml(city.offset)}</span>
+        <span class="city-picker-offset">${escHtml(offset)}</span>
       </div>
-    `).join('')
+    `}).join('')
   }
 
   private filterCities(query: string): void {

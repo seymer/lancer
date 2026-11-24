@@ -5,7 +5,7 @@ import { escHtml } from '../utils/escHtml'
 
 type Mode = 'add' | 'edit'
 type IconStyle = 'line' | 'fill'
-type IconMode = 'remix' | 'auto'
+type IconMode = 'remix' | 'auto' | 'upload'
 
 export interface ModalResult {
   name: string
@@ -28,6 +28,8 @@ export class AddCardModal {
   private selectedFaviconSource: FaviconSource
   /** Successfully loaded favicon URL */
   private loadedFaviconUrl: string | null = null
+  /** Downscaled uploaded icon stored as a data URL */
+  private uploadedIconValue: string | null = null
   /** Matched Remix icon (for dual preview) */
   private matchedRemixIcon: string | null = null
   private getSettings: () => AppSettings
@@ -78,6 +80,15 @@ export class AddCardModal {
               <div class="icon-preview" id="faviconPreviewEl"><span class="icon-preview-fallback">?</span></div>
               <div class="icon-preview-label">Favicon</div>
             </div>
+            <div class="icon-preview-option" id="uploadPreviewOption" style="display: none;">
+              <div class="icon-preview" id="uploadPreviewEl"></div>
+              <div class="icon-preview-label">${t('iconUploadLabel')}</div>
+            </div>
+          </div>
+          <div class="form-row">
+            <label class="form-label" for="cardIconUpload">${t('iconUploadLabel')}</label>
+            <input type="file" class="form-input" id="cardIconUpload" accept="image/png,image/jpeg,image/webp">
+            <span class="settings-hint" id="iconUploadHint">${t('iconUploadHint')}</span>
           </div>
           <label class="favicon-remote-toggle">
             <input type="checkbox" id="remoteFaviconToggle">
@@ -124,6 +135,12 @@ export class AddCardModal {
       }
     })
 
+    overlay.querySelector<HTMLInputElement>('#cardIconUpload')!.addEventListener('change', (e) => {
+      const input = e.currentTarget as HTMLInputElement
+      const file = input.files?.[0]
+      if (file) void this.handleIconUpload(file)
+    })
+
     overlay.querySelector('#iconSearchInput')!.addEventListener('input', () => {
       const q = (overlay.querySelector('#iconSearchInput') as HTMLInputElement).value.trim()
       const countEl2 = overlay.querySelector('#iconCountLabel') as HTMLElement | null
@@ -166,6 +183,8 @@ export class AddCardModal {
   }
 
   private tryAutoMatchIcon(container: ParentNode): void {
+    // An explicit upload wins over name-based auto matching.
+    if (this.iconMode === 'upload') return
     const nameInput = container.querySelector<HTMLInputElement>('#cardNameInput')
     if (!nameInput) return
     
@@ -253,6 +272,42 @@ export class AddCardModal {
     }
   }
 
+  /** Downscale a selected image to 64×64 before storing it as a data URL. */
+  private async handleIconUpload(file: File): Promise<void> {
+    const hint = this.el.querySelector<HTMLElement>('#iconUploadHint')!
+    if (!/^image\/(png|jpeg|webp)$/i.test(file.type) || file.size > 2_000_000) {
+      hint.textContent = t('iconUploadError')
+      return
+    }
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onerror = () => reject(new Error('read failed'))
+        reader.onload = () => resolve(String(reader.result))
+        reader.readAsDataURL(file)
+      })
+      const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image()
+        img.onload = () => resolve(img)
+        img.onerror = () => reject(new Error('decode failed'))
+        img.src = dataUrl
+      })
+      const canvas = document.createElement('canvas')
+      canvas.width = 64
+      canvas.height = 64
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('canvas unavailable')
+      const side = Math.min(image.naturalWidth, image.naturalHeight)
+      ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, 64, 64)
+      this.uploadedIconValue = canvas.toDataURL('image/webp', 0.8)
+      this.iconMode = 'upload'
+      this.updateDualPreview()
+      hint.textContent = t('iconUploadHint')
+    } catch {
+      hint.textContent = t('iconUploadError')
+    }
+  }
+
   private getSelectedRemixIcon(): string {
     return this.selectedRemixIcon
   }
@@ -293,6 +348,7 @@ export class AddCardModal {
         btn.classList.add('active')
         this.iconMode = 'remix'
         this.updatePreview(opt.value)
+        this.updateDualPreview()
       })
       grid.appendChild(btn)
     })
@@ -303,6 +359,21 @@ export class AddCardModal {
     const nameInput = this.el.querySelector<HTMLInputElement>('#cardNameInput')
     const letter = (nameInput?.value || '?').trim().charAt(0).toUpperCase() || '?'
     
+    if (this.iconMode === 'upload') {
+      if (this.uploadedIconValue) {
+        const img = document.createElement('img')
+        img.src = this.uploadedIconValue
+        img.style.width = '28px'
+        img.style.height = '28px'
+        img.style.objectFit = 'contain'
+        preview.innerHTML = ''
+        preview.appendChild(img)
+      } else {
+        preview.innerHTML = `<span class="icon-preview-fallback">${escHtml(letter)}</span>`
+      }
+      return
+    }
+
     if (this.iconMode === 'auto') {
       if (this.loadedFaviconUrl) {
         const img = document.createElement('img')
@@ -341,6 +412,24 @@ export class AddCardModal {
     const faviconOption = this.el.querySelector<HTMLElement>('#faviconPreviewOption')!
     const remixPreview = this.el.querySelector<HTMLElement>('#remixPreviewEl')!
     const faviconPreview = this.el.querySelector<HTMLElement>('#faviconPreviewEl')!
+    const uploadOption = this.el.querySelector<HTMLElement>('#uploadPreviewOption')!
+    const uploadPreview = this.el.querySelector<HTMLElement>('#uploadPreviewEl')!
+
+    if (this.iconMode === 'upload' && this.uploadedIconValue) {
+      remixOption.style.display = 'none'
+      faviconOption.style.display = 'none'
+      uploadOption.style.display = 'flex'
+      uploadOption.classList.add('selected')
+      uploadPreview.innerHTML = ''
+      const uploaded = document.createElement('img')
+      uploaded.src = this.uploadedIconValue
+      uploaded.style.width = '28px'
+      uploaded.style.height = '28px'
+      uploaded.style.objectFit = 'contain'
+      uploadPreview.appendChild(uploaded)
+      return
+    }
+    uploadOption.style.display = 'none'
 
     // Show/hide options based on availability
     const hasRemix = !!this.matchedRemixIcon
@@ -429,7 +518,9 @@ export class AddCardModal {
     ;(this.el.querySelector('#iconSearchInput') as HTMLInputElement).value = ''
 
     const isAuto = prefill?.icon?.type === 'auto'
-    this.iconMode = isAuto ? 'auto' : 'remix'
+    const isUpload = prefill?.icon?.type === 'upload'
+    this.iconMode = isUpload ? 'upload' : isAuto ? 'auto' : 'remix'
+    this.uploadedIconValue = isUpload && typeof prefill?.icon?.value === 'string' ? prefill.icon.value : null
     this.el.querySelector<HTMLInputElement>('#remoteFaviconToggle')!.checked = isAuto
     this.selectedFaviconSource = prefill?.faviconSource ?? 'favicon_im'
     this.loadedFaviconUrl = null
@@ -466,6 +557,16 @@ export class AddCardModal {
     }
     // Validate URL scheme (only allow http/https)
     if (!/^https?:\/\//i.test(url)) { this.shake('cardUrlInput'); return }
+
+    if (this.iconMode === 'upload' && this.uploadedIconValue) {
+      this.close({
+        name, url, desc,
+        icon: { type: 'upload', value: this.uploadedIconValue, color: randomColor() },
+        faviconSource: this.selectedFaviconSource,
+        faviconDomain: faviconDomain || undefined,
+      })
+      return
+    }
 
     if (this.iconMode === 'auto') {
       const letter = name.charAt(0).toUpperCase() || '?'

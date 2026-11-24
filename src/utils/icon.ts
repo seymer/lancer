@@ -12,13 +12,17 @@ export function randomColor(): string {
   return PALETTE[Math.floor(Math.random() * PALETTE.length)]
 }
 
-function isIntranetHost(hostname: string): boolean {
+export function isIntranetHost(hostname: string): boolean {
+  const h = hostname.toLowerCase()
   return (
-    !hostname.includes('.') ||
-    /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(hostname) ||
-    hostname.endsWith('.local') ||
-    hostname.endsWith('.internal') ||
-    hostname.endsWith('.intranet')
+    h === 'localhost' ||
+    h === '127.0.0.1' ||
+    h === '::1' ||
+    h === '[::1]' ||
+    h === '0.0.0.0' ||
+    !h.includes('.') ||
+    /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|127\.|169\.254\.)/.test(h) ||
+    /\.(local|internal|intranet|lan|home|corp)$/i.test(h)
   )
 }
 

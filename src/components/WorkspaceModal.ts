@@ -26,6 +26,8 @@ export class WorkspaceModal {
   private overlay: HTMLElement
   public options: WorkspaceModalOptions
   private manageModal: HTMLElement | null = null
+  private onKeyDown: ((e: KeyboardEvent) => void) | null = null
+  private previouslyFocused: HTMLElement | null = null
 
   constructor(options: WorkspaceModalOptions) {
     this.options = options
@@ -405,7 +407,17 @@ export class WorkspaceModal {
 
   show(): void {
     document.body.appendChild(this.overlay)
+    this.previouslyFocused = document.activeElement as HTMLElement | null
     this.overlay.classList.add('visible')
+    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown)
+    this.onKeyDown = (e: KeyboardEvent) => {
+      if (!this.overlay.classList.contains('visible')) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        this.close()
+      }
+    }
+    document.addEventListener('keydown', this.onKeyDown)
     this.overlay.addEventListener('click', (e) => {
       if (e.target === this.overlay) this.close()
     })
@@ -468,6 +480,12 @@ export class WorkspaceModal {
 
   close(): void {
     this.overlay.classList.remove('visible')
+    if (this.onKeyDown) {
+      document.removeEventListener('keydown', this.onKeyDown)
+      this.onKeyDown = null
+    }
+    this.previouslyFocused?.focus()
+    this.previouslyFocused = null
     setTimeout(() => this.overlay.remove(), 200)
   }
 }

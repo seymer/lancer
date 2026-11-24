@@ -32,6 +32,9 @@
   "faviconDomainPlaceholder": "例如：gitlab.com（用於取得圖示）",
   "descPlaceholder": "程式碼倉庫（可選）",
   "iconLabel": "圖示",
+  "iconUploadLabel": "上傳圖示",
+  "iconUploadHint": "支援 PNG/JPG/WebP，不超過 2 MB；自動壓縮為 64×64 並儲存在本機。",
+  "iconUploadError": "請選擇不超過 2 MB 的 PNG/JPG/WebP 圖片。",
   "remoteFaviconNotice": "從 favicon.im 載入網站圖示（會將此網站網域傳送至該服務）。",
   "iconClickToChange": "點擊更換圖示",
   "iconAutoMatched": "已自動匹配 Remix 圖示",
@@ -418,5 +421,7 @@
   "cloudClearBtn": "立即清除",
   "cloudClearHint": "刪除瀏覽器帳號中稍後閱讀與日曆備註的雲端副本。本機資料保留,並自動關閉同步。",
   "cloudClearConfirm": "刪除瀏覽器帳號中保存的全部稍後閱讀與日曆備註?本機資料會保留在此裝置,並自動關閉同步。同一帳號下的其他裝置若仍開啟同步,可能會重新上傳它們的資料。",
-  "cloudCleared": "雲端資料已清除"
+  "cloudCleared": "雲端資料已清除",
+  "calPrevMonth": "上個月",
+  "calNextMonth": "下個月"
 }

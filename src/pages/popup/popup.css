@@ -474,8 +474,11 @@ body {
   user-select: none;
 }
 
-.popup-select-row:hover {
+.popup-select-row:hover,
+.popup-select-row:focus-visible {
   background: var(--bg2);
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
 }
 
 .popup-select-cb {

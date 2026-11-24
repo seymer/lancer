@@ -462,6 +462,10 @@ body {
   gap: 2px;
 }
 .cal-day {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
   width: 32px;
   height: 32px;
   display: flex;
@@ -470,6 +474,10 @@ body {
   font-size: 13px;
   color: var(--text2);
   border-radius: 50%;
+}
+.cal-day:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 .cal-today {
   background: var(--accent);
@@ -2654,15 +2662,26 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .read-later-item-del {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  line-height: 1;
   color: var(--text3);
   font-size: 11px;
   cursor: pointer;
   flex-shrink: 0;
   opacity: 0;
   transition: opacity .15s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
 }
 
-.read-later-item:hover .read-later-item-del {
+.read-later-item:hover .read-later-item-del,
+.read-later-item-del:focus-visible {
   opacity: 1;
 }
 

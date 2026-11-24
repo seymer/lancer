@@ -61,7 +61,7 @@ export async function renderQuickLinks(container: HTMLElement, options?: { openL
         ${editMode ? `<button type="button" class="quick-link-remove" data-id="${escapeHtml(link.id)}" aria-label="${t('delete')}" title="${t('delete')}"><i class="remix-icon ri-close-line"></i></button>
         <span class="quick-link-drag-handle" data-id="${escapeHtml(link.id)}" title="${t('quickLinkDrag')}" aria-label="${t('quickLinkDrag')}"><i class="remix-icon ri-draggable-2-line"></i></span>` : ''}
         <a href="${sanitizeHref(link.url)}" class="quick-link" data-id="${escapeHtml(link.id)}" title="${escapeHtml(link.name)}" ${openLinkIn === 'newTab' ? 'target="_blank" rel="noopener noreferrer"' : ''}>
-          <i class="remix-icon ${iconClass}"></i>
+          <i class="remix-icon ${escapeHtml(iconClass)}"></i>
           <span>${escapeHtml(link.name)}</span>
         </a>
       </span>

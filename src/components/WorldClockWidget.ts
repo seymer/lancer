@@ -21,6 +21,10 @@ export class WorldClockWidget {
     private sortable: Sortable | null = null
     private viewMode: 'grid' | 'list'
     private formatters = new Map<string, { time: Intl.DateTimeFormat; date: Intl.DateTimeFormat }>()
+    /** Per-clock element refs captured in build(), keyed by clock id.
+     *  Using refs (instead of building querySelector strings from a user-controlled
+     *  id) avoids both invalid-selector exceptions and any selector injection. */
+    private clockRefs = new Map<string, { timeEl: HTMLElement; dateEl: HTMLElement; iconEl: HTMLElement; clockItem: HTMLElement }>()
 
     constructor(options: WorldClockWidgetOptions) {
         this.options = options
@@ -75,16 +79,25 @@ export class WorldClockWidget {
 
             clockItem.innerHTML = `
         <div class="world-clock-info">
-          <i class="world-clock-icon ri-sun-line" id="world-clock-icon-${tz.id}"></i>
+          <i class="world-clock-icon ri-sun-line" id="world-clock-icon-${escapeHtml(tz.id)}"></i>
           <span class="world-clock-label">${escapeHtml(getTranslatedCity(tz.label))}</span>
         </div>
         <div class="world-clock-time-container">
-            <span class="world-clock-time" id="world-clock-time-${tz.id}">--:--</span>
-            <span class="world-clock-date" id="world-clock-date-${tz.id}">---</span>
+            <span class="world-clock-time" id="world-clock-time-${escapeHtml(tz.id)}">--:--</span>
+            <span class="world-clock-date" id="world-clock-date-${escapeHtml(tz.id)}">---</span>
         </div>
-        ${this.options.onDelete ? `<button type="button" class="world-clock-delete" data-tz-id="${tz.id}" title="${t('delete')}"><i class="ri-close-line"></i></button>` : ''}
+        ${this.options.onDelete ? `<button type="button" class="world-clock-delete" data-tz-id="${escapeHtml(tz.id)}" title="${t('delete')}"><i class="ri-close-line"></i></button>` : ''}
       `
             clocksContainer.appendChild(clockItem)
+
+            // Capture element refs via constant class selectors (no user data in the
+            // selector), so tick() never has to build a selector from tz.id.
+            this.clockRefs.set(tz.id, {
+                clockItem,
+                timeEl: clockItem.querySelector<HTMLElement>('.world-clock-time')!,
+                dateEl: clockItem.querySelector<HTMLElement>('.world-clock-date')!,
+                iconEl: clockItem.querySelector<HTMLElement>('.world-clock-icon')!,
+            })
         })
 
         el.appendChild(clocksContainer)
@@ -140,9 +153,11 @@ export class WorldClockWidget {
         const now = new Date()
 
         this.options.clocks.forEach(tz => {
-            const timeEl = this.el.querySelector<HTMLElement>(`#world-clock-time-${tz.id}`)
-            const dateEl = this.el.querySelector<HTMLElement>(`#world-clock-date-${tz.id}`)
-            const clockItem = this.el.querySelector<HTMLElement>(`[data-tz-id="${tz.id}"]`)
+            // Look up cached refs instead of querying by a selector built from the
+            // user-controlled id (which can be malformed and produce invalid selectors).
+            const refs = this.clockRefs.get(tz.id)
+            if (!refs) return
+            const { timeEl, dateEl, clockItem, iconEl } = refs
 
             if (timeEl && dateEl) {
                 try {
@@ -170,7 +185,6 @@ export class WorldClockWidget {
                     dateEl.textContent = dateStr
 
                     // 判断白天/夜晚
-                    const iconEl = this.el.querySelector<HTMLElement>(`#world-clock-icon-${tz.id}`)
                     if (clockItem && iconEl) {
                         const hour = parseInt(timeStr.split(':')[0], 10)
                         const isNight = hour < 6 || hour >= 18

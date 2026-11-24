@@ -582,8 +582,8 @@ export class ReadLaterWidget {
       })
     } else {
       li.innerHTML = `
-        <a href="${sanitizeHref(item.url)}" class="read-later-link" data-url="${escHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escHtml(title)}</a>
-        <span class="read-later-item-del" data-id="${escAttr(item.id)}" role="button" tabindex="0"><i class="ri-close-line" aria-hidden="true"></i></span>
+        <a href="${sanitizeHref(item.url)}" class="read-later-link" data-url="${escAttr(item.url)}" target="_blank" rel="noopener noreferrer">${escHtml(title)}</a>
+        <button type="button" class="read-later-item-del" data-id="${escAttr(item.id)}" aria-label="${escAttr(`${t('delete')}: ${title}`)}"><i class="ri-close-line" aria-hidden="true"></i></button>
       `
       li.querySelector('.read-later-link')!.addEventListener('click', (e) => {
         e.preventDefault()

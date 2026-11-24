@@ -5,6 +5,9 @@ import { NoteWidget } from '../src/components/NoteWidget'
 import { getWorkspaces, loadData, loadNotes, loadWorkspaceData } from '../src/store/storage'
 import { initLocale } from '../src/i18n'
 import { AddCardModal } from '../src/components/AddCardModal'
+import { CountdownModal } from '../src/components/CountdownModal'
+import { GroupModal } from '../src/components/GroupModal'
+import { isIntranetHost } from '../src/utils/icon'
 
 describe('keyboard-accessible widget controls', () => {
   let noteWidget: NoteWidget | null = null
@@ -137,5 +140,64 @@ describe('external favicon privacy', () => {
     remoteOption!.checked = true
     remoteOption!.dispatchEvent(new Event('change', { bubbles: true }))
     expect(requestedUrls.some(request => request.includes('example.com'))).toBe(true)
+  })
+
+  it('detects loopback and private intranet hosts', () => {
+    expect(isIntranetHost('localhost')).toBe(true)
+    expect(isIntranetHost('127.0.0.1')).toBe(true)
+    expect(isIntranetHost('127.0.0.2')).toBe(true)
+    expect(isIntranetHost('::1')).toBe(true)
+    expect(isIntranetHost('0.0.0.0')).toBe(true)
+    expect(isIntranetHost('192.168.1.1')).toBe(true)
+    expect(isIntranetHost('10.0.0.5')).toBe(true)
+    expect(isIntranetHost('172.20.0.1')).toBe(true)
+    expect(isIntranetHost('my-nas.lan')).toBe(true)
+    expect(isIntranetHost('service.local')).toBe(true)
+    expect(isIntranetHost('corp.internal')).toBe(true)
+    expect(isIntranetHost('google.com')).toBe(false)
+    expect(isIntranetHost('github.com')).toBe(false)
+  })
+})
+
+describe('modal dialog keyboard accessibility', () => {
+  beforeEach(async () => {
+    document.body.innerHTML = ''
+    await initLocale('en')
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('closes CountdownModal on Escape key and restores focus', () => {
+    const trigger = document.createElement('button')
+    document.body.appendChild(trigger)
+    trigger.focus()
+    expect(document.activeElement).toBe(trigger)
+
+    const modal = new CountdownModal({ onSave: vi.fn() })
+    modal.open()
+    const overlay = document.querySelector('.modal-overlay')
+    expect(overlay?.classList.contains('visible')).toBe(true)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(overlay?.classList.contains('visible')).toBe(false)
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('closes GroupModal on Escape key and restores focus', async () => {
+    const trigger = document.createElement('button')
+    document.body.appendChild(trigger)
+    trigger.focus()
+
+    const modal = new GroupModal()
+    const promise = modal.open('add')
+    const overlay = document.querySelector('.group-modal-overlay')
+    expect(overlay?.classList.contains('visible')).toBe(true)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    const result = await promise
+    expect(result).toBeNull()
+    expect(overlay?.classList.contains('visible')).toBe(false)
+    expect(document.activeElement).toBe(trigger)
   })
 })

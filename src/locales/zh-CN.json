@@ -32,6 +32,9 @@
   "faviconDomainPlaceholder": "例如：gitlab.com（用于获取图标）",
   "descPlaceholder": "代码仓库（可选）",
   "iconLabel": "图标",
+  "iconUploadLabel": "上传图标",
+  "iconUploadHint": "支持 PNG/JPG/WebP，不超过 2 MB；自动压缩为 64×64 并保存在本地。",
+  "iconUploadError": "请选择不超过 2 MB 的 PNG/JPG/WebP 图片。",
   "remoteFaviconNotice": "从 favicon.im 加载网站图标（会将此网站域名发送至该服务）。",
   "iconClickToChange": "点击更换图标",
   "iconAutoMatched": "已自动匹配 Remix 图标",
@@ -418,5 +421,7 @@
   "cloudClearBtn": "立即清除",
   "cloudClearHint": "删除浏览器账号中稍后阅读和日历备注的云端副本。本地数据保留,并自动关闭同步。",
   "cloudClearConfirm": "删除浏览器账号中保存的全部稍后阅读和日历备注?本地数据会保留在本机,并自动关闭同步。同一账号下的其他设备若仍开启同步,可能会重新上传它们的数据。",
-  "cloudCleared": "云端数据已清除"
+  "cloudCleared": "云端数据已清除",
+  "calPrevMonth": "上一月",
+  "calNextMonth": "下一月"
 }

@@ -210,7 +210,7 @@ export class SettingsPanel {
         <div class="settings-section-title">// ${t('about')}</div>
         <div class="settings-row">
           <span class="settings-row-label">${t('version')}</span>
-          <span class="settings-row-value">v${typeof chrome !== 'undefined' && chrome.runtime?.getManifest ? chrome.runtime.getManifest().version : '1.0.0'}</span>
+          <span class="settings-row-value">v${typeof chrome !== 'undefined' && chrome.runtime?.getManifest ? chrome.runtime.getManifest().version : '—'}</span>
         </div>
         <div class="settings-row">
           <span class="settings-row-label">${t('storage')}</span>

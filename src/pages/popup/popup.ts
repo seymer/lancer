@@ -379,8 +379,12 @@ function renderTabList() {
   tabList.innerHTML = ''
   for (const tab of allTabs) {
     const li = document.createElement('li')
-    li.className = 'popup-select-row' + (selectedIds.has(tab.id) ? ' is-checked' : '')
+    const isChecked = selectedIds.has(tab.id)
+    li.className = 'popup-select-row' + (isChecked ? ' is-checked' : '')
     li.dataset.tabId = String(tab.id)
+    li.tabIndex = 0
+    li.setAttribute('role', 'checkbox')
+    li.setAttribute('aria-checked', String(isChecked))
 
     li.innerHTML = `
       <span class="popup-select-cb"><i class="ri-check-line"></i></span>
@@ -391,6 +395,12 @@ function renderTabList() {
     const favicon = li.querySelector<HTMLImageElement>('.popup-select-row-favicon')
     if (favicon) favicon.addEventListener('error', () => { favicon.style.display = 'none' })
     li.addEventListener('click', () => toggleTab(tab.id, li))
+    li.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault()
+        toggleTab(tab.id, li)
+      }
+    })
     tabList.appendChild(li)
   }
 }
@@ -399,16 +409,21 @@ function toggleTab(id: number, row: HTMLElement) {
   if (selectedIds.has(id)) {
     selectedIds.delete(id)
     row.classList.remove('is-checked')
+    row.setAttribute('aria-checked', 'false')
   } else {
     selectedIds.add(id)
     row.classList.add('is-checked')
+    row.setAttribute('aria-checked', 'true')
   }
   updateSaveLabel()
 }
 
 function selectAll() {
   selectedIds = new Set(allTabs.map(tab => tab.id))
-  tabList?.querySelectorAll('.popup-select-row').forEach(r => r.classList.add('is-checked'))
+  tabList?.querySelectorAll('.popup-select-row').forEach(r => {
+    r.classList.add('is-checked')
+    r.setAttribute('aria-checked', 'true')
+  })
   updateSaveLabel()
 }
 
@@ -420,7 +435,9 @@ function invertSelection() {
   selectedIds = next
   tabList?.querySelectorAll<HTMLElement>('.popup-select-row').forEach(r => {
     const id = Number(r.dataset.tabId)
-    r.classList.toggle('is-checked', selectedIds.has(id))
+    const checked = selectedIds.has(id)
+    r.classList.toggle('is-checked', checked)
+    r.setAttribute('aria-checked', String(checked))
   })
   updateSaveLabel()
 }

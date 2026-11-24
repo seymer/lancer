@@ -6,6 +6,8 @@ import { genId } from '../store/storage'
 export class QuickLinkModal {
   private el: HTMLElement
   private resolve: ((result: QuickLink | null) => void) | null = null
+  private onKeyDown: ((e: KeyboardEvent) => void) | null = null
+  private previouslyFocused: HTMLElement | null = null
 
   constructor() {
     this.el = this.build()
@@ -60,7 +62,17 @@ export class QuickLinkModal {
     urlEl.value = prefill?.url ?? ''
     iconEl.value = prefill?.icon ?? ''
     this.resolve?.(null)
+    this.previouslyFocused = document.activeElement as HTMLElement | null
     this.el.classList.add('visible')
+    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown)
+    this.onKeyDown = (e: KeyboardEvent) => {
+      if (!this.el.classList.contains('visible')) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        this.close(null)
+      }
+    }
+    document.addEventListener('keydown', this.onKeyDown)
     setTimeout(() => nameEl.focus(), 80)
     return new Promise((resolve) => { this.resolve = resolve })
   }
@@ -90,6 +102,12 @@ export class QuickLinkModal {
 
   private close(result: QuickLink | null): void {
     this.el.classList.remove('visible')
+    if (this.onKeyDown) {
+      document.removeEventListener('keydown', this.onKeyDown)
+      this.onKeyDown = null
+    }
+    this.previouslyFocused?.focus()
+    this.previouslyFocused = null
     this.resolve?.(result)
     this.resolve = null
   }

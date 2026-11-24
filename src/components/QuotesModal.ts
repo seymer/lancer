@@ -19,6 +19,8 @@ export class QuotesModal {
   private quotes: Quote[] = []
   private options: QuotesModalOptions
   private sortable: Sortable | null = null
+  private onKeyDown: ((e: KeyboardEvent) => void) | null = null
+  private previouslyFocused: HTMLElement | null = null
 
   constructor(options: QuotesModalOptions | ((quotes: Quote[]) => void)) {
     this.options = typeof options === 'function' ? { onSave: options } : options
@@ -82,7 +84,17 @@ export class QuotesModal {
     this.quotes = JSON.parse(JSON.stringify(quotes))
     this.render()
     this.updateTodayPreview()
+    this.previouslyFocused = document.activeElement as HTMLElement | null
     this.el.style.display = 'flex'
+    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown)
+    this.onKeyDown = (e: KeyboardEvent) => {
+      if (this.el.style.display === 'none') return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        this.close()
+      }
+    }
+    document.addEventListener('keydown', this.onKeyDown)
   }
 
   close(): void {
@@ -91,6 +103,12 @@ export class QuotesModal {
       this.sortable.destroy()
       this.sortable = null
     }
+    if (this.onKeyDown) {
+      document.removeEventListener('keydown', this.onKeyDown)
+      this.onKeyDown = null
+    }
+    this.previouslyFocused?.focus()
+    this.previouslyFocused = null
   }
 
   private updateTodayPreview(): void {

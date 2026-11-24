@@ -1,7 +1,7 @@
 # Lancer 上线前检查清单
 
-**检查时间：** 2026-03-23  
-**版本：** 1.0.0  
+**检查时间：** 2026-03-23（2026-11-23 复查）  
+**版本：** 1.0.8  
 **检查人：** Pre-launch Review
 
 ---
@@ -108,9 +108,9 @@
 ### 构建配置
 - [x] TypeScript 编译无错误
 - [x] Vite 构建成功
-- [x] minify: false（Web Store 要求）
-- [x] sourcemap: true
-- [x] 构建包大小：1.2M（合理）
+- [x] minify: 'esbuild'（生产构建压缩）
+- [x] sourcemap: false
+- [x] 构建包大小：约 0.9M（合理）
 
 ### 代码质量
 - [x] 无 TODO/FIXME 标记（仅注释）
@@ -193,7 +193,7 @@ dist/
 - [x] 无外部脚本注入
 - [x] CSP 配置严格
 - [x] 用户数据仅本地存储
-- [x] 无网络请求（除 favicon 获取）
+- [x] 默认无网络请求；远程 favicon 与可选浏览器同步为显式启用后的例外
 - [x] 图片上传转 base64 本地存储
 
 ---
@@ -259,7 +259,7 @@ Custom new tab with quick links, search, and notes. All data stored locally. No 
 
 ## ✅ 最终检查
 
-- [x] 版本号确认：1.0.0
+- [x] 版本号确认：1.0.8
 - [x] 构建无错误
 - [x] 所有文件打包完整
 - [x] .gitignore 配置正确
@@ -275,7 +275,7 @@ Custom new tab with quick links, search, and notes. All data stored locally. No 
 ```bash
 npm run build
 cd dist
-zip -r ../lancer-1.0.0.zip .
+zip -r ../lancer-1.0.8.zip .
 ```
 
 ### 上传前检查
@@ -307,7 +307,7 @@ zip -r ../lancer-1.0.0.zip .
 
 ## ✅ 检查结论
 
-**状态：** ✅ 准备就绪
+**状态：** ✅ 自动化检查通过；浏览器 / 读屏 / 触控设备手工验证待完成（见 `AUDIT_REPORT.md`）
 
 **核心功能：** 全部正常  
 **国际化：** 4 种语言完整  

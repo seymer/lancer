@@ -241,7 +241,13 @@ export class CountdownWidget {
   }
 
   destroy(): void {
-    if (this.sortable) this.sortable.destroy()
-    if (this.timer) clearTimeout(this.timer)
+    if (this.sortable) {
+      this.sortable.destroy()
+      this.sortable = null
+    }
+    if (this.timer) {
+      clearTimeout(this.timer)
+      this.timer = null
+    }
   }
 }

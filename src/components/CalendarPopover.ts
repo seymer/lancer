@@ -31,6 +31,8 @@ export class CalendarPopover {
   private editingNoteId: string | null = null
   private options: CalendarPopoverOptions | null = null
   private onClickOutside: ((e: MouseEvent) => void) | null = null
+  private onKeyDown: ((e: KeyboardEvent) => void) | null = null
+  private triggerElement: HTMLElement | null = null
   private unsubscribeStorage: () => void = () => { }
 
   constructor(options?: CalendarPopoverOptions) {
@@ -104,14 +106,15 @@ export class CalendarPopover {
         this.selectedDate === dateStr ? 'cal-selected' : '',
       ].filter(Boolean).join(' ')
       const title = holiday ? ` title="${holiday.replace(/"/g, '&quot;')}"` : ''
-      cells += `<span class="${cls}" data-date="${dateStr}"${title}>${d}</span>`
+      const isSelected = this.selectedDate === dateStr
+      cells += `<button type="button" class="${cls}" data-date="${dateStr}"${title} aria-pressed="${isSelected}">${d}</button>`
     }
 
     this.el.innerHTML = `
       <div class="cal-header">
-        <button type="button" class="cal-nav" id="calPrev" aria-label="Previous month"><i class="ri-arrow-left-s-line"></i></button>
+        <button type="button" class="cal-nav" id="calPrev" aria-label="${escAttr(t('calPrevMonth'))}"><i class="ri-arrow-left-s-line"></i></button>
         <span class="cal-month">${monthName}</span>
-        <button type="button" class="cal-nav" id="calNext" aria-label="Next month"><i class="ri-arrow-right-s-line"></i></button>
+        <button type="button" class="cal-nav" id="calNext" aria-label="${escAttr(t('calNextMonth'))}"><i class="ri-arrow-right-s-line"></i></button>
       </div>
       <div class="cal-weekdays">${weekdays.map(w => `<span>${w}</span>`).join('')}</div>
       <div class="cal-grid">${cells}</div>
@@ -261,8 +264,8 @@ export class CalendarPopover {
     if (upcoming.length === 0) return ''
     const items = upcoming.slice(0, 8).map(o => {
       const when = o.daysUntil === 0 ? t('calNoteToday') : t('calNoteInDays', { count: String(o.daysUntil) })
-      return `<button type="button" class="cal-upcoming-item" data-date="${o.date}">
-        <span class="cal-upcoming-date">${o.date.slice(5)}</span>
+      return `<button type="button" class="cal-upcoming-item" data-date="${escAttr(o.date)}">
+        <span class="cal-upcoming-date">${escHtml(o.date.slice(5))}</span>
         <span class="cal-upcoming-text">${escHtml(o.note.text)}</span>
         <span class="cal-upcoming-when">${when}</span>
       </button>`
@@ -329,10 +332,19 @@ export class CalendarPopover {
     this.render()
 
     const rect = anchor.getBoundingClientRect()
+    this.triggerElement = anchor
     this.el.style.top = `${rect.bottom + 8}px`
     this.el.style.right = `${window.innerWidth - rect.right}px`
     this.el.classList.add('visible')
     this.options?.onOpen?.()
+
+    this.onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        this.close()
+      }
+    }
+    document.addEventListener('keydown', this.onKeyDown)
 
     this.onClickOutside = (e: MouseEvent) => {
       const target = e.target as Element
@@ -353,6 +365,12 @@ export class CalendarPopover {
       document.removeEventListener('click', this.onClickOutside)
       this.onClickOutside = null
     }
+    if (this.onKeyDown) {
+      document.removeEventListener('keydown', this.onKeyDown)
+      this.onKeyDown = null
+    }
+    this.triggerElement?.focus()
+    this.triggerElement = null
   }
 
   destroy(): void {

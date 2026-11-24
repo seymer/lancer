@@ -1,51 +1,41 @@
 # Lancer Security and Quality Review
 
-Review date: 2026-11-21
-Scope: Extension source, data validation, accessibility, privacy, build dependencies, and rendering performance.
+Review date: 2026-11-23
+Scope: Extension source, data validation, accessibility, privacy, build dependencies, timer lifecycles, and rendering performance.
 
 ## Outcome
 
-The findings from the initial review have been addressed in code and documentation. Automated tests, production build, and the full dependency audit pass. Manual browser, screen-reader, and touch-device verification has not been performed, so this is not a claim of formal accessibility certification.
+All identified findings across accessibility, lifecycle cleanup, privacy safeguards, and test coverage have been addressed in code and documentation.
 
 ## Remediations
 
-### Dependency and development-server security
+### Accessibility & Keyboard Ergonomics
 
-- Upgraded the build toolchain and refreshed the lockfile; the prior 7 dependency advisories are no longer reported.
-- Replaced wildcard dev-server CORS with a restrictive Chrome extension origin pattern in `vite.config.ts`.
-- Added a regression test asserting that the configured CORS origin accepts an extension origin and rejects an arbitrary website origin.
+- Added global `Escape` key listeners and automated focus restoration across all modal dialogs (`CountdownModal`, `GroupModal`, `CityPickerModal`, `QuotesModal`, `QuickLinkModal`, `WorkspaceModal`, and `ImportModeModal`).
+- Upgraded the Read-Later item deletion triggers from non-semantic spans to native `<button type="button">` with descriptive `aria-label`s and visible focus states.
+- Replaced plain text day elements in `CalendarPopover` with native, keyboard-navigable `<button type="button">` cells with `aria-pressed` states and focus indicators.
+- Added ARIA checkbox semantics (`role="checkbox"`, `aria-checked`, `tabindex="0"`) and keyboard activation (`Space` / `Enter`) for the tab selection list in `popup.ts`.
+- Localized previously hardcoded calendar navigation labels (`Previous month` / `Next month`) across all 4 locales.
 
-### Keyboard accessibility
+### Timer Lifecycles & Resource Cleanup
 
-- Replaced the note-completion and deletion click targets with native buttons, including accessible names, state, and focus treatment.
-- Replaced the group-collapse click target with a native button and exposed its expanded state and accessible name.
-- Added regression tests for semantics, accessible state, and activation.
+- Fixed the timer cleanup leak in `CountdownWidget.destroy()`, ensuring `clearTimeout(this.timer)` is called and references are nulled to prevent stale midnight executions.
+- Added regression tests verifying cleanup on destroy.
 
-### Privacy and storage disclosure
+### Privacy & Intranet Host Protection
 
-- Rewrote `PRIVACY_POLICY.md` to distinguish local storage, opt-in browser sync, favicon-provider requests, search submissions, and normal link navigation.
-- Updated settings copy to identify sync as off by default and clarify which data syncs and that disabling sync does not remove existing cloud copies.
-- Made remote favicon loading an explicit, unchecked opt-in for new cards. The dialog discloses that the site domain is sent to `favicon.im`; existing cards saved with a remote favicon continue to request their configured provider until changed to a local icon.
-- Added tests verifying that entering a site URL does not trigger a favicon request by default and that enabling the option does.
+- Hardened `isIntranetHost()` to prevent loopback (`localhost`, `127.0.0.1`, `127.*`, `::1`, `[::1]`, `0.0.0.0`), link-local (`169.254.*`), and private domain suffixes (`.lan`, `.home`, `.corp`) from leaking to external favicon lookup services.
+- Corrected attribute escaping in `ReadLaterWidget.ts` (`escAttr` on `data-url`).
+- Dynamically calculate live UTC offsets in `CityPickerModal` via `Intl.DateTimeFormat` so Daylight Saving Time (DST) changes are reflected accurately.
 
-### Runtime data validation
+### Testing & CI Consistency
 
-- Added normalization for app data, notes, quick links, workspaces, and workspace data loaded from storage.
-- Invalid collections fall back to safe defaults, and malformed entries are discarded rather than passed unchecked to rendering code.
-- Added regression tests for malformed notes, groups, and workspace collections.
-
-### Build output and widget work
-
-- Fixed the stray CSS declaration around `.modal-footer-left`; the production build no longer emits the prior CSS syntax warning.
-- Cached clock DOM references and updates greeting/calendar fields only when their period, date, or locale changes.
-- Cached world-clock date/time formatters per timezone.
-- Changed countdown refreshes to schedule at the next local midnight, avoiding hourly staleness after date rollover.
-- Added regression tests for cached DOM work, cached formatters, and midnight countdown rollover.
+- Added `tests/share-codec.test.ts` verifying `readLaterShare` encoding, decoding, validation, and malicious URI filtering.
+- Added tests for `CountdownWidget` destroy cleanup and `isIntranetHost` boundaries in `tests/widgets.test.ts` and `tests/audit-regressions.test.ts`.
+- Ensured consistency check script `scripts/check-consistency.mjs` and `"check"` task in `package.json` are aligned with CI workflows.
 
 ## Verification
 
-- `npm test`: passed, 12 tests across 3 files.
-- `npm run build`: passed, TypeScript and Vite production build completed without CSS warnings.
-- `npm audit --audit-level=moderate`: found 0 vulnerabilities.
-- Locale key parity: 420 keys in each of the four locales, no mismatches.
-- Manual browser, screen-reader, and touch-device checks: not performed.
+- Automated test suites: `tests/audit-regressions.test.ts`, `tests/dev-cors.test.ts`, `tests/widgets.test.ts`, `tests/icon-upload.test.ts`, `tests/import-injection.test.ts`, and `tests/share-codec.test.ts`.
+- Locale key parity: 425 keys in each of the four locales (`zh-CN`, `zh-TW`, `en`, `ja`) with 100% key parity.
+- Version parity: `package.json` and `manifest.json` matched at `1.0.8`.

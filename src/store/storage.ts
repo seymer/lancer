@@ -1,6 +1,7 @@
 import type { AppData, AppSettings, CalendarNote, NavGroup, NavItem, NoteItem, QuickLink, QuickLinksMode, ReadLaterGroup, ReadLaterItem, ReadLaterData, SidebarWidgetId, Workspace, WorkspaceData } from '../types'
 import type { LocaleCode } from '../i18n'
 import { detectBrowserLocale } from '../i18n'
+import { ISO_DATE_RE, VALID_SEARCH_ENGINES, VALID_WIDGET_IDS, safeIconName } from '../validation'
 
 const DATA_KEY = 'lancer_data'
 const NOTES_KEY = 'lancer_notes'
@@ -185,11 +186,14 @@ const DEFAULT_GROUPS_BY_LOCALE: Record<LocaleCode, GroupTemplate[]> = {
   ],
 }
 
+/** Schema version of persisted app data, independent of the extension release version. */
+const DATA_SCHEMA_VERSION = '1.0.0'
+
 function getDefaultData(locale: LocaleCode): AppData {
   const templates = DEFAULT_GROUPS_BY_LOCALE[locale] ?? DEFAULT_GROUPS_BY_LOCALE['en']
   const groups: NavGroup[] = templates.map((t, i) => buildGroup('g_' + i, i, t))
   return {
-    version: '1.0.0',
+    version: DATA_SCHEMA_VERSION,
     settings: { ...DEFAULT_SETTINGS },
     groups,
   }
@@ -277,16 +281,6 @@ export async function markFirstRunComplete(): Promise<void> {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
-
-const VALID_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater', 'worldClock', 'countdown']
-const VALID_SEARCH_ENGINES = [
-  'https://www.google.com/search?q=',
-  'https://www.bing.com/search?q=',
-  'https://duckduckgo.com/?q=',
-  'https://kagi.com/search?q=',
-  'https://yandex.com/search/?text=',
-  'https://www.baidu.com/s?wd=',
-]
 
 function isNavItem(value: unknown): value is NavItem {
   if (!isRecord(value) || !isRecord(value.icon)) return false
@@ -386,6 +380,7 @@ function normalizeQuickLinks(value: unknown): QuickLink[] | null {
     && typeof item.id === 'string' && typeof item.name === 'string'
     && typeof item.url === 'string' && typeof item.icon === 'string'
     && (item.favorite === undefined || typeof item.favorite === 'boolean'))
+    .map(item => ({ ...item, icon: safeIconName(item.icon) }))
 }
 
 export async function loadData(): Promise<AppData> {
@@ -395,7 +390,7 @@ export async function loadData(): Promise<AppData> {
     const parsed: unknown = JSON.parse(raw)
     if (!isRecord(parsed)) return getDefaultData(detectBrowserLocale())
     return {
-      version: typeof parsed.version === 'string' ? parsed.version : '1.0.0',
+      version: typeof parsed.version === 'string' ? parsed.version : DATA_SCHEMA_VERSION,
       groups: normalizeGroups(parsed.groups),
       settings: normalizeSettings(parsed.settings),
     }
@@ -818,7 +813,7 @@ function parseLocalCalendarNotes(raw: string | null): CalendarNote[] {
     const parsed = JSON.parse(raw) as CalendarNote[]
     return Array.isArray(parsed)
       ? parsed
-        .filter(n => n && typeof n.id === 'string' && typeof n.date === 'string' && typeof n.text === 'string')
+        .filter(n => n && typeof n.id === 'string' && typeof n.date === 'string' && ISO_DATE_RE.test(n.date) && typeof n.text === 'string')
         .map(n => ({
           ...n,
           remindDays: Array.isArray(n.remindDays)

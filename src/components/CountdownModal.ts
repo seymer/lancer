@@ -10,6 +10,8 @@ export class CountdownModal {
   private el: HTMLElement
   private options: CountdownModalOptions
   private editingItem: CountdownItem | null = null
+  private onKeyDown: ((e: KeyboardEvent) => void) | null = null
+  private previouslyFocused: HTMLElement | null = null
 
   constructor(options: CountdownModalOptions) {
     this.options = options
@@ -90,13 +92,29 @@ export class CountdownModal {
       dateInput.value = ''
     }
 
+    this.previouslyFocused = document.activeElement as HTMLElement | null
     this.el.classList.add('visible')
+    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown)
+    this.onKeyDown = (e: KeyboardEvent) => {
+      if (!this.el.classList.contains('visible')) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        this.close()
+      }
+    }
+    document.addEventListener('keydown', this.onKeyDown)
     setTimeout(() => nameInput.focus(), 100)
   }
 
   close(): void {
     this.el.classList.remove('visible')
     this.editingItem = null
+    if (this.onKeyDown) {
+      document.removeEventListener('keydown', this.onKeyDown)
+      this.onKeyDown = null
+    }
+    this.previouslyFocused?.focus()
+    this.previouslyFocused = null
   }
 
   private save(): void {

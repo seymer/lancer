@@ -51,7 +51,12 @@ async function readCalendarNotes(): Promise<CalendarNote[]> {
   const raw = await chrome.storage.local.get(NOTES_KEY)
   try {
     const parsed = JSON.parse(String(raw[NOTES_KEY] ?? ''))
-    return Array.isArray(parsed) ? parsed : []
+    return Array.isArray(parsed)
+      ? parsed.filter((n): n is CalendarNote => !!n && typeof n === 'object'
+        && typeof n.id === 'string' && typeof n.text === 'string'
+        && typeof n.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(n.date))
+        .map(n => ({ ...n, text: n.text.slice(0, 500) }))
+      : []
   } catch {
     return []
   }

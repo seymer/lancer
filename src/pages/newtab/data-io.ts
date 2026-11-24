@@ -1,5 +1,17 @@
 import type { AppData, AppSettings, NavItem, FaviconSource, CardSize, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId, NavGroup, Workspace, WorkspaceData, NoteItem, QuickLink, QuickLinksMode, CalendarNote, ReadLaterData, ReadLaterGroup } from '../../types'
 import {
+  VALID_CARD_SIZES,
+  VALID_CLOCK_FORMATS,
+  VALID_FAVICON_SOURCES,
+  VALID_ICON_STYLES,
+  VALID_LANGUAGES,
+  VALID_OPEN_LINK,
+  VALID_SEARCH_ENGINES,
+  VALID_THEMES,
+  VALID_WIDGET_IDS,
+  safeIconName,
+} from '../../validation'
+import {
   genId,
   getWorkspaces, saveWorkspaces, getCurrentWorkspaceId, setCurrentWorkspaceId,
   loadWorkspaceData, saveWorkspaceData,
@@ -10,25 +22,6 @@ import {
 } from '../../store/storage'
 import { t } from '../../i18n'
 import { ImportModeModal } from '../../components/ImportModeModal'
-
-const VALID_FAVICON_SOURCES: FaviconSource[] = ['iconhorse', 'google_s2', 'google_www', 'favicon_is', 'favicon_im']
-const VALID_CARD_SIZES: CardSize[] = ['s', 'm', 'l']
-const VALID_ICON_STYLES: RemixIconStyle[] = ['line', 'fill']
-const VALID_LANGUAGES: LanguageSetting[] = ['auto', 'zh-CN', 'zh-TW', 'en', 'ja']
-const VALID_OPEN_LINK: OpenLinkIn[] = ['newTab', 'currentTab']
-const VALID_CLOCK_FORMATS: ClockFormat[] = ['auto', '12h', '24h']
-const VALID_THEMES = ['dark', 'light', 'auto'] as const
-const VALID_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater', 'worldClock', 'countdown']
-
-/** Allowlist of known safe search engine URL prefixes */
-const VALID_SEARCH_ENGINES = [
-  'https://www.google.com/search?q=',
-  'https://www.bing.com/search?q=',
-  'https://duckduckgo.com/?q=',
-  'https://kagi.com/search?q=',
-  'https://yandex.com/search/?text=',
-  'https://www.baidu.com/s?wd=',
-]
 
 function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): AppSettings {
   return {
@@ -189,7 +182,7 @@ function sanitizeQuickLinks(raw: unknown): QuickLink[] {
       id: l.id,
       name: l.name.slice(0, 200),
       url: l.url.slice(0, 2000),
-      icon: typeof l.icon === 'string' ? l.icon : 'link-line',
+      icon: safeIconName(l.icon),
       favorite: l.favorite === true,
     }))
 }

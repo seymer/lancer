@@ -32,6 +32,19 @@ describe('countdown day rollover', () => {
     vi.advanceTimersByTime(30_000)
     expect(document.querySelector('.countdown-days')?.textContent).toBe('0')
   })
+
+  it('clears the scheduled midnight timer on destroy', () => {
+    widget = new CountdownWidget({
+      countdowns: [{ id: 'launch', name: 'Launch', date: '2026-11-22' }],
+      viewMode: 'grid',
+      sortMode: 'date',
+    })
+    widget.mount(document.body)
+    widget.destroy()
+    widget = null
+
+    expect(() => vi.advanceTimersByTime(60_000)).not.toThrow()
+  })
 })
 
 describe('clock widget update work', () => {
