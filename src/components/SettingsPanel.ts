@@ -159,7 +159,7 @@ export class SettingsPanel {
           <span class="settings-row-label" id="quickLinksBarLabel">${t('showQuickLinksBar')}</span>
           <div class="toggle" id="quickLinksBarToggle" role="switch" aria-checked="true" aria-labelledby="quickLinksBarLabel" tabindex="0"></div>
         </div>
-        <div class="settings-row">
+        <div class="settings-row settings-row--open-link">
           <span class="settings-row-label">${t('openLinkIn')}</span>
           <div class="card-size-opts">
             <button type="button" class="card-size-btn ${this.settings.openLinkIn === 'newTab' ? 'active' : ''}" data-open-link="newTab">${t('openLinkNewTab')}</button>
