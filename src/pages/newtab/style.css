@@ -2630,6 +2630,10 @@ html.is-dragging .sidebar-sortable-chosen {
   display: none;
 }
 
+.read-later-list {
+  cursor: default;
+}
+
 .read-later-item {
   display: flex;
   align-items: center;
@@ -2640,6 +2644,7 @@ html.is-dragging .sidebar-sortable-chosen {
   border-radius: 7px;
   border: 1px solid transparent;
   transition: border-color .15s;
+  cursor: pointer;
 }
 
 .read-later-item:hover {
@@ -2655,6 +2660,7 @@ html.is-dragging .sidebar-sortable-chosen {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  cursor: pointer;
 }
 
 .read-later-link:hover {
