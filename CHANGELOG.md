@@ -9,6 +9,7 @@
 - Toolbar badge shows the number of real web tabs, colour-coded green / amber / red at 10 / 20 tabs.
 - Local links show a port prefix (`3000 App`, `5173 Vite`) and the by-domain view groups them by `host:port`.
 - Settings "Open in" buttons use concise labels and a stable order so they fit the panel.
+- The popup tab list shows each tab's URL, marks duplicates with an `(Nx)` badge, and has a per-row button to jump to that tab for inspection. A "Select duplicates" tool and a "Close only" action let you remove tabs without adding them to Read Later.
 - Regression tests added for link opening modes, focus matching, tab cleanup, badge and local link labels.
 
 ## 1.0.8
