@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Read Later links now open through `chrome.tabs.create` / `chrome.tabs.update` instead of `window.open`, which could be blocked and could not open `file://` URLs. Absolute local file links are supported; when file access is disabled a hint is shown and the item is kept.
+- Clicking a link no longer triggers two full list rebuilds (the storage echo already re-renders).
+- Added a new "Open in" mode — **Focus / 已打开 / 定位**: if the link is already open it jumps to that tab (across windows when needed) instead of opening a duplicate. Matching ignores `www.` and URL fragments, understands `twitter.com` → `x.com`, and falls back to a new tab when nothing matches. Applies to Read Later links, nav cards, quick links and keyboard shortcuts.
+- All collect flows (widget Add all / Select some, popup Save all / Save selected) clean up extra newtab pages and keep exactly one dashboard, across all windows. A banner appears on the newtab page only when duplicates exist, with a one-click cleanup action.
+- Toolbar badge shows the number of real web tabs, colour-coded green / amber / red at 10 / 20 tabs.
+- Local links show a port prefix (`3000 App`, `5173 Vite`) and the by-domain view groups them by `host:port`.
+- Settings "Open in" buttons use concise labels and a stable order so they fit the panel.
+- Regression tests added for link opening modes, focus matching, tab cleanup, badge and local link labels.
+
 ## 1.0.8
 
 - Add local icon upload in the add/edit card dialog: PNG/JPG/WebP images are center-cropped to 64×64 and stored as compressed data URLs.
