@@ -1,5 +1,6 @@
 import type { CalendarNote } from './types'
 import { remindersForNote } from './utils/reminders'
+import { updateTabBadge } from './utils/tabBadge'
 
 const STATE_KEY = 'sidePanelOpen'
 const NOTES_KEY = 'lancer_calendar_notes'
@@ -153,9 +154,29 @@ chrome.notifications.onClicked.addListener((id) => {
   })
 })
 
-chrome.runtime.onStartup.addListener(() => { void rescheduleReminders() })
-chrome.runtime.onInstalled.addListener(() => { void rescheduleReminders() })
+chrome.runtime.onStartup.addListener(() => {
+  void rescheduleReminders()
+  void updateTabBadge()
+})
+chrome.runtime.onInstalled.addListener(() => {
+  void rescheduleReminders()
+  void updateTabBadge()
+})
 void rescheduleReminders()
+
+// ── Tab-count badge ─────────────────────────────────────────────────
+
+let badgeTimer: ReturnType<typeof setTimeout> | null = null
+function scheduleBadgeUpdate(): void {
+  if (badgeTimer) clearTimeout(badgeTimer)
+  badgeTimer = setTimeout(() => { badgeTimer = null; void updateTabBadge() }, 200)
+}
+
+chrome.tabs.onCreated.addListener(() => { void updateTabBadge() })
+chrome.tabs.onRemoved.addListener(() => { void updateTabBadge() })
+// onUpdated also fires for title/favicon/loading changes, so debounce it.
+chrome.tabs.onUpdated.addListener(scheduleBadgeUpdate)
+void updateTabBadge()
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'reschedule-reminders') {
