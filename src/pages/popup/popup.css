@@ -376,6 +376,10 @@ body {
 
 .popup-select-title {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   font-weight: 500;
   color: var(--text2);
@@ -383,10 +387,12 @@ body {
 
 .popup-select-toolbar {
   display: flex;
+  flex-shrink: 0;
   gap: 4px;
 }
 
 .popup-select-tool {
+  white-space: nowrap;
   font-size: 11px;
   padding: 3px 7px;
   border-radius: 5px;
@@ -567,15 +573,8 @@ body {
 }
 
 .popup-select-footer {
-  display: flex;
-  gap: 6px;
   padding: 8px 12px;
   border-top: .5px solid var(--border);
-}
-
-.popup-select-footer .popup-action {
-  flex: 1;
-  min-width: 0;
 }
 
 /* ── Focus visible ── */
