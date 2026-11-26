@@ -545,8 +545,6 @@ async function saveSelected() {
   }
 
   btnSaveSelected?.classList.add('is-success')
-  const icon = btnSaveSelected?.querySelector('i')
-  if (icon) icon.className = 'ri-check-line'
   if (lblSaveSelected) lblSaveSelected.textContent = t('popupSaved')
 
   const ids = selected.map(tab => tab.id)
