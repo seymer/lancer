@@ -385,8 +385,29 @@ export class ReadLaterWidget {
     return sld
   }
 
+  /** Keep the port for local/dev servers so different projects stay distinct. */
+  private static domainKeyFromUrl(url: URL): string {
+    const hostname = url.hostname
+    if (hostname === 'localhost' || hostname === '[::1]' || /^[\d.]+$/.test(hostname)) {
+      return url.port ? `${hostname}:${url.port}` : hostname
+    }
+    return ReadLaterWidget.extractDomainKey(hostname)
+  }
+
+  /** Port prefix for a saved link, e.g. "5173 Vite app". */
+  private static displayTitle(url: string, title: string): string {
+    const label = title || url || '—'
+    try {
+      const parsed = new URL(url)
+      if ((parsed.hostname === 'localhost' || parsed.hostname === '[::1]' || /^[\d.]+$/.test(parsed.hostname))
+        && parsed.port) return `${parsed.port} ${label}`
+    } catch { /* keep the raw title */ }
+    return label
+  }
+
   private static formatDomainLabel(domainKey: string): string {
     if (ReadLaterWidget.DOMAIN_LABELS[domainKey]) return ReadLaterWidget.DOMAIN_LABELS[domainKey]
+    if (domainKey === 'localhost' || domainKey.startsWith('localhost:') || /^[\d.:]+$/.test(domainKey)) return domainKey
     return domainKey.charAt(0).toUpperCase() + domainKey.slice(1)
   }
 
@@ -422,7 +443,7 @@ export class ReadLaterWidget {
     const domainMap = new Map<string, typeof allItems>()
     for (const entry of allItems) {
       let host = entry.item.url
-      try { host = ReadLaterWidget.extractDomainKey(new URL(entry.item.url).hostname) } catch { /* keep raw url */ }
+      try { host = ReadLaterWidget.domainKeyFromUrl(new URL(entry.item.url)) } catch { /* keep raw url */ }
       if (!domainMap.has(host)) domainMap.set(host, [])
       domainMap.get(host)!.push(entry)
     }
@@ -608,7 +629,7 @@ export class ReadLaterWidget {
   ): HTMLLIElement {
     const li = document.createElement('li')
     li.className = 'read-later-item' + (selectMode?.isSelected ? ' is-selected' : '')
-    const title = item.title || item.url || '—'
+    const title = ReadLaterWidget.displayTitle(item.url, item.title)
     if (selectMode) {
       li.innerHTML = `
         <span class="read-later-item-cb" role="button" tabindex="0" aria-pressed="${selectMode.isSelected}"><i class="ri-${selectMode.isSelected ? 'checkbox' : 'checkbox-blank'}-line" aria-hidden="true"></i></span>
