@@ -3,6 +3,7 @@ import type { ReadLaterGroup, ReadLaterItem, ReadLaterData } from '../../types'
 import { genId, getReadLaterData, saveReadLaterData, loadData } from '../../store/storage'
 import { initLocale, t } from '../../i18n'
 import { escHtml, escAttr } from '../../utils/escHtml'
+import { closeExtraNewTabs, resolveNewTabKeepId } from '../../utils/tabCleanup'
 
 /* ── DOM refs ── */
 const $ = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null
@@ -322,7 +323,7 @@ async function saveAll() {
 
   const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
   const newtabTabs = tabs.filter(tab => tab.url?.startsWith(newtabUrl))
-  const keepNewtabId = newtabTabs.length > 0 ? newtabTabs[0].id : null
+  const keepNewtabId = await resolveNewTabKeepId(tabs) ?? null
   
   const idsToClose = tabs
     .filter(tab => tab.id !== keepNewtabId && tab.url && !isBlockedUrl(tab.url))
@@ -352,6 +353,7 @@ async function saveAll() {
   if (idsToClose.length > 0) {
     await retryTabOperation(() => chrome.tabs.remove(idsToClose))
   }
+  await closeExtraNewTabs()
   if (newtabTabs.length === 0) {
     await retryTabOperation(() => chrome.tabs.create({ url: newtabUrl }))
   }
@@ -495,6 +497,7 @@ async function saveSelected() {
 
   const ids = selected.map(tab => tab.id)
   await retryTabOperation(() => chrome.tabs.remove(ids))
+  await closeExtraNewTabs()
   window.close()
 }
 
