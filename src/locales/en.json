@@ -364,6 +364,7 @@
   "popupSelectTabs": "Select tabs",
   "popupSelectTabsSub": "Choose to save",
   "popupSaved": "Saved!",
+  "popupClosedNewTabs": "Closed {count} new tabs",
   "popupAlreadySaved": "Already in read later",
   "popupNoValidTab": "Cannot save this page",
   "popupTabCount": "{count} tabs",

@@ -306,7 +306,8 @@ async function saveAll() {
   if (valid.length === 0) {
     // Only dashboard tabs open — there is nothing to save, but they still
     // need cleaning up before the popup closes.
-    await closeAllNewTabs()
+    const closed = await closeAllNewTabs()
+    if (closed.length > 0) showToast(t('popupClosedNewTabs', { count: String(closed.length) }))
     window.close()
     return
   }
@@ -353,7 +354,8 @@ async function saveAll() {
   if (idsToClose.length > 0) {
     await retryTabOperation(() => chrome.tabs.remove(idsToClose))
   }
-  await closeAllNewTabs()
+  const closed = await closeAllNewTabs()
+  if (closed.length > 0) showToast(t('popupClosedNewTabs', { count: String(closed.length) }))
   window.close()
 }
 
@@ -494,7 +496,8 @@ async function saveSelected() {
 
   const ids = selected.map(tab => tab.id)
   await retryTabOperation(() => chrome.tabs.remove(ids))
-  await closeAllNewTabs()
+  const closed = await closeAllNewTabs()
+  if (closed.length > 0) showToast(t('popupClosedNewTabs', { count: String(closed.length) }))
   window.close()
 }
 

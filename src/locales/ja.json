@@ -364,6 +364,7 @@
   "popupSelectTabs": "タブを選択",
   "popupSelectTabsSub": "タブを選択",
   "popupSaved": "保存しました！",
+  "popupClosedNewTabs": "{count} 個の newtab を閉じました",
   "popupAlreadySaved": "後で読むに既にあります",
   "popupNoValidTab": "このページは保存できません",
   "popupTabCount": "{count} タブ",
