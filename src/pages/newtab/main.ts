@@ -181,6 +181,10 @@ async function init(): Promise<void> {
     showWelcomeBanner()
   }
 
+  document.addEventListener('lancer:link-focused', () => {
+    showToast(t('readLaterFocusedExisting'))
+  })
+
   // Offer cleanup only when other dashboards are also open (across windows)
   void checkNewTabDupes()
   if (typeof chrome !== 'undefined' && chrome.tabs?.onCreated && chrome.tabs?.onRemoved) {
@@ -495,7 +499,10 @@ async function handleSettingsChange(settings: typeof appData.settings): Promise<
     prev.cardSize !== settings.cardSize || prev.iconStyle !== settings.iconStyle
   if (appearanceChanged) { applyTheme(); renderGroups() }
   if (prev.iconStyle !== settings.iconStyle) updateSidePanelBtnIcon(sidePanelOpen)
-  if (prev.openLinkIn !== settings.openLinkIn) renderQuickLinksBar()
+  if (prev.openLinkIn !== settings.openLinkIn) {
+    renderQuickLinksBar() // quick-link anchors encode the mode in target=
+    renderGroups()        // nav cards capture the mode when created
+  }
   if (prev.clockVisible !== settings.clockVisible ||
     (prev.sidebarHidden ?? []).join() !== (settings.sidebarHidden ?? []).join()) {
     mountSidebarWidgets()

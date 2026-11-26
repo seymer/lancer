@@ -49,7 +49,10 @@ export async function openLinkByMode(url: string, mode: OpenLinkIn): Promise<boo
   const safeUrl = validateUrl(url)
   if (!safeUrl) return false
 
-  if (mode === 'focusTab' && await focusExistingTab(safeUrl)) return true
+  if (mode === 'focusTab' && await focusExistingTab(safeUrl)) {
+    document.dispatchEvent(new CustomEvent('lancer:link-focused'))
+    return true
+  }
 
   if (typeof chrome !== 'undefined' && chrome.tabs) {
     try {
