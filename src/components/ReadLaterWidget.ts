@@ -95,13 +95,28 @@ export class ReadLaterWidget {
 
   private async persist(): Promise<void> {
     await saveReadLaterData(this.data)
-    this.render()
+    // A local storage write already notifies subscribeReadLaterStorage(), which
+    // calls load() -> render(). Rendering again here causes two full list
+    // rebuilds per click and can replace the nodes under an in-flight click.
+    if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) this.render()
   }
 
   private openUrl(url: string): void {
     const safeUrl = validateUrl(url)
     if (!safeUrl) return
     const mode = this.options.getOpenLinkIn()
+    // Prefer the extension tab APIs: window.open() is subject to the browser's
+    // popup blocker, which can allow the first click and silently block the
+    // rest. chrome.tabs.create/update work for every click, including when the
+    // widget lives in the side panel.
+    if (typeof chrome !== 'undefined' && chrome.tabs) {
+      if (mode === 'newTab') {
+        void ReadLaterWidget.retryTabOperation(() => chrome.tabs.create({ url: safeUrl }))
+      } else {
+        void ReadLaterWidget.retryTabOperation(() => chrome.tabs.update({ url: safeUrl }))
+      }
+      return
+    }
     if (mode === 'newTab') window.open(safeUrl, '_blank', 'noopener,noreferrer')
     else window.location.href = safeUrl
   }
