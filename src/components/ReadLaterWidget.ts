@@ -55,7 +55,6 @@ export class ReadLaterWidget {
         <div class="widget-header-actions">
           <button type="button" class="widget-action" id="rlShareAll" title="${t('readLaterShareAll')}"><i class="ri-share-forward-line" aria-hidden="true"></i></button>
           <button type="button" class="widget-action" id="rlImport" title="${t('readLaterImport')}"><i class="ri-clipboard-line" aria-hidden="true"></i></button>
-          <button type="button" class="widget-action" id="rlCloseNewTabs" title="${t('readLaterCloseNewTabs')}"><i class="ri-close-circle-line" aria-hidden="true"></i></button>
           <button type="button" class="widget-action read-later-view-toggle" id="rlViewToggle" title="${t('readLaterViewByDomain')}"><i class="ri-node-tree" aria-hidden="true"></i></button>
           <button type="button" class="widget-action widget-action-danger" id="rlClearAll">${t('readLaterClearAll')}</button>
         </div>
@@ -80,7 +79,6 @@ export class ReadLaterWidget {
       ],
     ))
     el.querySelector('#rlImport')!.addEventListener('click', () => this.openImportOverlay())
-    el.querySelector('#rlCloseNewTabs')!.addEventListener('click', () => { void this.cleanupNewTabs() })
     el.querySelector('#rlViewToggle')!.addEventListener('click', () => {
       this.viewMode = this.viewMode === 'default' ? 'byDomain' : 'default'
       const btn = el.querySelector<HTMLButtonElement>('#rlViewToggle')!
@@ -102,13 +100,6 @@ export class ReadLaterWidget {
     // calls load() -> render(). Rendering again here causes two full list
     // rebuilds per click and can replace the nodes under an in-flight click.
     if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) this.render()
-  }
-
-  private async cleanupNewTabs(): Promise<void> {
-    const closed = await closeExtraNewTabs()
-    this.options.onToast?.(closed.length > 0
-      ? t('readLaterExtraNewTabsClosed', { count: String(closed.length) })
-      : t('readLaterNoExtraNewTabs'))
   }
 
   private async openUrl(url: string): Promise<boolean> {

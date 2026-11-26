@@ -31,13 +31,17 @@ export function isNewTabUrl(url: string | undefined): boolean {
   )
 }
 
+export function findNewTabs(tabs: chrome.tabs.Tab[]): chrome.tabs.Tab[] {
+  return tabs.filter(tab => isNewTabUrl(tab.url))
+}
+
 /**
  * Choose the dashboard tab to survive a cleanup: the one hosting this widget
  * first, then the active tab, then the leftmost one. side panel/popup pages
  * have no hosting tab, so they fall through to active/leftmost.
  */
 export async function resolveNewTabKeepId(tabs: chrome.tabs.Tab[]): Promise<number | undefined> {
-  const newTabs = tabs.filter(tab => isNewTabUrl(tab.url))
+  const newTabs = findNewTabs(tabs)
   if (newTabs.length === 0) return undefined
 
   if (chrome.tabs?.getCurrent) {
@@ -50,13 +54,13 @@ export async function resolveNewTabKeepId(tabs: chrome.tabs.Tab[]): Promise<numb
   return active?.id ?? newTabs[0].id
 }
 
-/** Close every dashboard tab in this window except the one we want to keep. */
+/** Close every dashboard tab in every window except the one we want to keep. */
 export async function closeExtraNewTabs(): Promise<number[]> {
   if (typeof chrome === 'undefined' || !chrome.tabs) return []
-  const tabs = await chrome.tabs.query({ currentWindow: true })
+  const tabs = await chrome.tabs.query({})
   const keepId = await resolveNewTabKeepId(tabs)
-  const ids = tabs
-    .filter(tab => isNewTabUrl(tab.url) && tab.id !== keepId)
+  const ids = findNewTabs(tabs)
+    .filter(tab => tab.id !== keepId)
     .map(tab => tab.id)
     .filter((id): id is number => id != null)
   if (ids.length > 0) await retryTabOperation(() => chrome.tabs.remove(ids))

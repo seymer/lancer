@@ -4,6 +4,7 @@ import { upcomingNotes } from '../../utils/reminders'
 import { escAttr, escHtml } from '../../utils/escHtml'
 import { initLocale, t, getLocale, resolveLocale } from '../../i18n'
 import { formatCalendarMini } from '../../utils/time'
+import { closeExtraNewTabs, findNewTabs } from '../../utils/tabCleanup'
 import { filterNavItems } from '../../components/SearchBar'
 import { createGroupBlock, destroyGroupSortables, refreshGroupBlock } from '../../components/GroupBlock'
 import { createNavCard } from '../../components/NavCard'
@@ -178,6 +179,53 @@ async function init(): Promise<void> {
   if (firstRun) {
     showWelcomeBanner()
   }
+
+  // Offer cleanup only when other dashboards are also open (across windows)
+  void checkNewTabDupes()
+  if (typeof chrome !== 'undefined' && chrome.tabs?.onCreated && chrome.tabs?.onRemoved) {
+    chrome.tabs.onCreated.addListener(() => { void checkNewTabDupes() })
+    chrome.tabs.onRemoved.addListener(() => { void checkNewTabDupes() })
+  }
+}
+
+let dupeBanner: HTMLElement | null = null
+
+async function checkNewTabDupes(): Promise<void> {
+  if (typeof chrome === 'undefined' || !chrome.tabs) return
+  const newTabs = findNewTabs(await chrome.tabs.query({}))
+  const message = t('newtabDupeMessage', { count: String(newTabs.length) })
+
+  if (newTabs.length <= 1) {
+    dupeBanner?.remove()
+    dupeBanner = null
+    return
+  }
+  if (dupeBanner) {
+    const messageEl = dupeBanner.querySelector<HTMLElement>('[data-message]')
+    if (messageEl) messageEl.textContent = message
+    return
+  }
+
+  const banner = document.createElement('div')
+  banner.className = 'welcome-banner newtab-dupe-banner'
+  banner.innerHTML = `
+    <div class="welcome-banner-content">
+      <i class="ri-file-copy-line" aria-hidden="true"></i>
+      <span data-message></span>
+    </div>
+    <button type="button" class="newtab-dupe-close">${t('newtabDupeClose')}</button>
+  `
+  banner.querySelector<HTMLElement>('[data-message]')!.textContent = message
+  banner.querySelector('.newtab-dupe-close')!.addEventListener('click', async () => {
+    const closed = await closeExtraNewTabs()
+    banner.classList.add('hiding')
+    setTimeout(() => banner.remove(), 200)
+    dupeBanner = null
+    if (closed.length > 0) showToast(t('newtabDupeClosed', { count: String(closed.length) }))
+  })
+  document.body.appendChild(banner)
+  requestAnimationFrame(() => banner.classList.add('visible'))
+  dupeBanner = banner
 }
 
 function showWelcomeBanner(): void {

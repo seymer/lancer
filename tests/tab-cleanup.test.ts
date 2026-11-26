@@ -109,34 +109,15 @@ describe('tab cleanup', () => {
     widget.destroy()
   })
 
-  it('exposes a manual cleanup button in the widget', async () => {
-    await clearSyncedCloudData()
+  it('looks across all windows when cleaning up', async () => {
     const remove = installTabs([
       { id: 1, url: `${BASE}#ws-a` },
       { id: 2, url: `${BASE}#ws-b`, active: true },
+      { id: 3, url: 'https://example.com' },
     ], 1)
-    ;(globalThis as any).chrome.storage.local.get = (_k: string, cb: (r: Record<string, unknown>) => void) => cb({
-      lancer_read_later: JSON.stringify({ ungrouped: [], groups: [] }),
-      lancer_data: JSON.stringify({ settings: { openLinkIn: 'newTab', syncEnabled: false } }),
-    })
-    ;(globalThis as any).chrome.storage.local.set = (_o: unknown, cb: () => void) => cb()
-    ;(globalThis as any).chrome.storage.sync = { get: (_k: unknown, cb: (r: Record<string, unknown>) => void) => cb({}) }
-    ;(globalThis as any).chrome.extension = { isAllowedFileSchemeAccess: (cb: (v: boolean) => void) => cb(true) }
-
-    const toasts: string[] = []
-    const widget = new ReadLaterWidget({
-      getOpenLinkIn: () => 'newTab',
-      confirm: async () => true,
-      onToast: msg => toasts.push(msg),
-    })
-    document.body.appendChild((widget as any).el)
-    for (let i = 0; i < 50; i++) await Promise.resolve()
-
-    document.querySelector<HTMLButtonElement>('#rlCloseNewTabs')!.click()
-    for (let i = 0; i < 50; i++) await Promise.resolve()
-
+    const query = (globalThis as any).chrome.tabs.query
+    await closeExtraNewTabs()
+    expect(query).toHaveBeenCalledWith({})
     expect(remove).toHaveBeenCalledWith([2])
-    expect(toasts.length).toBeGreaterThan(0)
-    widget.destroy()
   })
 })

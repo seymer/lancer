@@ -4642,6 +4642,29 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text);
 }
 
+.newtab-dupe-banner {
+  border-color: var(--border-h);
+  top: 12px;
+}
+
+.newtab-dupe-close {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--bg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity .15s;
+}
+
+.newtab-dupe-close:hover {
+  opacity: .85;
+}
+
 .toast {
   position: fixed;
   bottom: 72px; /* Above workspace indicator (24px + 48px) */
