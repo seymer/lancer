@@ -364,7 +364,7 @@
   "popupSelectTabs": "选择保存",
   "popupSelectTabsSub": "手动勾选标签",
   "popupSaved": "已保存！",
-  "popupClosedNewTabs": "已关闭 {count} 个 newtab 页",
+  "popupClosedNewTabs": "已关闭 {count} 个多余的 newtab 页",
   "popupAlreadySaved": "已在稍后阅读中",
   "popupNoValidTab": "当前页面无法保存",
   "popupTabCount": "{count} 个标签页",

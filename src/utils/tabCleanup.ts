@@ -50,18 +50,6 @@ export async function resolveNewTabKeepId(tabs: chrome.tabs.Tab[]): Promise<numb
   return active?.id ?? newTabs[0].id
 }
 
-/** Close every dashboard tab in this window, including the last one. Safe from popup/side panel, which do not live in a tab. */
-export async function closeAllNewTabs(): Promise<number[]> {
-  if (typeof chrome === 'undefined' || !chrome.tabs) return []
-  const tabs = await chrome.tabs.query({ currentWindow: true })
-  const ids = tabs
-    .filter(tab => isNewTabUrl(tab.url))
-    .map(tab => tab.id)
-    .filter((id): id is number => id != null)
-  if (ids.length > 0) await retryTabOperation(() => chrome.tabs.remove(ids))
-  return ids
-}
-
 /** Close every dashboard tab in this window except the one we want to keep. */
 export async function closeExtraNewTabs(): Promise<number[]> {
   if (typeof chrome === 'undefined' || !chrome.tabs) return []

@@ -364,7 +364,7 @@
   "popupSelectTabs": "選擇儲存",
   "popupSelectTabsSub": "手動勾選分頁",
   "popupSaved": "已儲存！",
-  "popupClosedNewTabs": "已關閉 {count} 個 newtab 分頁",
+  "popupClosedNewTabs": "已關閉 {count} 個多餘的 newtab 分頁",
   "popupAlreadySaved": "已在稍後閱讀中",
   "popupNoValidTab": "目前頁面無法儲存",
   "popupTabCount": "{count} 個分頁",

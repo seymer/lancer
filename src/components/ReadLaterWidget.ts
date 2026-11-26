@@ -815,7 +815,9 @@ export class ReadLaterWidget {
             .filter(wt => wt.id !== keepId && wt.url && !ReadLaterWidget.BLOCKED_SCHEMES.some(s => wt.url!.startsWith(s)))
             .map(wt => wt.id)
             .filter((id): id is number => id != null)
-          if (idsToClose.length > 0) await retryTabOperation(() => chrome.tabs.remove(idsToClose))
+          if (idsToClose.length > 0) {
+            try { await retryTabOperation(() => chrome.tabs.remove(idsToClose)) } catch { /* ignore protected tabs */ }
+          }
           await closeExtraNewTabs()
           this.options.onToast?.(t('readLaterNoNewTabsClosed'))
         }
@@ -839,10 +841,12 @@ export class ReadLaterWidget {
         }
         const keepId = await resolveNewTabKeepId(allWindowTabs)
         const idsToClose = allWindowTabs
-          .filter(wt => wt.id !== keepId)
+          .filter(wt => wt.id !== keepId && wt.url && !ReadLaterWidget.BLOCKED_SCHEMES.some(s => wt.url!.startsWith(s)))
           .map(wt => wt.id)
           .filter((id): id is number => id != null)
-        if (idsToClose.length > 0) await retryTabOperation(() => chrome.tabs.remove(idsToClose))
+        if (idsToClose.length > 0) {
+          try { await retryTabOperation(() => chrome.tabs.remove(idsToClose)) } catch { /* ignore protected tabs */ }
+        }
         await closeExtraNewTabs()
       }
       this.closeAddAllOverlay()

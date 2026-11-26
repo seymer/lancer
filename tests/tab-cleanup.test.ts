@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { closeAllNewTabs, closeExtraNewTabs, isNewTabUrl, resolveNewTabKeepId } from '../src/utils/tabCleanup'
+import { closeExtraNewTabs, isNewTabUrl, resolveNewTabKeepId } from '../src/utils/tabCleanup'
 import { ReadLaterWidget } from '../src/components/ReadLaterWidget'
 import { clearSyncedCloudData } from '../src/store/storage'
 
@@ -10,7 +10,10 @@ function installTabs(tabs: { id: number; url: string; active?: boolean }[], curr
   ;(globalThis as any).chrome = {
     runtime: { getURL: (p: string) => 'chrome-extension://fake/' + p },
     tabs: {
-      query: vi.fn(async () => tabs),
+      query: vi.fn((_info: unknown, cb?: (t: unknown) => void) => {
+        if (cb) { cb(tabs); return undefined }
+        return Promise.resolve(tabs)
+      }),
       getCurrent: vi.fn(async () => (currentId == null ? undefined : { id: currentId })),
       remove,
     },
@@ -55,17 +58,6 @@ describe('tab cleanup', () => {
     expect(await resolveNewTabKeepId(tabs as any)).toBe(2)
   })
 
-  it('closes all dashboard tabs when invoked from the popup', async () => {
-    const tabs = [
-      { id: 1, url: `${BASE}#ws-a` },
-      { id: 2, url: `${BASE}#ws-b`, active: true },
-      { id: 3, url: 'https://example.com' },
-    ]
-    const remove = installTabs(tabs, 2)
-    expect(await closeAllNewTabs()).toEqual([1, 2])
-    expect(remove).toHaveBeenCalledWith([1, 2])
-  })
-
   it('closes every dashboard tab except the kept one', async () => {
     const tabs = [
       { id: 1, url: `${BASE}#ws-a` },
@@ -77,6 +69,44 @@ describe('tab cleanup', () => {
     const closed = await closeExtraNewTabs()
     expect(closed).toEqual([1, 3])
     expect(remove).toHaveBeenCalledWith([1, 3])
+  })
+
+  it('Add all closes collected tabs and extra newtabs but keeps the current one', async () => {
+    await clearSyncedCloudData()
+    const tabs = [
+      { id: 1, url: `${BASE}#ws-a` },
+      { id: 2, url: `${BASE}#ws-b` },
+      { id: 3, url: `${BASE}#ws-c` },
+      { id: 4, url: 'https://example.com/page' },
+    ]
+    const remove = installTabs(tabs, 2)
+    ;(globalThis as any).chrome.storage.local.get = (_k: string, cb: (r: Record<string, unknown>) => void) => cb({
+      lancer_read_later: JSON.stringify({ ungrouped: [], groups: [] }),
+      lancer_data: JSON.stringify({ settings: { openLinkIn: 'newTab', syncEnabled: false } }),
+    })
+    ;(globalThis as any).chrome.storage.local.set = (_o: unknown, cb: () => void) => cb()
+    ;(globalThis as any).chrome.storage.sync = { get: (_k: unknown, cb: (r: Record<string, unknown>) => void) => cb({}) }
+    ;(globalThis as any).chrome.extension = { isAllowedFileSchemeAccess: (cb: (v: boolean) => void) => cb(true) }
+    ;(globalThis as any).chrome.tabs.create = vi.fn(async () => ({ id: 5 }))
+
+    const widget = new ReadLaterWidget({
+      getOpenLinkIn: () => 'newTab',
+      confirm: async () => true,
+    })
+    document.body.appendChild((widget as any).el)
+    for (let i = 0; i < 50; i++) await Promise.resolve()
+
+    document.querySelector<HTMLButtonElement>('#rlAddAll')!.click()
+    for (let i = 0; i < 10; i++) await Promise.resolve()
+    document.querySelector<HTMLButtonElement>('#rlAddAllConfirm')!.click()
+    for (let i = 0; i < 100; i++) await Promise.resolve()
+
+    const closed = remove.mock.calls.flat(2)
+    expect(closed).toContain(4)
+    expect(closed).toContain(1)
+    expect(closed).toContain(3)
+    expect(closed).not.toContain(2)
+    widget.destroy()
   })
 
   it('exposes a manual cleanup button in the widget', async () => {
