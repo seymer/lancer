@@ -352,6 +352,8 @@
   "readLaterImportDefaultName": "共有から読み込み",
   "readLaterImported": "{count} 個のリンクを読み込みました",
   "readLaterOpened": "{count} 個のリンクを開きました",
+  "readLaterFileAccessRequired": "ローカルリンクを開くには拡張機能の詳細で「ファイル URL へのアクセスを許可」を有効にしてください",
+  "readLaterOpenFailed": "リンクを開けませんでした",
   "popupSaveCurrent": "現在のタブ",
   "popupSaveCurrentSub": "保存して閉じる",
   "popupSaveAll": "すべて保存",

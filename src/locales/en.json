@@ -352,6 +352,8 @@
   "readLaterImportDefaultName": "Shared import",
   "readLaterImported": "Imported {count} links",
   "readLaterOpened": "Opened {count} links",
+  "readLaterFileAccessRequired": "Enable \"Allow access to file URLs\" in the extension details to open local links",
+  "readLaterOpenFailed": "Could not open the link",
   "popupSaveCurrent": "Current tabs",
   "popupSaveCurrentSub": "Save & close",
   "popupSaveAll": "Collect tabs",

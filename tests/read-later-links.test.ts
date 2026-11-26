@@ -1,16 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ReadLaterWidget } from '../src/components/ReadLaterWidget'
 import { clearSyncedCloudData } from '../src/store/storage'
+import { sanitizeHref, validateUrl } from '../src/utils/escHtml'
 
 type Listener = (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => void
 
-function installChrome(openLinkIn: 'newTab' | 'currentTab') {
+function installChrome(
+  openLinkIn: 'newTab' | 'currentTab',
+  opts?: { fileAccessAllowed?: boolean; items?: { id: string; url: string; title: string }[] },
+) {
   const store: Record<string, unknown> = {
     lancer_read_later: JSON.stringify({
       ungrouped: [],
       groups: [{
         id: 'g1', name: 'Group', addedAt: 1,
-        items: [
+        items: opts?.items ?? [
           { id: 'a', url: 'https://example.com/a', title: 'A' },
           { id: 'b', url: 'https://example.com/b', title: 'B' },
         ],
@@ -44,6 +48,7 @@ function installChrome(openLinkIn: 'newTab' | 'currentTab') {
       onChanged: { addListener: (l: Listener) => listeners.add(l), removeListener: (l: Listener) => listeners.delete(l) },
     },
     runtime: { getURL: (p: string) => 'chrome-extension://fake/' + p },
+    extension: { isAllowedFileSchemeAccess: (cb: (allowed: boolean) => void) => cb(opts?.fileAccessAllowed ?? true) },
     tabs,
   }
   return { store, tabs }
@@ -105,5 +110,52 @@ describe('read later link clicks', () => {
     expect(tabs.update).toHaveBeenNthCalledWith(2, { url: 'https://example.com/b' })
     expect(tabs.create).not.toHaveBeenCalled()
     expect(openSpy).not.toHaveBeenCalled()
+  })
+
+  it('accepts absolute file:// URLs in the URL helpers', () => {
+    const file = 'file:///Users/mu/Developer/englishpod_all/webapp/index.html'
+    expect(validateUrl(file)).toBe(file)
+    expect(sanitizeHref(file)).toBe(file)
+    expect(validateUrl('file://')).toBeNull()
+    expect(sanitizeHref('javascript:alert(1)')).toBe('#')
+  })
+
+  it('opens a saved local file link and removes it', async () => {
+    const file = 'file:///Users/mu/Developer/englishpod_all/webapp/index.html'
+    const { tabs } = installChrome('newTab', { items: [{ id: 'f', url: file, title: 'Local app' }] })
+    widget = new ReadLaterWidget({ getOpenLinkIn: () => 'newTab', confirm: async () => true })
+    document.body.appendChild((widget as any).el)
+    await flush()
+
+    const anchor = document.querySelector<HTMLAnchorElement>('.read-later-link')!
+    expect(anchor.getAttribute('href')).toBe(file)
+    anchor.click()
+    await flush()
+
+    expect(tabs.create).toHaveBeenCalledWith({ url: file })
+    expect(document.querySelector('.read-later-link')).toBeNull()
+  })
+
+  it('keeps the link when file access is disabled', async () => {
+    const file = 'file:///Users/mu/Developer/englishpod_all/webapp/index.html'
+    const { tabs } = installChrome('newTab', {
+      fileAccessAllowed: false,
+      items: [{ id: 'f', url: file, title: 'Local app' }],
+    })
+    const toasts: string[] = []
+    widget = new ReadLaterWidget({
+      getOpenLinkIn: () => 'newTab',
+      confirm: async () => true,
+      onToast: msg => toasts.push(msg),
+    })
+    document.body.appendChild((widget as any).el)
+    await flush()
+
+    document.querySelector<HTMLAnchorElement>('.read-later-link')!.click()
+    await flush()
+
+    expect(tabs.create).not.toHaveBeenCalled()
+    expect(document.querySelector('.read-later-link')).not.toBeNull()
+    expect(toasts.length).toBeGreaterThan(0)
   })
 })

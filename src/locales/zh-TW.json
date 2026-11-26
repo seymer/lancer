@@ -352,6 +352,8 @@
   "readLaterImportDefaultName": "分享匯入",
   "readLaterImported": "已匯入 {count} 個連結",
   "readLaterOpened": "已開啟 {count} 個連結",
+  "readLaterFileAccessRequired": "請在擴充功能詳情頁開啟「允許存取檔案網址」後再開啟本機連結",
+  "readLaterOpenFailed": "連結開啟失敗",
   "popupSaveCurrent": "儲存目前",
   "popupSaveCurrentSub": "儲存並關閉",
   "popupSaveAll": "全部儲存",

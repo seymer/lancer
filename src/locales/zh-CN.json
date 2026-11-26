@@ -352,6 +352,8 @@
   "readLaterImportDefaultName": "分享导入",
   "readLaterImported": "已导入 {count} 个链接",
   "readLaterOpened": "已打开 {count} 个链接",
+  "readLaterFileAccessRequired": "请在扩展详情页开启「允许访问文件网址」后再打开本地链接",
+  "readLaterOpenFailed": "链接打开失败",
   "popupSaveCurrent": "保存当前",
   "popupSaveCurrentSub": "保存并关闭",
   "popupSaveAll": "全部保存",

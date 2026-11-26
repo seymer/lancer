@@ -101,24 +101,42 @@ export class ReadLaterWidget {
     if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) this.render()
   }
 
-  private openUrl(url: string): void {
+  private async openUrl(url: string): Promise<boolean> {
     const safeUrl = validateUrl(url)
-    if (!safeUrl) return
+    if (!safeUrl) return false
     const mode = this.options.getOpenLinkIn()
-    // Prefer the extension tab APIs: window.open() is subject to the browser's
-    // popup blocker, which can allow the first click and silently block the
-    // rest. chrome.tabs.create/update work for every click, including when the
-    // widget lives in the side panel.
+
+    // chrome.tabs is used instead of window.open(): window.open cannot open
+    // file:// URLs from an extension page at all, while tabs.create can.
     if (typeof chrome !== 'undefined' && chrome.tabs) {
-      if (mode === 'newTab') {
-        void ReadLaterWidget.retryTabOperation(() => chrome.tabs.create({ url: safeUrl }))
-      } else {
-        void ReadLaterWidget.retryTabOperation(() => chrome.tabs.update({ url: safeUrl }))
+      if (/^file:\/\//i.test(safeUrl) && chrome.extension?.isAllowedFileSchemeAccess) {
+        const allowed = await new Promise<boolean>(resolve => chrome.extension.isAllowedFileSchemeAccess(resolve))
+        if (!allowed) {
+          this.options.onToast?.(t('readLaterFileAccessRequired'))
+          return false
+        }
       }
-      return
+      try {
+        if (mode === 'newTab') {
+          await ReadLaterWidget.retryTabOperation(() => chrome.tabs.create({ url: safeUrl }))
+        } else {
+          // Don't await — the current tab navigates away and the page may unload.
+          void ReadLaterWidget.retryTabOperation(() => chrome.tabs.update({ url: safeUrl }))
+            .catch(() => this.options.onToast?.(t('readLaterOpenFailed')))
+        }
+        return true
+      } catch {
+        this.options.onToast?.(t('readLaterOpenFailed'))
+        return false
+      }
     }
-    if (mode === 'newTab') window.open(safeUrl, '_blank', 'noopener,noreferrer')
-    else window.location.href = safeUrl
+
+    if (mode === 'newTab') {
+      if (!window.open(safeUrl, '_blank', 'noopener,noreferrer')) return false
+    } else {
+      window.location.href = safeUrl
+    }
+    return true
   }
 
   private formatAddedAt(ts: number): string {
@@ -602,8 +620,7 @@ export class ReadLaterWidget {
       `
       li.querySelector('.read-later-link')!.addEventListener('click', (e) => {
         e.preventDefault()
-        this.openUrl(item.url)
-        onDelete(item.id)
+        void this.openUrl(item.url).then(ok => { if (ok) onDelete(item.id) })
       })
       li.querySelector('.read-later-item-del')!.addEventListener('click', (e) => {
         e.stopPropagation()
@@ -1166,7 +1183,7 @@ export class ReadLaterWidget {
         title.addEventListener('click', (e) => {
           e.preventDefault()
           e.stopPropagation()
-          this.openUrl(item.url)
+          void this.openUrl(item.url)
         })
         const url = document.createElement('span')
         url.className = 'read-later-import-item-url'
