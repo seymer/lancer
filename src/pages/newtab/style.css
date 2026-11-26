@@ -4389,18 +4389,7 @@ html.is-dragging .sidebar-sortable-chosen {
   white-space: nowrap;
 }
 
-/* Three long labels do not fit next to the label in a 300px panel */
-.settings-row--open-link {
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.settings-row--open-link .card-size-opts {
-  flex-wrap: wrap;
-  flex-shrink: 1;
-  min-width: 0;
-}
-
+/* Keep the three short mode labels on one line in the 300px panel */
 .settings-row--open-link .card-size-btn {
   padding: 5px 9px;
   font-size: 11px;
