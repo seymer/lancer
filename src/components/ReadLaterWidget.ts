@@ -1,11 +1,10 @@
-import type { ReadLaterData, ReadLaterGroup, ReadLaterItem } from '../types'
+import type { OpenLinkIn, ReadLaterData, ReadLaterGroup, ReadLaterItem } from '../types'
 import { genId, getReadLaterData, saveReadLaterData, subscribeReadLaterStorage } from '../store/storage'
 import { t } from '../i18n'
 import { escHtml, escAttr, sanitizeHref, validateUrl } from '../utils/escHtml'
 import { decodeReadLaterShare, encodeReadLaterShare } from '../utils/readLaterShare'
 import { closeExtraNewTabs, resolveNewTabKeepId, retryTabOperation } from '../utils/tabCleanup'
-
-type OpenLinkIn = 'newTab' | 'currentTab'
+import { focusExistingTab } from '../utils/openLink'
 
 /** Sentinel for selection mode when source is ungrouped items */
 const UNGROUPED_ID = '__ungrouped__'
@@ -107,6 +106,11 @@ export class ReadLaterWidget {
     if (!safeUrl) return false
     const mode = this.options.getOpenLinkIn()
 
+    if (mode === 'focusTab' && await focusExistingTab(safeUrl)) {
+      this.options.onToast?.(t('readLaterFocusedExisting'))
+      return true
+    }
+
     // chrome.tabs is used instead of window.open(): window.open cannot open
     // file:// URLs from an extension page at all, while tabs.create can.
     if (typeof chrome !== 'undefined' && chrome.tabs) {
@@ -118,7 +122,7 @@ export class ReadLaterWidget {
         }
       }
       try {
-        if (mode === 'newTab') {
+        if (mode !== 'currentTab') {
           await retryTabOperation(() => chrome.tabs.create({ url: safeUrl }))
         } else {
           // Don't await — the current tab navigates away and the page may unload.
@@ -132,7 +136,7 @@ export class ReadLaterWidget {
       }
     }
 
-    if (mode === 'newTab') {
+    if (mode !== 'currentTab') {
       if (!window.open(safeUrl, '_blank', 'noopener,noreferrer')) return false
     } else {
       window.location.href = safeUrl

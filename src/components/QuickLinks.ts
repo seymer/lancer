@@ -2,6 +2,7 @@ import type { QuickLink, OpenLinkIn, AppSettings } from '../types'
 import { getQuickLinks, saveQuickLinks, getQuickLinksMode, saveQuickLinksMode, getQuickLinksEditMode, saveQuickLinksEditMode } from '../store/storage'
 import { t } from '../i18n'
 import { escHtml as escapeHtml, sanitizeHref } from '../utils/escHtml'
+import { openLinkByMode } from '../utils/openLink'
 import { getRemixClassForStyle } from '../utils/icon'
 import { QuickLinkModal } from './QuickLinkModal'
 import Sortable from 'sortablejs'
@@ -90,6 +91,15 @@ export async function renderQuickLinks(container: HTMLElement, options?: { openL
         </div>
       </div>
     `
+
+    if (openLinkIn === 'focusTab') {
+      container.querySelectorAll<HTMLAnchorElement>('.quick-link[href]').forEach((anchor) => {
+        anchor.addEventListener('click', (e) => {
+          e.preventDefault()
+          void openLinkByMode(anchor.getAttribute('href') ?? '', 'focusTab')
+        })
+      })
+    }
 
     if (_sortableInstance) {
       _sortableInstance.destroy()

@@ -48,7 +48,7 @@ export const VALID_ICON_STYLES: RemixIconStyle[] = ['line', 'fill']
 
 export const VALID_LANGUAGES: LanguageSetting[] = ['auto', 'zh-CN', 'zh-TW', 'en', 'ja']
 
-export const VALID_OPEN_LINK: OpenLinkIn[] = ['newTab', 'currentTab']
+export const VALID_OPEN_LINK: OpenLinkIn[] = ['newTab', 'currentTab', 'focusTab']
 
 export const VALID_CLOCK_FORMATS: ClockFormat[] = ['auto', '12h', '24h']
 

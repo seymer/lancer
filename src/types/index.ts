@@ -31,8 +31,8 @@ export type RemixIconStyle = 'line' | 'fill'
 
 export type LanguageSetting = 'auto' | 'zh-CN' | 'zh-TW' | 'en' | 'ja'
 
-/** When opening nav/quick link: new tab or current tab */
-export type OpenLinkIn = 'newTab' | 'currentTab'
+/** When opening a link: new tab, current tab, or jump to an already-open tab */
+export type OpenLinkIn = 'newTab' | 'currentTab' | 'focusTab'
 
 /** Logo source for card auto icon (only when icon type is auto) */
 export type FaviconSource =

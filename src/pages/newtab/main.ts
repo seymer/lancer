@@ -5,6 +5,7 @@ import { escAttr, escHtml } from '../../utils/escHtml'
 import { initLocale, t, getLocale, resolveLocale } from '../../i18n'
 import { formatCalendarMini } from '../../utils/time'
 import { closeExtraNewTabs, findNewTabs } from '../../utils/tabCleanup'
+import { openLinkByMode } from '../../utils/openLink'
 import { filterNavItems } from '../../components/SearchBar'
 import { createGroupBlock, destroyGroupSortables, refreshGroupBlock } from '../../components/GroupBlock'
 import { createNavCard } from '../../components/NavCard'
@@ -566,13 +567,7 @@ function openQuickLinkByIndex(index: number): void {
   if (index < links.length) {
     const link = links[index]
     const url = link.getAttribute('href')
-    if (url) {
-      if (appData.settings.openLinkIn === 'newTab') {
-        window.open(url, '_blank', 'noopener,noreferrer')
-      } else {
-        window.location.href = url
-      }
-    }
+    if (url) void openLinkByMode(url, appData.settings.openLinkIn)
   }
 }
 

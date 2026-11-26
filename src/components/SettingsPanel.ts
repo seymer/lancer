@@ -164,6 +164,7 @@ export class SettingsPanel {
           <div class="card-size-opts">
             <button type="button" class="card-size-btn ${this.settings.openLinkIn === 'newTab' ? 'active' : ''}" data-open-link="newTab">${t('openLinkNewTab')}</button>
             <button type="button" class="card-size-btn ${this.settings.openLinkIn === 'currentTab' ? 'active' : ''}" data-open-link="currentTab">${t('openLinkCurrentTab')}</button>
+            <button type="button" class="card-size-btn ${this.settings.openLinkIn === 'focusTab' ? 'active' : ''}" data-open-link="focusTab">${t('openLinkFocusTab')}</button>
           </div>
         </div>
         <div class="settings-row">
