@@ -5,6 +5,7 @@ import { escHtml, escAttr, sanitizeHref, validateUrl } from '../utils/escHtml'
 import { decodeReadLaterShare, encodeReadLaterShare } from '../utils/readLaterShare'
 import { closeExtraNewTabs, resolveNewTabKeepId, retryTabOperation } from '../utils/tabCleanup'
 import { focusExistingTab } from '../utils/openLink'
+import { saveAsBookmarkFolder, saveAsNavGroup, type TransferItem } from '../utils/readLaterTransfer'
 
 /** Sentinel for selection mode when source is ungrouped items */
 const UNGROUPED_ID = '__ungrouped__'
@@ -25,6 +26,7 @@ export class ReadLaterWidget {
   private regroupOverlay: HTMLElement | null = null
   private importOverlay: HTMLElement | null = null
   private shareOverlay: HTMLElement | null = null
+  private groupMenu: HTMLElement | null = null
   private groupCollapsed = new Map<string, boolean>()
   /** Group id currently in selection mode */
   private selectionModeGroupId: string | null = null
@@ -43,6 +45,7 @@ export class ReadLaterWidget {
 
   destroy(): void {
     this.unsubscribeStorage()
+    this.closeGroupMenu()
   }
 
   private build(): HTMLElement {
@@ -149,7 +152,87 @@ export class ReadLaterWidget {
     return d.toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
   }
 
+  private closeGroupMenu(): void {
+    this.groupMenu?.remove()
+    this.groupMenu = null
+    document.removeEventListener('keydown', this.groupMenuKeyHandler)
+    document.removeEventListener('click', this.groupMenuOutsideHandler)
+  }
+
+  private groupMenuKeyHandler = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape') this.closeGroupMenu()
+  }
+
+  private groupMenuOutsideHandler = (e: MouseEvent): void => {
+    if (!this.groupMenu?.contains(e.target as Node)) this.closeGroupMenu()
+  }
+
+  private showGroupMenu(anchor: HTMLElement, target: { groupId: string; name: string; items: TransferItem[] }): void {
+    this.closeGroupMenu()
+    const menu = document.createElement('div')
+    menu.className = 'read-later-group-menu'
+    menu.innerHTML = `
+      <button type="button" data-action="nav"><i class="ri-node-tree" aria-hidden="true"></i> ${t('readLaterMoveToNav')}</button>
+      <button type="button" data-action="bookmarks"><i class="ri-bookmark-line" aria-hidden="true"></i> ${t('readLaterExportBookmarks')}</button>
+      <div class="read-later-menu-sep"></div>
+      <button type="button" data-action="share"><i class="ri-share-line" aria-hidden="true"></i> ${t('readLaterShare')}</button>
+      <button type="button" data-action="restore"><i class="ri-restart-line" aria-hidden="true"></i> ${t('readLaterRestoreKeep')}</button>
+      <button type="button" data-action="restore-remove"><i class="ri-external-link-line" aria-hidden="true"></i> ${t('readLaterRestoreAndRemove')}</button>
+      <div class="read-later-menu-sep"></div>
+      <button type="button" class="is-danger" data-action="delete"><i class="ri-close-line" aria-hidden="true"></i> ${t('delete')}</button>
+    `
+    menu.addEventListener('click', (e) => {
+      e.stopPropagation()
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]')
+      if (!btn) return
+      const action = btn.dataset.action
+      this.closeGroupMenu()
+      if (action === 'nav') void this.transferBundle(target, 'nav')
+      else if (action === 'bookmarks') void this.transferBundle(target, 'bookmarks')
+      else if (action === 'share') this.share(target.items, target.name)
+      else if (action === 'restore') {
+        if (target.groupId === UNGROUPED_ID) void this.restoreUngrouped(false)
+        else void this.restoreGroup(target.groupId, false)
+      } else if (action === 'restore-remove') {
+        if (target.groupId === UNGROUPED_ID) void this.restoreUngrouped(true)
+        else void this.restoreGroup(target.groupId, true)
+      } else if (action === 'delete') {
+        if (target.groupId === UNGROUPED_ID) void this.clearUngrouped()
+        else void this.deleteGroup(target.groupId)
+      }
+    })
+    document.body.appendChild(menu)
+    const rect = anchor.getBoundingClientRect()
+    const width = menu.offsetWidth
+    const left = Math.min(rect.right - width, window.innerWidth - width - 8)
+    menu.style.top = `${Math.min(rect.bottom + 4, window.innerHeight - menu.offsetHeight - 8)}px`
+    menu.style.left = `${Math.max(8, left)}px`
+    this.groupMenu = menu
+    setTimeout(() => {
+      document.addEventListener('keydown', this.groupMenuKeyHandler)
+      document.addEventListener('click', this.groupMenuOutsideHandler)
+    }, 0)
+  }
+
+  private async transferBundle(target: { groupId: string; name: string; items: TransferItem[] }, kind: 'nav' | 'bookmarks'): Promise<void> {
+    const result = kind === 'nav'
+      ? await saveAsNavGroup(target.items, target.name)
+      : await saveAsBookmarkFolder(target.items, `Lancer / ${target.name}`)
+    if (!result.ok) {
+      this.options.onToast?.(t('readLaterTransferFailed'))
+      return
+    }
+    if (target.groupId === UNGROUPED_ID) this.data.ungrouped = []
+    else this.data.groups = this.data.groups.filter(group => group.id !== target.groupId)
+    await this.persist()
+    if (kind === 'nav') document.dispatchEvent(new CustomEvent('lancer:workspace-changed'))
+    this.options.onToast?.(kind === 'nav'
+      ? t('readLaterMovedToNav', { count: String(result.count) })
+      : t('readLaterExportedBookmarks', { count: String(result.count) }))
+  }
+
   private render(): void {
+    this.closeGroupMenu()
     const list = this.el.querySelector('#rlList')!
     list.innerHTML = ''
 
@@ -179,10 +262,7 @@ export class ReadLaterWidget {
         : (canUngroupedSelect
           ? `<span class="read-later-group-select-btn" data-ungrouped role="button" tabindex="0" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>`
           : '') + `
-          <span class="read-later-group-share" data-ungrouped role="button" tabindex="0" title="${t('readLaterShare')}"><i class="ri-share-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-restore" data-ungrouped role="button" tabindex="0" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-restore-remove" data-ungrouped role="button" tabindex="0" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-del" data-ungrouped role="button" tabindex="0" title="${t('delete')}"><i class="ri-close-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-more" data-ungrouped role="button" tabindex="0" title="${t('readLaterGroupMenu')}"><i class="ri-more-2-line" aria-hidden="true"></i></span>
         `
       section.innerHTML = `
         <div class="read-later-section-head read-later-ungrouped-head ${isUngroupedSelectMode ? 'is-select-mode' : ''}">
@@ -225,21 +305,14 @@ export class ReadLaterWidget {
         })
       }
       if (!isUngroupedSelectMode) {
-        section.querySelector('.read-later-group-share[data-ungrouped]')!.addEventListener('click', (e) => {
+        section.querySelector('.read-later-group-more[data-ungrouped]')!.addEventListener('click', (e) => {
           e.stopPropagation()
-          this.share(this.data.ungrouped.map(x => ({ url: x.url, title: x.title })))
-        })
-        section.querySelector('.read-later-group-restore[data-ungrouped]')!.addEventListener('click', (e) => {
-          e.stopPropagation()
-          this.restoreUngrouped(false)
-        })
-        section.querySelector('.read-later-group-restore-remove[data-ungrouped]')!.addEventListener('click', (e) => {
-          e.stopPropagation()
-          this.restoreUngrouped(true)
-        })
-        section.querySelector('.read-later-group-del[data-ungrouped]')!.addEventListener('click', (e) => {
-          e.stopPropagation()
-          this.clearUngrouped()
+          const anchor = e.currentTarget as HTMLElement
+          this.showGroupMenu(anchor, {
+            groupId: UNGROUPED_ID,
+            name: t('readLaterUngrouped'),
+            items: this.data.ungrouped.map(x => ({ url: x.url, title: x.title })),
+          })
         })
       }
       list.appendChild(section)
@@ -262,10 +335,7 @@ export class ReadLaterWidget {
         : (canSelectMode
           ? `<span class="read-later-group-select-btn" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>`
           : '') + `
-          <span class="read-later-group-share" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterShare')}"><i class="ri-share-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-restore" data-group-id="${escAttr(group.id)}" data-remove="false" role="button" tabindex="0" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-restore-remove" data-group-id="${escAttr(group.id)}" data-remove="true" role="button" tabindex="0" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-del" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('delete')}"><i class="ri-close-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-more" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterGroupMenu')}"><i class="ri-more-2-line" aria-hidden="true"></i></span>
         `
       section.innerHTML = `
         <div class="read-later-section-head ${isSelectMode ? 'is-select-mode' : ''}" data-group-id="${escAttr(group.id)}">
@@ -315,21 +385,14 @@ export class ReadLaterWidget {
           this.enterSelectMode(group.id)
         })
       }
-      section.querySelector('.read-later-group-share')?.addEventListener('click', (e) => {
+      section.querySelector('.read-later-group-more')?.addEventListener('click', (e) => {
         e.stopPropagation()
-        this.share(group.items.map(x => ({ url: x.url, title: x.title })), group.name)
-      })
-      section.querySelector('.read-later-group-restore')?.addEventListener('click', (e) => {
-        e.stopPropagation()
-        this.restoreGroup(group.id, false)
-      })
-      section.querySelector('.read-later-group-restore-remove')?.addEventListener('click', (e) => {
-        e.stopPropagation()
-        this.restoreGroup(group.id, true)
-      })
-      section.querySelector('.read-later-group-del')?.addEventListener('click', (e) => {
-        e.stopPropagation()
-        this.deleteGroup(group.id)
+        const anchor = e.currentTarget as HTMLElement
+        this.showGroupMenu(anchor, {
+          groupId: group.id,
+          name: group.name || this.formatAddedAt(group.addedAt),
+          items: group.items.map(x => ({ url: x.url, title: x.title })),
+        })
       })
       list.appendChild(section)
     })

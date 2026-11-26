@@ -184,6 +184,13 @@ async function init(): Promise<void> {
   document.addEventListener('lancer:link-focused', () => {
     showToast(t('readLaterFocusedExisting'))
   })
+  document.addEventListener('lancer:workspace-changed', () => {
+    if (isInitializing) return
+    loadWorkspaceData(currentWorkspaceId).then((data) => {
+      appData.groups = data.groups
+      renderGroups()
+    }).catch(() => {})
+  })
 
   // Offer cleanup only when other dashboards are also open (across windows)
   void checkNewTabDupes()

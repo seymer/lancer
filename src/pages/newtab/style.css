@@ -2770,6 +2770,60 @@ html.is-dragging .sidebar-sortable-chosen {
   font-size: 14px;
 }
 
+.read-later-group-more {
+  color: var(--text3);
+  cursor: pointer;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.read-later-group-more:hover {
+  color: var(--text);
+}
+
+.read-later-group-more .remix-icon {
+  font-size: 14px;
+}
+
+.read-later-group-menu {
+  position: fixed;
+  z-index: 400;
+  min-width: 170px;
+  padding: 4px;
+  background: var(--bg2);
+  border: 1px solid var(--border-h);
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .28);
+}
+
+.read-later-group-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--text2);
+  text-align: left;
+}
+
+.read-later-group-menu button:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+
+.read-later-group-menu button.is-danger {
+  color: var(--red);
+}
+
+.read-later-menu-sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--border);
+}
+
 .read-later-group-select-cancel,
 .read-later-group-move-btn,
 .read-later-group-share-selected {
