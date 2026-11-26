@@ -9,7 +9,8 @@
 - Toolbar badge shows the number of real web tabs, colour-coded green / amber / red at 10 / 20 tabs.
 - Local links show a port prefix (`3000 App`, `5173 Vite`) and the by-domain view groups them by `host:port`.
 - Settings "Open in" buttons use concise labels and a stable order so they fit the panel.
-- The popup tab list shows each tab's URL, marks duplicates with an `(Nx)` badge, and has a per-row button to jump to that tab for inspection. A "Select duplicates" tool and a "Close only" action let you remove tabs without adding them to Read Later.
+- The popup tab list collapses tabs with the same URL into one `Nx` row, marks links already saved in Read Later, shows a tab/duplicate summary, and can jump to a tab by clicking its title. "Close only" removes tabs without saving them.
+- Read Later group actions are consolidated into a "..." menu. A group (or the ungrouped bundle) can be moved to a navigation group in the current workspace or exported to a bookmark folder under Other bookmarks. The bundle is removed from Read Later after a successful transfer, and the dashboard refreshes after a navigation transfer.
 - Regression tests added for link opening modes, focus matching, tab cleanup, badge and local link labels.
 
 ## 1.0.8
