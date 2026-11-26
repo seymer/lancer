@@ -125,7 +125,7 @@ async function applyLabels() {
   if (btnSelInvert) btnSelInvert.textContent = t('readLaterSelectInvert')
   if (groupNameInput) groupNameInput.placeholder = t('readLaterGroupNamePlaceholder')
   if (lblDedupe) lblDedupe.textContent = t('readLaterAddAllDedupe')
-  if (lblSaveSelected) lblSaveSelected.textContent = t('popupSaveSelected', { count: 0 })
+  if (lblSaveSelected) lblSaveSelected.textContent = t('popupSaveSelectedShort', { count: 0 })
   if (btnSelAll) btnSelAll.textContent = t('popupSelAll')
   if (btnSelInvert) btnSelInvert.textContent = t('popupSelInvert')
   if (btnSelDupes) btnSelDupes.textContent = t('popupSelectDupes')
@@ -406,15 +406,6 @@ function duplicateCounts(): Map<string, number> {
   return counts
 }
 
-function shortUrl(url: string): string {
-  try {
-    const parsed = new URL(url)
-    return parsed.hostname + parsed.pathname + parsed.search
-  } catch {
-    return url
-  }
-}
-
 function renderTabList() {
   if (!tabList) return
   const dupes = duplicateCounts()
@@ -429,22 +420,15 @@ function renderTabList() {
     li.setAttribute('role', 'checkbox')
     li.setAttribute('aria-checked', String(isChecked))
 
-    const urlLabel = shortUrl(tab.url)
     li.innerHTML = `
       <span class="popup-select-cb"><i class="ri-check-line"></i></span>
-      <div class="popup-select-row-body">
-        <div class="popup-select-row-main">
-          ${tab.favIconUrl ? `<img class="popup-select-row-favicon" width="14" height="14" src="${escAttr(tab.favIconUrl)}" alt="">` : ''}
-          <span class="popup-select-row-title" title="${escAttr(tab.title)}">${escHtml(tab.title)}</span>
-          ${dupeCount > 1 ? `<span class="popup-select-dupe-badge">${dupeCount}x</span>` : ''}
-          <button type="button" class="popup-select-goto" title="${escAttr(t('popupGoToTab'))}" aria-label="${escAttr(t('popupGoToTab'))}"><i class="ri-external-link-line" aria-hidden="true"></i></button>
-        </div>
-        <div class="popup-select-row-url" title="${escAttr(tab.url)}">${escHtml(urlLabel)}</div>
-      </div>
+      ${tab.favIconUrl ? `<img class="popup-select-row-favicon" width="14" height="14" src="${escAttr(tab.favIconUrl)}" alt="">` : ''}
+      <span class="popup-select-row-title" title="${escAttr(t('popupGoToTab'))}: ${escAttr(tab.title)}">${escHtml(tab.title)}</span>
+      ${dupeCount > 1 ? `<span class="popup-select-dupe-badge">${dupeCount}x</span>` : ''}
     `
     const favicon = li.querySelector<HTMLElement>('.popup-select-row-favicon')
     if (favicon) favicon.addEventListener('error', () => { favicon.style.display = 'none' })
-    li.querySelector('.popup-select-goto')?.addEventListener('click', async (e) => {
+    li.querySelector('.popup-select-row-title')?.addEventListener('click', async (e) => {
       e.stopPropagation()
       try {
         await chrome.tabs.update(tab.id, { active: true })
@@ -516,7 +500,7 @@ function invertSelection() {
 
 function updateSaveLabel() {
   const count = selectedIds.size
-  if (lblSaveSelected) lblSaveSelected.textContent = t('popupSaveSelected', { count })
+  if (lblSaveSelected) lblSaveSelected.textContent = t('popupSaveSelectedShort', { count })
   btnSaveSelected?.classList.toggle('is-disabled', count === 0)
 }
 
