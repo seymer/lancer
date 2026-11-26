@@ -4,6 +4,7 @@ import { genId, getReadLaterData, saveReadLaterData, loadData } from '../../stor
 import { initLocale, t } from '../../i18n'
 import { escHtml, escAttr } from '../../utils/escHtml'
 import { closeExtraNewTabs } from '../../utils/tabCleanup'
+import { normalizeLinkForMatch } from '../../utils/openLink'
 
 /* ── DOM refs ── */
 const $ = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null
@@ -37,15 +38,25 @@ const btnBack = $<HTMLButtonElement>('btnBack')
 const lblSelectTitle = $<HTMLSpanElement>('lblSelectTitle')
 const btnSelAll = $<HTMLButtonElement>('btnSelAll')
 const btnSelInvert = $<HTMLButtonElement>('btnSelInvert')
+const btnSelDupes = $<HTMLButtonElement>('btnSelDupes')
 const groupNameInput = $<HTMLInputElement>('groupNameInput')
 const chkDedupe = $<HTMLInputElement>('chkDedupe')
 const lblDedupe = $<HTMLSpanElement>('lblDedupe')
 const tabList = $<HTMLUListElement>('tabList')
 const btnSaveSelected = $<HTMLButtonElement>('btnSaveSelected')
+const btnCloseSelected = $<HTMLButtonElement>('btnCloseSelected')
 const lblSaveSelected = $<HTMLSpanElement>('lblSaveSelected')
+const lblCloseSelected = $<HTMLSpanElement>('lblCloseSelected')
 
 /* ── State ── */
-interface TabInfo { id: number; url: string; title: string; favIconUrl?: string }
+interface TabInfo {
+  id: number
+  url: string
+  title: string
+  favIconUrl?: string
+  windowId: number
+  active: boolean
+}
 let allTabs: TabInfo[] = []
 let selectedIds = new Set<number>()
 
@@ -115,6 +126,8 @@ async function applyLabels() {
   if (groupNameInput) groupNameInput.placeholder = t('readLaterGroupNamePlaceholder')
   if (lblDedupe) lblDedupe.textContent = t('readLaterAddAllDedupe')
   if (lblSaveSelected) lblSaveSelected.textContent = t('popupSaveSelected', { count: 0 })
+  if (btnSelDupes) btnSelDupes.textContent = t('popupSelectDupes')
+  if (lblCloseSelected) lblCloseSelected.textContent = t('popupCloseSelected')
 
   if (typeof chrome !== 'undefined' && chrome.tabs) {
     const tabs = await chrome.tabs.query({ currentWindow: true })
@@ -364,7 +377,14 @@ async function openSelectView() {
   const tabs = await chrome.tabs.query({ currentWindow: true })
   allTabs = tabs
     .filter(tab => tab.id != null && tab.url && !isBlockedUrl(tab.url))
-    .map(tab => ({ id: tab.id!, url: tab.url!, title: tab.title || tab.url!, favIconUrl: tab.favIconUrl }))
+    .map(tab => ({
+      id: tab.id!,
+      url: tab.url!,
+      title: tab.title || tab.url!,
+      favIconUrl: tab.favIconUrl,
+      windowId: tab.windowId ?? 0,
+      active: !!tab.active,
+    }))
 
   selectedIds = new Set(allTabs.map(t => t.id))
   renderTabList()
@@ -375,26 +395,61 @@ async function openSelectView() {
   if (groupNameInput) groupNameInput.value = ''
 }
 
+function duplicateCounts(): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const tab of allTabs) {
+    const key = normalizeLinkForMatch(tab.url)
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  return counts
+}
+
+function shortUrl(url: string): string {
+  try {
+    const parsed = new URL(url)
+    return parsed.hostname + parsed.pathname + parsed.search
+  } catch {
+    return url
+  }
+}
+
 function renderTabList() {
   if (!tabList) return
+  const dupes = duplicateCounts()
   tabList.innerHTML = ''
   for (const tab of allTabs) {
     const li = document.createElement('li')
     const isChecked = selectedIds.has(tab.id)
+    const dupeCount = dupes.get(normalizeLinkForMatch(tab.url)) ?? 1
     li.className = 'popup-select-row' + (isChecked ? ' is-checked' : '')
     li.dataset.tabId = String(tab.id)
     li.tabIndex = 0
     li.setAttribute('role', 'checkbox')
     li.setAttribute('aria-checked', String(isChecked))
 
+    const urlLabel = shortUrl(tab.url)
     li.innerHTML = `
       <span class="popup-select-cb"><i class="ri-check-line"></i></span>
-      <img class="popup-select-row-favicon" width="14" height="14"
-           src="${escAttr(tab.favIconUrl || '')}" alt="">
-      <span class="popup-select-row-title" title="${escAttr(tab.title)}">${escHtml(tab.title)}</span>
+      <div class="popup-select-row-body">
+        <div class="popup-select-row-main">
+          <img class="popup-select-row-favicon" width="14" height="14"
+               src="${escAttr(tab.favIconUrl || '')}" alt="">
+          <span class="popup-select-row-title" title="${escAttr(tab.title)}">${escHtml(tab.title)}</span>
+          ${dupeCount > 1 ? `<span class="popup-select-dupe-badge">${dupeCount}x</span>` : ''}
+          <button type="button" class="popup-select-goto" title="${escAttr(t('popupGoToTab'))}" aria-label="${escAttr(t('popupGoToTab'))}"><i class="ri-external-link-line" aria-hidden="true"></i></button>
+        </div>
+        <div class="popup-select-row-url" title="${escAttr(tab.url)}">${escHtml(urlLabel)}</div>
+      </div>
     `
     const favicon = li.querySelector<HTMLImageElement>('.popup-select-row-favicon')
     if (favicon) favicon.addEventListener('error', () => { favicon.style.display = 'none' })
+    li.querySelector('.popup-select-goto')?.addEventListener('click', async (e) => {
+      e.stopPropagation()
+      try {
+        await chrome.tabs.update(tab.id, { active: true })
+        await chrome.windows.update(tab.windowId, { focused: true })
+      } catch { /* tab may have closed */ }
+    })
     li.addEventListener('click', () => toggleTab(tab.id, li))
     li.addEventListener('keydown', (e) => {
       if (e.key === ' ' || e.key === 'Enter') {
@@ -404,6 +459,21 @@ function renderTabList() {
     })
     tabList.appendChild(li)
   }
+}
+
+function selectDuplicates() {
+  const dupes = duplicateCounts()
+  const seen = new Set<string>()
+  const next = new Set<number>()
+  for (const tab of allTabs) {
+    const key = normalizeLinkForMatch(tab.url)
+    if ((dupes.get(key) ?? 1) <= 1) continue
+    if (!seen.has(key)) { seen.add(key); continue } // keep the first copy
+    next.add(tab.id)
+  }
+  selectedIds = next
+  renderTabList()
+  updateSaveLabel()
 }
 
 function toggleTab(id: number, row: HTMLElement) {
@@ -501,6 +571,16 @@ async function saveSelected() {
   window.close()
 }
 
+async function closeSelected(): Promise<void> {
+  if (selectedIds.size === 0) return
+  const count = selectedIds.size
+  const ids = [...selectedIds]
+  await retryTabOperation(() => chrome.tabs.remove(ids))
+  await closeExtraNewTabs()
+  showToast(t('popupClosedTabs', { count: String(count) }))
+  window.close()
+}
+
 function goBack() {
   viewSelect?.classList.add('hidden')
   viewMain?.classList.remove('hidden')
@@ -514,6 +594,8 @@ btnRestore?.addEventListener('click', restoreLast)
 btnBack?.addEventListener('click', goBack)
 btnSelAll?.addEventListener('click', selectAll)
 btnSelInvert?.addEventListener('click', invertSelection)
+btnSelDupes?.addEventListener('click', selectDuplicates)
 btnSaveSelected?.addEventListener('click', saveSelected)
+btnCloseSelected?.addEventListener('click', () => { void closeSelected() })
 
 init().catch(console.error)
