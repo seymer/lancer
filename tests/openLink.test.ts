@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { focusExistingTab, normalizeLinkForMatch, openLinkByMode } from '../src/utils/openLink'
+import { focusExistingTab, linkMatchScore, normalizeLinkForMatch, openLinkByMode } from '../src/utils/openLink'
 
 type Tab = { id: number; url?: string; active?: boolean; windowId: number }
 
@@ -30,6 +30,18 @@ describe('focus existing tab', () => {
   it('ignores URL fragments when matching', () => {
     expect(normalizeLinkForMatch('https://example.com/page#section'))
       .toBe('https://example.com/page')
+  })
+
+  it('matches a homepage card to a redirected tab (twitter.com -> x.com/home)', () => {
+    expect(linkMatchScore('https://twitter.com', 'https://x.com/home')).toBe(2)
+    expect(linkMatchScore('https://x.com', 'https://x.com/i/flow/login')).toBe(2)
+    expect(linkMatchScore('https://example.com/docs', 'https://example.com/other')).toBe(0)
+  })
+
+  it('focuses a redirected tab for a homepage card', async () => {
+    const { update } = install([{ id: 7, url: 'https://x.com/home', windowId: 1 }])
+    expect(await focusExistingTab('https://twitter.com')).toBe(true)
+    expect(update).toHaveBeenCalledWith(7, { active: true })
   })
 
   it('activates a matching tab in the current window without switching windows', async () => {

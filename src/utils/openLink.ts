@@ -13,16 +13,56 @@ export function normalizeLinkForMatch(url: string): string {
   }
 }
 
+/** Sites that change hostname or path after a redirect. */
+const HOST_ALIASES: Record<string, string> = {
+  'twitter.com': 'x.com',
+  'www.twitter.com': 'x.com',
+  'www.x.com': 'x.com',
+}
+
+function canonicalHost(hostname: string): string {
+  const host = hostname.toLowerCase().replace(/^www\./, '')
+  return HOST_ALIASES[host] ?? host
+}
+
+/**
+ * 3 = exact href, 2 = same site with a matching/nested path, 0 = unrelated.
+ * Homepage cards (root path) match any page on that site, which is what users
+ * expect when a site redirects to /home or /i/flow/login after login.
+ */
+export function linkMatchScore(linkUrl: string, tabUrl: string): number {
+  try {
+    const link = new URL(linkUrl)
+    const tab = new URL(tabUrl)
+    link.hash = ''
+    tab.hash = ''
+    if (link.href === tab.href) return 3
+    if (canonicalHost(link.hostname) !== canonicalHost(tab.hostname)) return 0
+
+    const linkPath = link.pathname.replace(/\/+$/, '') || '/'
+    const tabPath = tab.pathname.replace(/\/+$/, '') || '/'
+    if (tabPath === linkPath || (linkPath === '/' && tabPath.startsWith('/'))) return 2
+    if (tabPath.startsWith(linkPath + '/')) return 2
+    return 0
+  } catch {
+    return normalizeLinkForMatch(linkUrl) === normalizeLinkForMatch(tabUrl) ? 3 : 0
+  }
+}
+
 /**
  * Jump to an already-open tab instead of creating another one.
- * Prefers a tab in this window, then an active tab anywhere, then the first.
+ * Prefers the best match, then this window, then an active tab anywhere.
  */
 export async function focusExistingTab(url: string): Promise<boolean> {
   if (typeof chrome === 'undefined' || !chrome.tabs) return false
-  const target = normalizeLinkForMatch(url)
   const tabs = await chrome.tabs.query({})
-  const matches = tabs.filter(tab => tab.url && normalizeLinkForMatch(tab.url) === target)
-  if (matches.length === 0) return false
+  const scored = tabs
+    .filter(tab => tab.url)
+    .map(tab => ({ tab, score: linkMatchScore(url, tab.url!) }))
+    .filter(entry => entry.score > 0)
+  if (scored.length === 0) return false
+  const best = Math.max(...scored.map(entry => entry.score))
+  const matches = scored.filter(entry => entry.score === best).map(entry => entry.tab)
 
   let currentWindowId: number | undefined
   try { currentWindowId = (await chrome.windows.getCurrent()).id } catch { /* no window context */ }
