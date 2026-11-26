@@ -385,10 +385,45 @@ body {
   color: var(--text2);
 }
 
+.popup-tab-summary {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text3);
+  white-space: nowrap;
+}
+
+.popup-group-toggle-wrap {
+  border-bottom: .5px solid var(--border);
+}
+
+.popup-group-toggle {
+  width: 100%;
+  padding: 7px 12px;
+  text-align: left;
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.popup-group-toggle:hover {
+  background: var(--bg2);
+}
+
+.popup-select-group-name {
+  padding: 4px 12px 8px;
+}
+
+.popup-group-label {
+  display: block;
+  font-size: 10px;
+  color: var(--text3);
+  margin-bottom: 4px;
+}
+
 .popup-select-toolbar {
   display: flex;
-  flex-shrink: 0;
   gap: 4px;
+  padding: 8px 12px;
+  border-bottom: .5px solid var(--border);
 }
 
 .popup-select-tool {
@@ -539,6 +574,12 @@ body {
   font-size: 10px;
   font-weight: 600;
   color: #b8892e;
+}
+
+.popup-select-saved-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: var(--text3);
 }
 
 .popup-select-footer {

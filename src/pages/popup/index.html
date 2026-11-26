@@ -69,21 +69,26 @@
         <i class="ri-arrow-left-s-line"></i>
       </button>
       <span class="popup-select-title" id="lblSelectTitle"></span>
-      <div class="popup-select-toolbar">
-        <button type="button" class="popup-select-tool" id="btnSelAll" title=""></button>
-        <button type="button" class="popup-select-tool" id="btnSelInvert" title=""></button>
-        <button type="button" class="popup-select-tool" id="btnSelDupes" title=""></button>
-      </div>
     </header>
-
-    <div class="popup-select-group-name">
-      <input class="popup-select-input" id="groupNameInput" type="text" autocomplete="off" spellcheck="false">
-    </div>
 
     <label class="popup-select-dedupe">
       <input type="checkbox" id="chkDedupe" checked>
       <span id="lblDedupe"></span>
+      <span class="popup-tab-summary" id="tabSummary"></span>
     </label>
+
+    <div class="popup-group-toggle-wrap">
+      <button type="button" class="popup-group-toggle" id="btnGroupNameToggle"></button>
+      <div class="popup-select-group-name hidden" id="groupNameWrap">
+        <label class="popup-group-label" id="lblGroupName"></label>
+        <input class="popup-select-input" id="groupNameInput" type="text" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+
+    <div class="popup-select-toolbar">
+      <button type="button" class="popup-select-tool" id="btnSelAll"></button>
+      <button type="button" class="popup-select-tool" id="btnSelInvert"></button>
+    </div>
 
     <ul class="popup-select-list" id="tabList"></ul>
 
