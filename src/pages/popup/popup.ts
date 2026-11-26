@@ -304,6 +304,9 @@ async function saveAll() {
   const tabs = await chrome.tabs.query({ currentWindow: true })
   const valid = tabs.filter(tab => tab.url && !isBlockedUrl(tab.url))
   if (valid.length === 0) {
+    // Only dashboard tabs open — there is nothing to save, but the extra
+    // newtab pages still need cleaning up before the popup closes.
+    await closeExtraNewTabs()
     window.close()
     return
   }
