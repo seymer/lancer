@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { closeExtraNewTabs, isNewTabUrl, resolveNewTabKeepId } from '../src/utils/tabCleanup'
+import { closeAllNewTabs, closeExtraNewTabs, isNewTabUrl, resolveNewTabKeepId } from '../src/utils/tabCleanup'
 import { ReadLaterWidget } from '../src/components/ReadLaterWidget'
 import { clearSyncedCloudData } from '../src/store/storage'
 
@@ -53,6 +53,17 @@ describe('tab cleanup', () => {
     ]
     installTabs(tabs)
     expect(await resolveNewTabKeepId(tabs as any)).toBe(2)
+  })
+
+  it('closes all dashboard tabs when invoked from the popup', async () => {
+    const tabs = [
+      { id: 1, url: `${BASE}#ws-a` },
+      { id: 2, url: `${BASE}#ws-b`, active: true },
+      { id: 3, url: 'https://example.com' },
+    ]
+    const remove = installTabs(tabs, 2)
+    expect(await closeAllNewTabs()).toEqual([1, 2])
+    expect(remove).toHaveBeenCalledWith([1, 2])
   })
 
   it('closes every dashboard tab except the kept one', async () => {

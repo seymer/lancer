@@ -3,7 +3,7 @@ import type { ReadLaterGroup, ReadLaterItem, ReadLaterData } from '../../types'
 import { genId, getReadLaterData, saveReadLaterData, loadData } from '../../store/storage'
 import { initLocale, t } from '../../i18n'
 import { escHtml, escAttr } from '../../utils/escHtml'
-import { closeExtraNewTabs, resolveNewTabKeepId } from '../../utils/tabCleanup'
+import { closeAllNewTabs } from '../../utils/tabCleanup'
 
 /* ── DOM refs ── */
 const $ = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null
@@ -304,9 +304,9 @@ async function saveAll() {
   const tabs = await chrome.tabs.query({ currentWindow: true })
   const valid = tabs.filter(tab => tab.url && !isBlockedUrl(tab.url))
   if (valid.length === 0) {
-    // Only dashboard tabs open — there is nothing to save, but the extra
-    // newtab pages still need cleaning up before the popup closes.
-    await closeExtraNewTabs()
+    // Only dashboard tabs open — there is nothing to save, but they still
+    // need cleaning up before the popup closes.
+    await closeAllNewTabs()
     window.close()
     return
   }
@@ -324,12 +324,9 @@ async function saveAll() {
     return true
   })
 
-  const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
-  const newtabTabs = tabs.filter(tab => tab.url?.startsWith(newtabUrl))
-  const keepNewtabId = await resolveNewTabKeepId(tabs) ?? null
-  
+  // The popup is not hosted in a newtab, so every dashboard tab can be closed.
   const idsToClose = tabs
-    .filter(tab => tab.id !== keepNewtabId && tab.url && !isBlockedUrl(tab.url))
+    .filter(tab => tab.url && !isBlockedUrl(tab.url))
     .map(tab => tab.id)
     .filter((id): id is number => id != null)
 
@@ -356,10 +353,7 @@ async function saveAll() {
   if (idsToClose.length > 0) {
     await retryTabOperation(() => chrome.tabs.remove(idsToClose))
   }
-  await closeExtraNewTabs()
-  if (newtabTabs.length === 0) {
-    await retryTabOperation(() => chrome.tabs.create({ url: newtabUrl }))
-  }
+  await closeAllNewTabs()
   window.close()
 }
 
@@ -500,7 +494,7 @@ async function saveSelected() {
 
   const ids = selected.map(tab => tab.id)
   await retryTabOperation(() => chrome.tabs.remove(ids))
-  await closeExtraNewTabs()
+  await closeAllNewTabs()
   window.close()
 }
 
