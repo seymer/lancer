@@ -141,10 +141,7 @@ body {
   font-family: var(--font-body);
   font-weight: 300;
   min-height: 100vh;
-  /* Widgets and the card grid stop shrinking around 576px. Below that, scroll
-     horizontally rather than compressing/clipping the content. */
-  min-width: 576px;
-  overflow-x: auto;
+  overflow-x: hidden;
   transition: background .25s, color .25s;
   outline: none;
 }
@@ -179,7 +176,6 @@ body {
   padding: 0 24px;
   gap: 16px;
   z-index: 100;
-  min-width: 576px;
 }
 
 .topbar-left {
@@ -819,7 +815,6 @@ body {
   gap: 4px;
   z-index: 99;
   box-sizing: border-box;
-  min-width: 576px;
 }
 
 .quick-links-wrap.quick-links-hidden {
@@ -1263,6 +1258,13 @@ body.quick-links-hidden .main {
 
   .workspace-container {
     max-width: 100px;
+  }
+
+  .workspace-selector-btn {
+    min-width: 0;
+    max-width: 100px;
+    padding: 6px 8px;
+    gap: 4px;
   }
 
   .search-wrap {
