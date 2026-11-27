@@ -23,6 +23,7 @@ export class QuotesModal {
   private sortable: Sortable | null = null
   private onKeyDown: ((e: KeyboardEvent) => void) | null = null
   private previouslyFocused: HTMLElement | null = null
+  private importChoiceOverlay: HTMLElement | null = null
 
   constructor(options: QuotesModalOptions | ((quotes: Quote[]) => void)) {
     this.options = typeof options === 'function' ? { onSave: options } : options
@@ -241,6 +242,48 @@ export class QuotesModal {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
 
+  private closeImportChoice(): void {
+    this.importChoiceOverlay?.remove()
+    this.importChoiceOverlay = null
+  }
+
+  private showImportChoice(parsed: Quote[]): void {
+    this.closeImportChoice()
+    const overlay = document.createElement('div')
+    overlay.className = 'modal-overlay quotes-import-choice-overlay'
+    overlay.innerHTML = `
+      <div class="modal-box quotes-import-choice" role="dialog" aria-modal="true" aria-labelledby="quotesImportChoiceTitle">
+        <div class="modal-header">
+          <h3 id="quotesImportChoiceTitle">${t('quotesImport')}</h3>
+          <button type="button" class="modal-close" data-action="cancel" aria-label="${t('close')}"><i class="remix-icon ri-close-line"></i></button>
+        </div>
+        <div class="modal-body">
+          <p>${t('quotesImportChoiceMessage', { count: String(parsed.length) })}</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-action="cancel">${t('cancel')}</button>
+          <button type="button" class="btn btn-secondary" data-action="replace">${t('quotesImportReplace')}</button>
+          <button type="button" class="btn btn-primary" data-action="merge">${t('quotesImportMerge')}</button>
+        </div>
+      </div>
+    `
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) { this.closeImportChoice(); return }
+      const button = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]')
+      if (!button) return
+      const action = button.dataset.action
+      this.closeImportChoice()
+      if (action === 'merge') this.quotes.push(...parsed)
+      else if (action === 'replace') this.quotes = [...parsed]
+      else return
+      this.render()
+      this.updateTodayPreview()
+    })
+    document.body.appendChild(overlay)
+    requestAnimationFrame(() => overlay.classList.add('visible'))
+    this.importChoiceOverlay = overlay
+  }
+
   private onImportFile(e: Event): void {
     const input = e.target as HTMLInputElement
     const file = input.files?.[0]
@@ -257,24 +300,7 @@ export class QuotesModal {
           .map(x => ({ text: String(x.text ?? ''), author: x.author ? String(x.author) : undefined }))
           .filter(q => q.text.trim())
         if (parsed.length === 0) return
-        if (this.options.confirm) {
-          this.options.confirm({
-            title: t('quotesImport'),
-            message: `${parsed.length} items. ${t('quotesImportMerge')} = OK, ${t('quotesImportReplace')} = Cancel`,
-            confirmText: t('quotesImportMerge'),
-            cancelText: t('quotesImportReplace'),
-            essential: true,
-          }).then(ok => {
-            if (ok) this.quotes.push(...parsed)
-            else this.quotes = [...parsed]
-            this.render()
-            this.updateTodayPreview()
-          })
-        } else {
-          this.quotes.push(...parsed)
-          this.render()
-          this.updateTodayPreview()
-        }
+        this.showImportChoice(parsed)
       } catch {
         // ignore invalid JSON
       }

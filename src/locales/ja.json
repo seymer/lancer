@@ -287,6 +287,7 @@
   "quotesEmptyHint": "名言がありません。下の追加をクリック。",
   "quotesExport": "エクスポート",
   "quotesImport": "インポート",
+  "quotesImportChoiceMessage": "{count} 件の引用が見つかりました。現在のリストにマージしますか、置換しますか？",
   "quotesImportMerge": "マージ",
   "quotesImportReplace": "置換",
   "quotesClearAll": "すべてクリア",

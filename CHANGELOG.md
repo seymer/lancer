@@ -12,6 +12,7 @@
 - The popup tab list collapses tabs with the same URL into one `Nx` row, marks links already saved in Read Later, shows a tab/duplicate summary, and can jump to a tab by clicking its title. "Close only" removes tabs without saving them.
 - Read Later group actions are consolidated into a "..." menu. A group (or the ungrouped bundle) can be moved to a navigation group in the current workspace or exported to a bookmark folder under Other bookmarks. The bundle is removed from Read Later after a successful transfer, and the dashboard refreshes after a navigation transfer.
 - Added a three-level "Confirmations" setting (All / Essential / Never, default Essential). Secondary confirms were removed from reversible actions — restoring/opening tabs, closing already-saved tabs, single-item deletes and dedupe — which now show an Undo toast instead. Irreversible operations (clearing lists/cloud data, restoring presets/defaults, deleting workspaces) keep their confirmation.
+- Quote import now uses an explicit Merge / Replace / Cancel chooser instead of abusing OK/Cancel on a confirmation dialog.
 - Regression tests added for link opening modes, focus matching, tab cleanup, badge and local link labels.
 
 ## 1.0.8

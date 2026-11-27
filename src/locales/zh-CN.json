@@ -287,6 +287,7 @@
   "quotesEmptyHint": "暂无名言，点击下方添加",
   "quotesExport": "导出",
   "quotesImport": "导入",
+  "quotesImportChoiceMessage": "发现 {count} 条语录。要合并到当前列表，还是替换当前列表？",
   "quotesImportMerge": "合并到当前",
   "quotesImportReplace": "替换当前",
   "quotesClearAll": "清空全部",

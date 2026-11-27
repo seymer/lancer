@@ -287,6 +287,7 @@
   "quotesEmptyHint": "No quotes yet. Click Add below.",
   "quotesExport": "Export",
   "quotesImport": "Import",
+  "quotesImportChoiceMessage": "Found {count} quotes. Merge them into your current list or replace it?",
   "quotesImportMerge": "Merge",
   "quotesImportReplace": "Replace",
   "quotesClearAll": "Clear all",
