@@ -1276,12 +1276,14 @@ body.quick-links-hidden .main {
   .quick-links-wrap {
     top: 88px;
     padding: 4px 16px;
+    justify-content: flex-start;
   }
 
   /* Let the row scroll instead of overflowing/clipping on tiny windows */
   .quick-links-center {
     align-items: stretch;
-    width: 100%;
+    /* Leave room for the absolutely positioned actions button */
+    width: calc(100% - 48px);
     min-width: 0;
   }
 
