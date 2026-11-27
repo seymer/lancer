@@ -209,7 +209,8 @@ let dupeBanner: HTMLElement | null = null
 async function checkNewTabDupes(): Promise<void> {
   if (typeof chrome === 'undefined' || !chrome.tabs) return
   const newTabs = findNewTabs(await chrome.tabs.query({}))
-  const message = t('newtabDupeMessage', { count: String(newTabs.length) })
+  const prefix = t('newtabDupeMessage', { count: String(newTabs.length) })
+  const question = t('newtabDupeQuestion')
 
   if (newTabs.length <= 1) {
     dupeBanner?.remove()
@@ -217,8 +218,10 @@ async function checkNewTabDupes(): Promise<void> {
     return
   }
   if (dupeBanner) {
-    const messageEl = dupeBanner.querySelector<HTMLElement>('[data-message]')
-    if (messageEl) messageEl.textContent = message
+    const msgEl = dupeBanner.querySelector<HTMLElement>('[data-dupe-msg]')
+    const questionEl = dupeBanner.querySelector<HTMLElement>('[data-dupe-question]')
+    if (msgEl) msgEl.textContent = prefix
+    if (questionEl) questionEl.textContent = question
     return
   }
 
@@ -227,11 +230,12 @@ async function checkNewTabDupes(): Promise<void> {
   banner.innerHTML = `
     <div class="welcome-banner-content">
       <i class="ri-file-copy-line" aria-hidden="true"></i>
-      <span data-message></span>
+      <span data-message><span data-dupe-msg></span> <span class="dupe-question" data-dupe-question></span></span>
     </div>
     <button type="button" class="newtab-dupe-close">${t('newtabDupeClose')}</button>
   `
-  banner.querySelector<HTMLElement>('[data-message]')!.textContent = message
+  banner.querySelector<HTMLElement>('[data-dupe-msg]')!.textContent = prefix
+  banner.querySelector<HTMLElement>('[data-dupe-question]')!.textContent = question
   banner.querySelector('.newtab-dupe-close')!.addEventListener('click', async () => {
     const closed = await closeExtraNewTabs()
     banner.classList.add('hiding')

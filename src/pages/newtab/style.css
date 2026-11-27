@@ -4896,6 +4896,10 @@ html.is-dragging .sidebar-sortable-chosen {
   text-wrap: pretty;
 }
 
+.newtab-dupe-banner .dupe-question {
+  white-space: nowrap;
+}
+
 @media (max-width: 600px) {
   .newtab-dupe-banner {
     top: 140px;
