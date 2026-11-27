@@ -5,6 +5,7 @@ import type { CalendarNote } from '../types'
 import { genId, getCalendarNotes, saveCalendarNotes, subscribeCalendarNotes } from '../store/storage'
 import { escHtml, escAttr } from '../utils/escHtml'
 import { upcomingNotes } from '../utils/reminders'
+import { showUndoToast } from '../utils/toast'
 
 export interface CalendarPopoverOptions {
   confirm: (opts: { title: string; message: string; confirmText: string; cancelText: string; danger?: boolean }) => Promise<boolean>
@@ -286,20 +287,17 @@ export class CalendarPopover {
   private async deleteNote(id: string): Promise<void> {
     const note = this.notes.find(n => n.id === id)
     if (!note) return
-    const ok = this.options
-      ? await this.options.confirm({
-        title: t('delete'),
-        message: t('calNoteConfirmDelete', { text: note.text.length > 40 ? note.text.slice(0, 40) + '…' : note.text }),
-        confirmText: t('delete'),
-        cancelText: t('cancel'),
-        danger: true,
-      })
-      : true
-    if (!ok) return
+    const originalIndex = this.notes.indexOf(note)
     this.notes = this.notes.filter(n => n.id !== id)
     await saveCalendarNotes(this.notes)
     this.render()
-    this.options?.onToast?.(t('calNoteDeleted'))
+    const message = t('calNoteDeleted')
+    this.options?.onToast?.(message)
+    showUndoToast(message, async () => {
+      this.notes.splice(Math.min(originalIndex, this.notes.length), 0, note)
+      await saveCalendarNotes(this.notes)
+      this.render()
+    })
   }
 
   /** Open the popover focused on a specific date (used by notification clicks). */

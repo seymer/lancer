@@ -1,6 +1,7 @@
 {
   "confirm": "Confirm",
   "cancel": "Cancel",
+  "undo": "Undo",
   "ok": "OK",
   "save": "Save",
   "delete": "Delete",
@@ -114,6 +115,10 @@
   "quickLinkIconPlaceholder": "e.g. github-line",
   "showQuickLinksBar": "Top quick links bar",
   "openLinkIn": "Open in",
+  "confirmPolicyLabel": "Confirmations",
+  "confirmPolicyAll": "All",
+  "confirmPolicyEssential": "Essential",
+  "confirmPolicyNone": "Never",
   "openLinkNewTab": "New",
   "openLinkCurrentTab": "Current",
   "openLinkFocusTab": "Focus",

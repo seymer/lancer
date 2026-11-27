@@ -1,6 +1,7 @@
 {
   "confirm": "確認",
   "cancel": "取消",
+  "undo": "復原",
   "ok": "確定",
   "save": "儲存",
   "delete": "刪除",
@@ -114,6 +115,10 @@
   "quickLinkIconPlaceholder": "如 github-line",
   "showQuickLinksBar": "頂部快捷入口欄",
   "openLinkIn": "打開連結",
+  "confirmPolicyLabel": "二次確認",
+  "confirmPolicyAll": "全部",
+  "confirmPolicyEssential": "僅重要",
+  "confirmPolicyNone": "關閉",
   "openLinkNewTab": "新分頁",
   "openLinkCurrentTab": "目前頁",
   "openLinkFocusTab": "定位",

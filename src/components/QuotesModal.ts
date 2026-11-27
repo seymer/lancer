@@ -2,6 +2,8 @@ import Sortable from 'sortablejs'
 import { t } from '../i18n'
 import { escHtml as escapeHtml } from '../utils/escHtml'
 import { pickIndexByDate } from '../data/dailyWisdom'
+import { showUndoToast } from '../utils/toast'
+import type { ConfirmOptions } from './ConfirmModal'
 
 export interface Quote {
   text: string
@@ -11,7 +13,7 @@ export interface Quote {
 export interface QuotesModalOptions {
   onSave: (quotes: Quote[]) => void
   getDefaultQuotes?: () => Quote[]
-  confirm?: (opts: { title: string; message: string; confirmText: string; cancelText: string; danger?: boolean }) => Promise<boolean>
+  confirm?: (opts: ConfirmOptions) => Promise<boolean>
 }
 
 export class QuotesModal {
@@ -175,19 +177,15 @@ export class QuotesModal {
     list.querySelectorAll('[data-action="delete"]').forEach(btn => {
       btn.addEventListener('click', async () => {
         const index = parseInt((btn as HTMLElement).dataset.index!, 10)
-        if (this.options.confirm) {
-          const ok = await this.options.confirm({
-            title: t('delete'),
-            message: t('quoteDeleteConfirm'),
-            confirmText: t('delete'),
-            cancelText: t('cancel'),
-            danger: true,
-          })
-          if (!ok) return
-        }
-        this.quotes.splice(index, 1)
+        const removed = this.quotes.splice(index, 1)[0]
         this.render()
         this.updateTodayPreview()
+        const message = t('delete') + ' ✓'
+        showUndoToast(message, () => {
+          this.quotes.splice(Math.min(index, this.quotes.length), 0, removed)
+          this.render()
+          this.updateTodayPreview()
+        })
       })
     })
 
@@ -265,6 +263,7 @@ export class QuotesModal {
             message: `${parsed.length} items. ${t('quotesImportMerge')} = OK, ${t('quotesImportReplace')} = Cancel`,
             confirmText: t('quotesImportMerge'),
             cancelText: t('quotesImportReplace'),
+            essential: true,
           }).then(ok => {
             if (ok) this.quotes.push(...parsed)
             else this.quotes = [...parsed]
@@ -291,6 +290,7 @@ export class QuotesModal {
         confirmText: t('delete'),
         cancelText: t('cancel'),
         danger: true,
+        essential: true,
       })
       if (!ok) return
     }
@@ -308,6 +308,7 @@ export class QuotesModal {
         confirmText: t('confirm'),
         cancelText: t('cancel'),
         danger: true,
+        essential: true,
       })
       if (!ok) return
     }

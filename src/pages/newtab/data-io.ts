@@ -1,7 +1,8 @@
-import type { AppData, AppSettings, NavItem, FaviconSource, CardSize, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId, NavGroup, Workspace, WorkspaceData, NoteItem, QuickLink, QuickLinksMode, CalendarNote, ReadLaterData, ReadLaterGroup } from '../../types'
+import type { AppData, AppSettings, NavItem, FaviconSource, CardSize, ConfirmPolicy, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId, NavGroup, Workspace, WorkspaceData, NoteItem, QuickLink, QuickLinksMode, CalendarNote, ReadLaterData, ReadLaterGroup } from '../../types'
 import {
   VALID_CARD_SIZES,
   VALID_CLOCK_FORMATS,
+  VALID_CONFIRM_POLICY,
   VALID_FAVICON_SOURCES,
   VALID_ICON_STYLES,
   VALID_LANGUAGES,
@@ -32,6 +33,7 @@ function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): App
     iconStyle: VALID_ICON_STYLES.includes(raw.iconStyle as RemixIconStyle) ? raw.iconStyle as RemixIconStyle : defaults.iconStyle,
     language: VALID_LANGUAGES.includes(raw.language as LanguageSetting) ? raw.language as LanguageSetting : defaults.language,
     openLinkIn: VALID_OPEN_LINK.includes(raw.openLinkIn as OpenLinkIn) ? raw.openLinkIn as OpenLinkIn : defaults.openLinkIn,
+    confirmPolicy: VALID_CONFIRM_POLICY.includes(raw.confirmPolicy as ConfirmPolicy) ? raw.confirmPolicy as ConfirmPolicy : defaults.confirmPolicy,
     syncEnabled: typeof raw.syncEnabled === 'boolean' ? raw.syncEnabled : defaults.syncEnabled,
     notificationsEnabled: typeof raw.notificationsEnabled === 'boolean' ? raw.notificationsEnabled : defaults.notificationsEnabled,
     clockVisible: typeof raw.clockVisible === 'boolean' ? raw.clockVisible : defaults.clockVisible,

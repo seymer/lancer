@@ -1,4 +1,4 @@
-import type { AppSettings, CardSize, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId } from '../types'
+import type { AppSettings, CardSize, ConfirmPolicy, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId } from '../types'
 import { t } from '../i18n'
 import { clearSyncedCloudData, getQuickLinksMode, requestReminderReschedule, saveQuickLinksMode } from '../store/storage'
 
@@ -167,6 +167,14 @@ export class SettingsPanel {
             <button type="button" class="card-size-btn ${this.settings.openLinkIn === 'focusTab' ? 'active' : ''}" data-open-link="focusTab">${t('openLinkFocusTab')}</button>
           </div>
         </div>
+        <div class="settings-row settings-row--open-link">
+          <span class="settings-row-label">${t('confirmPolicyLabel')}</span>
+          <div class="card-size-opts">
+            <button type="button" class="card-size-btn ${this.settings.confirmPolicy === 'all' ? 'active' : ''}" data-confirm-policy="all">${t('confirmPolicyAll')}</button>
+            <button type="button" class="card-size-btn ${this.settings.confirmPolicy === 'essential' ? 'active' : ''}" data-confirm-policy="essential">${t('confirmPolicyEssential')}</button>
+            <button type="button" class="card-size-btn ${this.settings.confirmPolicy === 'none' ? 'active' : ''}" data-confirm-policy="none">${t('confirmPolicyNone')}</button>
+          </div>
+        </div>
         <div class="settings-row">
           <span class="settings-row-label">${t('clockFormat')}</span>
           <select class="form-input" id="clockFormatSelect" style="padding:6px 10px;font-size:12px">
@@ -306,6 +314,15 @@ export class SettingsPanel {
         panel.querySelectorAll('.card-size-btn[data-open-link]').forEach(b => b.classList.remove('active'))
         btn.classList.add('active')
         this.settings.openLinkIn = (btn.dataset.openLink as OpenLinkIn)
+        this.cbs.onSettingsChange(this.settings)
+      })
+    })
+
+    panel.querySelectorAll<HTMLButtonElement>('.card-size-btn[data-confirm-policy]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        panel.querySelectorAll('.card-size-btn[data-confirm-policy]').forEach(b => b.classList.remove('active'))
+        btn.classList.add('active')
+        this.settings.confirmPolicy = btn.dataset.confirmPolicy as ConfirmPolicy
         this.cbs.onSettingsChange(this.settings)
       })
     })

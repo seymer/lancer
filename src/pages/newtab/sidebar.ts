@@ -14,6 +14,7 @@ import { QuotesModal } from '../../components/QuotesModal'
 import { t, getLocale } from '../../i18n'
 import { getQuotesForEditing, getDefaultQuotesByLocale, saveQuotes } from '../../data/dailyWisdom'
 import Sortable from 'sortablejs'
+import { showUndoToast } from '../../utils/toast'
 
 const ALL_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater', 'worldClock', 'countdown']
 
@@ -102,24 +103,23 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
         }).length
         
         if (expiredCount === 0) return
-        
-        const confirmed = await deps.confirmModal.open({
-          title: t('countdownClearExpired'),
-          message: t('countdownClearExpiredConfirm').replace('{count}', String(expiredCount)),
-          confirmText: t('delete'),
-          danger: true
+
+        const snapshot = [...appData.settings.countdowns]
+        appData.settings.countdowns = appData.settings.countdowns.filter(c => {
+          const target = new Date(c.date + 'T00:00:00')
+          const today = new Date()
+          today.setHours(0, 0, 0, 0)
+          return target >= today
         })
-        
-        if (confirmed) {
-          appData.settings.countdowns = appData.settings.countdowns.filter(c => {
-            const target = new Date(c.date + 'T00:00:00')
-            const today = new Date()
-            today.setHours(0, 0, 0, 0)
-            return target >= today
-          })
+        await saveData(appData)
+        mountSidebarWidgets()
+        const message = t('countdownClearExpired') + ` ✓`
+        deps.showToast(message)
+        showUndoToast(message, async () => {
+          appData.settings.countdowns = snapshot
           await saveData(appData)
           mountSidebarWidgets()
-        }
+        })
       },
       onViewModeChange: (mode) => {
         const appData = deps.getAppData()

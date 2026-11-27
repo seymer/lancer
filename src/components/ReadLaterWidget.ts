@@ -6,13 +6,15 @@ import { decodeReadLaterShare, encodeReadLaterShare } from '../utils/readLaterSh
 import { closeExtraNewTabs, resolveNewTabKeepId, retryTabOperation } from '../utils/tabCleanup'
 import { focusExistingTab } from '../utils/openLink'
 import { saveAsBookmarkFolder, saveAsNavGroup, type TransferItem } from '../utils/readLaterTransfer'
+import { showUndoToast } from '../utils/toast'
+import type { ConfirmOptions } from './ConfirmModal'
 
 /** Sentinel for selection mode when source is ungrouped items */
 const UNGROUPED_ID = '__ungrouped__'
 
 export interface ReadLaterWidgetOptions {
   getOpenLinkIn: () => OpenLinkIn
-  confirm: (opts: { title: string; message: string; confirmText: string; cancelText: string; danger?: boolean }) => Promise<boolean>
+  confirm: (opts: ConfirmOptions) => Promise<boolean>
   onToast?: (msg: string) => void
 }
 
@@ -748,13 +750,19 @@ export class ReadLaterWidget {
     return li
   }
 
-  private async openUrls(urls: string[]): Promise<void> {
+  private async openUrls(urls: string[]): Promise<number[]> {
     const safe = urls.map(u => validateUrl(u)).filter((u): u is string => u !== null)
     if (typeof chrome !== 'undefined' && chrome.tabs) {
-      await retryTabOperation(() => Promise.all(safe.map(url => chrome.tabs.create({ url, active: false }))))
-    } else {
-      for (const url of safe) window.open(url, '_blank', 'noopener,noreferrer')
+      const tabs = await retryTabOperation(() => Promise.all(safe.map(url => chrome.tabs.create({ url, active: false }))))
+      return tabs.map(tab => tab.id).filter((id): id is number => id != null)
     }
+    for (const url of safe) window.open(url, '_blank', 'noopener,noreferrer')
+    return []
+  }
+
+  private closeOpenedTabs(ids: number[]): void {
+    if (ids.length === 0 || typeof chrome === 'undefined' || !chrome.tabs) return
+    void retryTabOperation(() => chrome.tabs.remove(ids)).catch(() => {})
   }
 
   private async restoreAll(): Promise<void> {
@@ -763,70 +771,58 @@ export class ReadLaterWidget {
       ...this.data.groups.flatMap((g) => g.items.map((x) => x.url)),
     ]
     if (urls.length === 0) return
-    const ok = await this.options.confirm({
-      title: t('readLaterRestoreAll'),
-      message: t('readLaterConfirmRestoreAll'),
-      confirmText: t('ok'),
-      cancelText: t('cancel'),
-    })
-    if (!ok) return
+    const snapshot = this.data
     this.data = { ungrouped: [], groups: [] }
     await this.persist()
-    await this.openUrls(urls)
-    this.options.onToast?.(`${t('readLaterRestoreAll')} ✓`)
+    const opened = await this.openUrls(urls)
+    const message = `${t('readLaterRestoreAll')} ✓`
+    this.options.onToast?.(message)
+    showUndoToast(message, () => {
+      this.data = snapshot
+      void this.persist()
+      this.closeOpenedTabs(opened)
+    })
   }
 
   private async restoreGroup(groupId: string, removeAfter: boolean): Promise<void> {
     const group = this.data.groups.find((g) => g.id === groupId)
     if (!group || group.items.length === 0) return
     const urls = group.items.map((x) => x.url)
-    const threshold = 15
-    if (urls.length > threshold) {
-      const ok = await this.options.confirm({
-        title: t('readLaterRestore'),
-        message: t('readLaterConfirmRestoreMany', { count: String(urls.length) }),
-        confirmText: t('ok'),
-        cancelText: t('cancel'),
-      })
-      if (!ok) return
-    }
     const label = group.name || this.formatAddedAt(group.addedAt)
+    const snapshot = this.data
     if (removeAfter) {
       this.data.groups = this.data.groups.filter((g) => g.id !== groupId)
       await this.persist()
     }
-    await this.openUrls(urls)
-    if (removeAfter) {
-      this.options.onToast?.(`${t('readLaterRestoreAndRemove')}: ${label} ✓`)
-    } else {
-      this.options.onToast?.(`${t('readLaterRestoreKeep')}: ${label} ✓`)
-    }
+    const opened = await this.openUrls(urls)
+    const message = removeAfter
+      ? `${t('readLaterRestoreAndRemove')}: ${label} ✓`
+      : `${t('readLaterRestoreKeep')}: ${label} ✓`
+    this.options.onToast?.(message)
+    showUndoToast(message, () => {
+      if (removeAfter) { this.data = snapshot; void this.persist() }
+      this.closeOpenedTabs(opened)
+    })
   }
 
   private async restoreUngrouped(removeAfter: boolean): Promise<void> {
     if (this.data.ungrouped.length === 0) return
     const urls = this.data.ungrouped.map((x) => x.url)
-    const threshold = 15
-    if (urls.length > threshold) {
-      const ok = await this.options.confirm({
-        title: t('readLaterRestore'),
-        message: t('readLaterConfirmRestoreMany', { count: String(urls.length) }),
-        confirmText: t('ok'),
-        cancelText: t('cancel'),
-      })
-      if (!ok) return
-    }
     const label = t('readLaterUngrouped')
+    const snapshot = this.data
     if (removeAfter) {
       this.data.ungrouped = []
       await this.persist()
     }
-    await this.openUrls(urls)
-    if (removeAfter) {
-      this.options.onToast?.(`${t('readLaterRestoreAndRemove')}: ${label} ✓`)
-    } else {
-      this.options.onToast?.(`${t('readLaterRestoreKeep')}: ${label} ✓`)
-    }
+    const opened = await this.openUrls(urls)
+    const message = removeAfter
+      ? `${t('readLaterRestoreAndRemove')}: ${label} ✓`
+      : `${t('readLaterRestoreKeep')}: ${label} ✓`
+    this.options.onToast?.(message)
+    showUndoToast(message, () => {
+      if (removeAfter) { this.data = snapshot; void this.persist() }
+      this.closeOpenedTabs(opened)
+    })
   }
 
   private async clearUngrouped(): Promise<void> {
@@ -836,6 +832,7 @@ export class ReadLaterWidget {
       confirmText: t('delete'),
       cancelText: t('cancel'),
       danger: true,
+      essential: true,
     })
     if (!ok) return
     this.data.ungrouped = []
@@ -905,13 +902,7 @@ export class ReadLaterWidget {
         })
         .map((t) => ({ id: genId(), url: t.url, title: t.title || t.url }))
       if (groupItems.length === 0) {
-        const shouldClose = await this.options.confirm({
-          title: t('readLaterNoNewConfirmTitle'),
-          message: t('readLaterNoNewConfirmMessage'),
-          confirmText: t('readLaterNoNewConfirmClose'),
-          cancelText: t('cancel'),
-        })
-        if (shouldClose && typeof chrome !== 'undefined' && chrome.tabs) {
+        if (typeof chrome !== 'undefined' && chrome.tabs) {
           const newtabUrl = chrome.runtime.getURL('src/pages/newtab/index.html')
           const allWindowTabs = await chrome.tabs.query({ currentWindow: true })
           const newtabTabs = allWindowTabs.filter(wt => wt.url?.startsWith(newtabUrl))
@@ -926,8 +917,16 @@ export class ReadLaterWidget {
           if (idsToClose.length > 0) {
             try { await retryTabOperation(() => chrome.tabs.remove(idsToClose)) } catch { /* ignore protected tabs */ }
           }
-          await closeExtraNewTabs()
-          this.options.onToast?.(t('readLaterNoNewTabsClosed'))
+          const extraClosed = await closeExtraNewTabs()
+          const reopenUrls = allWindowTabs
+            .filter(tab => tab.id != null && [...idsToClose, ...extraClosed].includes(tab.id))
+            .map(tab => tab.url!)
+            .filter(Boolean)
+          const message = t('readLaterNoNewTabsClosed')
+          this.options.onToast?.(message)
+          showUndoToast(message, () => {
+            void retryTabOperation(() => Promise.all(reopenUrls.map(url => chrome.tabs.create({ url })))).catch(() => {})
+          })
         }
         this.closeAddAllOverlay()
         return
@@ -1099,19 +1098,16 @@ export class ReadLaterWidget {
       })
 
       if (dedupedToSave.length === 0) {
-        const shouldClose = await this.options.confirm({
-          title: t('readLaterNoNewConfirmTitle'),
-          message: t('readLaterNoNewConfirmMessage'),
-          confirmText: t('readLaterNoNewConfirmClose'),
-          cancelText: t('cancel'),
-        })
-        if (shouldClose) {
-          const ids = selected.map((t) => t.id).filter((id): id is number => id != null)
-          if (typeof chrome !== 'undefined' && chrome.tabs) {
-            if (ids.length > 0) await retryTabOperation(() => chrome.tabs.remove(ids))
-            await closeExtraNewTabs()
-          }
-          this.options.onToast?.(t('readLaterNoNewTabsClosed'))
+        const ids = selected.map((t) => t.id).filter((id): id is number => id != null)
+        if (typeof chrome !== 'undefined' && chrome.tabs) {
+          if (ids.length > 0) await retryTabOperation(() => chrome.tabs.remove(ids))
+          await closeExtraNewTabs()
+          const message = t('readLaterNoNewTabsClosed')
+          this.options.onToast?.(message)
+          const reopenUrls = selected.map(t => t.url).filter(Boolean)
+          showUndoToast(message, () => {
+            void retryTabOperation(() => Promise.all(reopenUrls.map(url => chrome.tabs.create({ url })))).catch(() => {})
+          })
         }
         this.closeSelectOverlay()
         return
@@ -1346,16 +1342,11 @@ export class ReadLaterWidget {
       const items = selectedItems()
       if (items.length === 0) return
       const count = items.length
-      const ok = await this.options.confirm({
-        title: t('readLaterImportOpenSelected'),
-        message: t('readLaterConfirmRestoreMany', { count: String(count) }),
-        confirmText: t('readLaterImportOpenSelected'),
-        cancelText: t('cancel'),
-      })
-      if (!ok) return
-      await this.openUrls(items.map(x => x.url))
+      const opened = await this.openUrls(items.map(x => x.url))
       this.closeImportOverlay()
-      this.options.onToast?.(t('readLaterOpened', { count: String(count) }))
+      const message = t('readLaterOpened', { count: String(count) })
+      this.options.onToast?.(message)
+      showUndoToast(message, () => this.closeOpenedTabs(opened))
     })
 
     saveBtn.addEventListener('click', async () => {
@@ -1386,17 +1377,12 @@ export class ReadLaterWidget {
   private async deleteGroup(groupId: string): Promise<void> {
     const group = this.data.groups.find((g) => g.id === groupId)
     const label = group?.name || `${t('readLaterUngrouped')} (${group?.items.length ?? 0})`
-    const ok = await this.options.confirm({
-      title: t('deleteGroup'),
-      message: t('deleteCardConfirmShort', { name: label }),
-      confirmText: t('delete'),
-      cancelText: t('cancel'),
-      danger: true,
-    })
-    if (!ok) return
+    const snapshot = this.data
     this.data.groups = this.data.groups.filter((g) => g.id !== groupId)
     await this.persist()
-    this.options.onToast?.(t('toastGroupDeleted', { name: label }))
+    const message = t('toastGroupDeleted', { name: label })
+    this.options.onToast?.(message)
+    showUndoToast(message, () => { this.data = snapshot; void this.persist() })
   }
 
   private async dedupeAll(): Promise<void> {
@@ -1419,17 +1405,12 @@ export class ReadLaterWidget {
       this.options.onToast?.(t('readLaterDedupeNone'))
       return
     }
-    const ok = await this.options.confirm({
-      title: t('readLaterDedupe'),
-      message: t('readLaterDedupeConfirm', { count: String(removed) }),
-      confirmText: t('readLaterDedupe'),
-      cancelText: t('cancel'),
-      danger: true,
-    })
-    if (!ok) return
+    const snapshot = this.data
     this.data = newData
     await this.persist()
-    this.options.onToast?.(t('readLaterDedupeDone', { count: String(removed) }))
+    const message = t('readLaterDedupeDone', { count: String(removed) })
+    this.options.onToast?.(message)
+    showUndoToast(message, () => { this.data = snapshot; void this.persist() })
   }
 
   private async clearAll(): Promise<void> {
@@ -1439,6 +1420,7 @@ export class ReadLaterWidget {
       confirmText: t('delete'),
       cancelText: t('cancel'),
       danger: true,
+      essential: true,
     })
     if (!ok) return
     this.data = { ungrouped: [], groups: [] }

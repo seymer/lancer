@@ -34,6 +34,9 @@ export type LanguageSetting = 'auto' | 'zh-CN' | 'zh-TW' | 'en' | 'ja'
 /** When opening a link: new tab, current tab, or jump to an already-open tab */
 export type OpenLinkIn = 'newTab' | 'currentTab' | 'focusTab'
 
+/** Secondary confirmation policy */
+export type ConfirmPolicy = 'all' | 'essential' | 'none'
+
 /** Logo source for card auto icon (only when icon type is auto) */
 export type FaviconSource =
   | 'iconhorse'    // https://icon.horse/icon/{domain}
@@ -70,6 +73,8 @@ export interface AppSettings {
   language: LanguageSetting
   /** Open links in new tab or current tab */
   openLinkIn: OpenLinkIn
+  /** When to show secondary confirmation dialogs */
+  confirmPolicy: ConfirmPolicy
   /** Opt-in cross-device sync for Read Later and calendar notes */
   syncEnabled: boolean
   /** Opt-in desktop notifications for calendar note reminders */

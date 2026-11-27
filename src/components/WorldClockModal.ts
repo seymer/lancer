@@ -3,6 +3,7 @@ import { t, getTranslatedCity } from '../i18n'
 import type { TimezoneConfig } from '../types'
 import { genId } from '../store/storage'
 import { escHtml as escapeHtml } from '../utils/escHtml'
+import { showUndoToast } from '../utils/toast'
 
 export interface WorldClockModalOptions {
     onSave: (clocks: TimezoneConfig[]) => void
@@ -119,18 +120,16 @@ export class WorldClockModal {
         list.querySelectorAll('[data-action="delete"]').forEach(btn => {
             btn.addEventListener('click', async () => {
                 const index = parseInt((btn as HTMLElement).dataset.index!, 10)
-                if (this.options.confirm) {
-                    const ok = await this.options.confirm({
-                        title: t('delete'),
-                        message: t('worldClockDeleteConfirm'),
-                        confirmText: t('delete'),
-                        cancelText: t('cancel'),
-                        danger: true,
-                    })
-                    if (!ok) return
-                }
-                this.clocks.splice(index, 1)
+                const removed = this.clocks.splice(index, 1)[0]
                 this.render()
+                const message = t('delete') + ' ✓'
+                showUndoToast(message, () => {
+                    this.clocks.splice(Math.min(index, this.clocks.length), 0, removed)
+                    this.render()
+                    this.options.onSave(this.clocks)
+                })
+                // Keep the save callback in sync with the in-memory list.
+                this.options.onSave(this.clocks)
             })
         })
 

@@ -1,4 +1,5 @@
 import { t } from '../i18n'
+import { shouldConfirm } from '../utils/confirmPolicy'
 
 export interface ConfirmOptions {
   title?: string
@@ -6,6 +7,8 @@ export interface ConfirmOptions {
   confirmText?: string
   cancelText?: string
   danger?: boolean
+  /** Irreversible / bulk operations still confirm under the "essential" policy. */
+  essential?: boolean
 }
 
 export class ConfirmModal {
@@ -42,6 +45,7 @@ export class ConfirmModal {
   }
 
   open(options: ConfirmOptions): Promise<boolean> {
+    if (!shouldConfirm(options.essential === true)) return Promise.resolve(true)
     const title = this.el.querySelector<HTMLElement>('#confirmModalTitle')!
     const msg = this.el.querySelector<HTMLElement>('#confirmModalMsg')!
     const okBtn = this.el.querySelector<HTMLButtonElement>('#confirmOkBtn')!

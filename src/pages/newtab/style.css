@@ -4784,6 +4784,21 @@ html.is-dragging .sidebar-sortable-chosen {
   transform: translateX(-50%) translateY(0);
 }
 
+.toast.has-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.toast-undo {
+  padding: 2px 4px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
 ::-webkit-scrollbar {
   width: 4px;
 }

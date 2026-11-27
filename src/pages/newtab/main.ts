@@ -6,6 +6,8 @@ import { initLocale, t, getLocale, resolveLocale } from '../../i18n'
 import { formatCalendarMini } from '../../utils/time'
 import { closeExtraNewTabs, findNewTabs } from '../../utils/tabCleanup'
 import { openLinkByMode } from '../../utils/openLink'
+import { setConfirmPolicy } from '../../utils/confirmPolicy'
+import { showUndoToast } from '../../utils/toast'
 import { filterNavItems } from '../../components/SearchBar'
 import { createGroupBlock, destroyGroupSortables, refreshGroupBlock } from '../../components/GroupBlock'
 import { createNavCard } from '../../components/NavCard'
@@ -69,6 +71,7 @@ async function init(): Promise<void> {
   // Load global settings
   const loadedData = await loadData()
   appData = loadedData
+  setConfirmPolicy(appData.settings.confirmPolicy)
   
   // Load current workspace data
   if (currentWorkspaceId) {
@@ -136,6 +139,7 @@ async function init(): Promise<void> {
       confirmText: t('cloudClearBtn'),
       cancelText: t('cancel'),
       danger: true,
+      essential: true,
     }),
     onToast: showToast,
   })
@@ -486,6 +490,7 @@ async function handleSettingsChange(settings: typeof appData.settings): Promise<
     sidebarHidden: [...(settings.sidebarHidden ?? [])],
   }
   await saveData(appData) // Only save global settings
+  setConfirmPolicy(appData.settings.confirmPolicy)
 
   if (langChanged) {
     await initLocale(settings.language ?? 'auto')
@@ -530,6 +535,7 @@ async function restoreFromPreset(): Promise<void> {
     confirmText: t('ok'),
     cancelText: t('cancel'),
     danger: true,
+    essential: true,
   })
   if (!ok) return
   appData.groups = presetGroups
@@ -707,17 +713,11 @@ function groupBlockCallbacks() {
 }
 
 async function cardDeleteCallback(item: NavItem): Promise<void> {
-  const ok = await confirmModal.open({
-    title: t('delete'),
-    message: t('deleteCardConfirm', { name: item.name }),
-    confirmText: t('delete'),
-    cancelText: t('cancel'),
-    danger: true,
-  })
-  if (!ok) return
   let affectedGroupId: string | undefined
+  let originalIndex = -1
   appData.groups.forEach(g => {
-    if (g.items.some(x => x.id === item.id)) affectedGroupId = g.id
+    const index = g.items.findIndex(x => x.id === item.id)
+    if (index >= 0) { affectedGroupId = g.id; originalIndex = index }
     g.items = g.items.filter(x => x.id !== item.id)
   })
   await saveCurrentWorkspace()
@@ -727,7 +727,15 @@ async function cardDeleteCallback(item: NavItem): Promise<void> {
   } else {
     renderGroups()
   }
-  showToast(t('toastDeleted', { name: item.name }))
+  const message = t('toastDeleted', { name: item.name })
+  showToast(message)
+  showUndoToast(message, async () => {
+    const group = affectedGroupId && appData.groups.find(g => g.id === affectedGroupId)
+    if (!group) return
+    group.items.splice(Math.min(originalIndex, group.items.length), 0, item)
+    await saveCurrentWorkspace()
+    renderGroups()
+  })
 }
 
 let groupsAreaSortable: Sortable | null = null
@@ -913,20 +921,17 @@ async function renameGroup(groupId: string): Promise<void> {
 async function deleteGroup(groupId: string): Promise<void> {
   const group = appData.groups.find(g => g.id === groupId)
   if (!group) return
-  const ok = await confirmModal.open({
-    title: t('deleteGroup'),
-    message: group.items.length > 0
-      ? t('deleteGroupConfirm', { name: group.name, count: String(group.items.length) })
-      : t('deleteCardConfirmShort', { name: group.name }),
-    confirmText: t('delete'),
-    cancelText: t('cancel'),
-    danger: true,
-  })
-  if (!ok) return
+  const originalIndex = appData.groups.indexOf(group)
   appData.groups = appData.groups.filter(g => g.id !== groupId)
   await saveCurrentWorkspace()
   renderGroups()
-  showToast(t('toastGroupDeleted', { name: group.name }))
+  const message = t('toastGroupDeleted', { name: group.name })
+  showToast(message)
+  showUndoToast(message, async () => {
+    appData.groups.splice(Math.min(originalIndex, appData.groups.length), 0, group)
+    await saveCurrentWorkspace()
+    renderGroups()
+  })
 }
 
 async function handleCardDrop(fromGroupId: string, itemId: string, toGroupId: string, toIndex: number): Promise<void> {
@@ -1068,11 +1073,31 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () 
 let toastTimer: ReturnType<typeof setTimeout>
 function showToast(msg: string): void {
   const el = document.getElementById('toastEl')!
+  el.classList.remove('has-action')
   el.textContent = msg
   el.classList.add('show')
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => el.classList.remove('show'), 2200)
 }
+
+document.addEventListener('lancer:undo-toast', (event) => {
+  const { message, undo } = (event as CustomEvent<{ message: string; undo: () => void | Promise<void> }>).detail
+  const el = document.getElementById('toastEl')!
+  const text = document.createElement('span')
+  text.textContent = message
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'toast-undo'
+  button.textContent = t('undo')
+  button.addEventListener('click', () => {
+    el.classList.remove('show')
+    void undo()
+  })
+  el.replaceChildren(text, button)
+  el.classList.add('show', 'has-action')
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => el.classList.remove('show'), 5000)
+})
 
 function dataIODeps() {
   return {

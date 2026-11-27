@@ -1,6 +1,7 @@
 {
   "confirm": "確認",
   "cancel": "キャンセル",
+  "undo": "元に戻す",
   "ok": "OK",
   "save": "保存",
   "delete": "削除",
@@ -114,6 +115,10 @@
   "quickLinkIconPlaceholder": "例：github-line",
   "showQuickLinksBar": "上部クイックリンクバー",
   "openLinkIn": "リンク先",
+  "confirmPolicyLabel": "確認ダイアログ",
+  "confirmPolicyAll": "すべて",
+  "confirmPolicyEssential": "重要のみ",
+  "confirmPolicyNone": "なし",
   "openLinkNewTab": "新規",
   "openLinkCurrentTab": "現在",
   "openLinkFocusTab": "既存",

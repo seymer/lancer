@@ -2,6 +2,7 @@ import type { Workspace } from '../types'
 import { t } from '../i18n'
 import { genId } from '../store/storage'
 import { escHtml, escAttr } from '../utils/escHtml'
+import { shouldConfirm } from '../utils/confirmPolicy'
 
 const MAX_WIDTH = 20
 const strWidth = (s: string) => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 0x2E7F ? 2 : 1), 0)
@@ -362,6 +363,10 @@ export class WorkspaceModal {
   }
 
   private showDeleteConfirm(workspace: Workspace): void {
+    if (!shouldConfirm(true)) {
+      this.options.onDelete?.(workspace.id)
+      return
+    }
     const confirmModal = document.createElement('div')
     confirmModal.className = 'modal confirm-modal'
     confirmModal.innerHTML = `

@@ -1,7 +1,7 @@
-import type { AppData, AppSettings, CalendarNote, NavGroup, NavItem, NoteItem, OpenLinkIn, QuickLink, QuickLinksMode, ReadLaterGroup, ReadLaterItem, ReadLaterData, SidebarWidgetId, Workspace, WorkspaceData } from '../types'
+import type { AppData, AppSettings, CalendarNote, ConfirmPolicy, NavGroup, NavItem, NoteItem, OpenLinkIn, QuickLink, QuickLinksMode, ReadLaterGroup, ReadLaterItem, ReadLaterData, SidebarWidgetId, Workspace, WorkspaceData } from '../types'
 import type { LocaleCode } from '../i18n'
 import { detectBrowserLocale } from '../i18n'
-import { ISO_DATE_RE, VALID_OPEN_LINK, VALID_SEARCH_ENGINES, VALID_WIDGET_IDS, safeIconName } from '../validation'
+import { ISO_DATE_RE, VALID_CONFIRM_POLICY, VALID_OPEN_LINK, VALID_SEARCH_ENGINES, VALID_WIDGET_IDS, safeIconName } from '../validation'
 
 const DATA_KEY = 'lancer_data'
 const NOTES_KEY = 'lancer_notes'
@@ -21,6 +21,7 @@ const DEFAULT_SETTINGS = {
   iconStyle: 'line' as const,
   language: 'auto' as const,
   openLinkIn: 'newTab' as const,
+  confirmPolicy: 'essential' as const,
   syncEnabled: false as const,
   notificationsEnabled: false as const,
   clockVisible: true,
@@ -342,6 +343,7 @@ function normalizeSettings(value: unknown): AppSettings {
     iconStyle: raw.iconStyle === 'line' || raw.iconStyle === 'fill' ? raw.iconStyle : defaults.iconStyle,
     language: raw.language === 'auto' || raw.language === 'zh-CN' || raw.language === 'zh-TW' || raw.language === 'en' || raw.language === 'ja' ? raw.language : defaults.language,
     openLinkIn: VALID_OPEN_LINK.includes(raw.openLinkIn as OpenLinkIn) ? raw.openLinkIn as OpenLinkIn : defaults.openLinkIn,
+    confirmPolicy: VALID_CONFIRM_POLICY.includes(raw.confirmPolicy as ConfirmPolicy) ? raw.confirmPolicy as ConfirmPolicy : defaults.confirmPolicy,
     syncEnabled: typeof raw.syncEnabled === 'boolean' ? raw.syncEnabled : defaults.syncEnabled,
     notificationsEnabled: typeof raw.notificationsEnabled === 'boolean' ? raw.notificationsEnabled : defaults.notificationsEnabled,
     clockVisible: typeof raw.clockVisible === 'boolean' ? raw.clockVisible : defaults.clockVisible,
