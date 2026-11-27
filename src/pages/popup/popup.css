@@ -429,6 +429,7 @@ body {
 .popup-select-tool {
   white-space: nowrap;
   font-size: 11px;
+  min-height: 24px;
   padding: 3px 7px;
   border-radius: 5px;
   background: var(--bg2);

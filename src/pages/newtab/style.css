@@ -1205,6 +1205,77 @@ body.quick-links-hidden .main {
   .sidebar {
     order: -1;
   }
+
+  /* Search becomes a flex item instead of overlapping the logo/workspace */
+  .search-wrap {
+    position: static;
+    transform: none;
+    width: auto;
+    flex: 1 1 160px;
+    min-width: 120px;
+    max-width: none;
+  }
+
+  .topbar {
+    gap: 12px;
+    padding: 0 16px;
+  }
+
+  .workspace-container {
+    max-width: 140px;
+  }
+
+  .main {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+/* Very narrow windows: give the search bar its own row */
+@media (max-width: 600px) {
+  .topbar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 88px;
+    padding: 8px 16px;
+    row-gap: 6px;
+  }
+
+  .topbar-left {
+    flex: 0 1 auto;
+  }
+
+  .topbar-right {
+    margin-left: auto;
+  }
+
+  /* Date is supplementary; keep the primary row on one line */
+  .date-mini {
+    display: none;
+  }
+
+  .workspace-container {
+    max-width: 100px;
+  }
+
+  .search-wrap {
+    order: 3;
+    flex: 0 0 100%;
+    width: 100%;
+  }
+
+  .quick-links-wrap {
+    top: 88px;
+    padding: 4px 16px;
+  }
+
+  .main {
+    padding-top: 132px;
+  }
+
+  body.quick-links-hidden .main {
+    padding-top: 96px !important;
+  }
 }
 
 /* ═══════════════════════════════════════════════
@@ -1983,8 +2054,8 @@ html.is-dragging .sidebar-sortable-chosen {
   position: absolute;
   top: 4px;
   right: 4px;
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   border-radius: 4px;
   background: var(--bg2);
   border: 1px solid var(--border);
@@ -2358,7 +2429,8 @@ html.is-dragging .sidebar-sortable-chosen {
   background: var(--bg3);
   border: 1px solid var(--border);
   border-radius: 4px;
-  padding: 2px 7px;
+  padding: 4px 8px;
+  min-height: 24px;
   transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
 }
 
@@ -2682,8 +2754,8 @@ html.is-dragging .sidebar-sortable-chosen {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 
 .read-later-item:hover .read-later-item-del,
@@ -2716,6 +2788,14 @@ html.is-dragging .sidebar-sortable-chosen {
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
+}
+
+.read-later-group-actions > [role="button"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
 }
 
 .read-later-section-head .read-later-section-title {
