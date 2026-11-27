@@ -2770,6 +2770,22 @@ html.is-dragging .sidebar-sortable-chosen {
   font-size: 14px;
 }
 
+.read-later-group-to-nav {
+  color: var(--text3);
+  cursor: pointer;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.read-later-group-to-nav:hover {
+  color: var(--accent);
+}
+
+.read-later-group-to-nav .remix-icon {
+  font-size: 14px;
+}
+
 .read-later-group-more {
   color: var(--text3);
   cursor: pointer;
