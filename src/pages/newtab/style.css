@@ -1206,9 +1206,11 @@ body.quick-links-hidden .main {
     order: -1;
   }
 
-  /* Search becomes a flex item instead of overlapping the logo/workspace */
+  /* Search becomes a flex item instead of overlapping the logo/workspace.
+     Keep it positioned so the absolute magnifier / shortcut badge stay inside. */
   .search-wrap {
-    position: static;
+    position: relative;
+    left: auto;
     transform: none;
     width: auto;
     flex: 1 1 160px;
@@ -1267,6 +1269,23 @@ body.quick-links-hidden .main {
   .quick-links-wrap {
     top: 88px;
     padding: 4px 16px;
+  }
+
+  /* Let the row scroll instead of overflowing/clipping on tiny windows */
+  .quick-links-center {
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .quick-links-view {
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .quick-links-view::-webkit-scrollbar {
+    display: none;
   }
 
   /* Keep the first-run hint clear of the two-row topbar and quick links */
@@ -1390,12 +1409,17 @@ body.quick-links-hidden .main {
   font-size: 13px;
   font-weight: 500;
   color: var(--text2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .group-count {
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--text3);
+  flex-shrink: 0;
 }
 
 .group-add-btn {
