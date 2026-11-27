@@ -618,8 +618,10 @@ export class ReadLaterWidget {
         </div>
         <div class="read-later-regroup-new">
           <label class="read-later-select-label">${t('readLaterNewGroupName')}</label>
-          <input type="text" class="form-input read-later-select-input" id="rlRegroupNewName" placeholder="${t('readLaterGroupNamePlaceholder')}" autocomplete="off">
-          <button type="button" class="widget-action read-later-regroup-new-btn" id="rlRegroupToNew">${t('readLaterMoveToNewGroup')}</button>
+          <div class="read-later-regroup-new-row">
+            <input type="text" class="form-input read-later-select-input" id="rlRegroupNewName" placeholder="${t('readLaterGroupNamePlaceholder')}" autocomplete="off">
+            <button type="button" class="widget-action read-later-regroup-new-btn" id="rlRegroupToNew">${t('readLaterMoveToNewGroup')}</button>
+          </div>
         </div>
         ${otherGroups.length > 0 ? `
         <div class="read-later-regroup-existing">
