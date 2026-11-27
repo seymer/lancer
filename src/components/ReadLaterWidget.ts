@@ -253,7 +253,7 @@ export class ReadLaterWidget {
           : '') + `
           <span class="read-later-group-restore" data-ungrouped role="button" tabindex="0" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
           <span class="read-later-group-restore-remove" data-ungrouped role="button" tabindex="0" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-to-nav" data-ungrouped role="button" tabindex="0" title="${t('readLaterMoveToNav')}"><i class="ri-layout-grid-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-to-nav" data-ungrouped role="button" tabindex="0" title="${t('readLaterMoveToNav')}"><i class="ri-folder-transfer-line" aria-hidden="true"></i></span>
           <span class="read-later-group-more" data-ungrouped role="button" tabindex="0" title="${t('readLaterGroupMenu')}"><i class="ri-more-2-line" aria-hidden="true"></i></span>
         `
       section.innerHTML = `
@@ -345,7 +345,7 @@ export class ReadLaterWidget {
           : '') + `
           <span class="read-later-group-restore" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
           <span class="read-later-group-restore-remove" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-to-nav" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterMoveToNav')}"><i class="ri-layout-grid-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-to-nav" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterMoveToNav')}"><i class="ri-folder-transfer-line" aria-hidden="true"></i></span>
           <span class="read-later-group-more" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterGroupMenu')}"><i class="ri-more-2-line" aria-hidden="true"></i></span>
         `
       section.innerHTML = `
