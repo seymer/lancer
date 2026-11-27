@@ -79,15 +79,15 @@ export async function renderQuickLinks(container: HTMLElement, options?: { openL
           ${cellsHtml}
           ${addBtnHtml}
         </div>
-      </div>
-      <div class="quick-links-actions">
-        ${editMode ? `<button type="button" class="quick-links-done-btn" id="quickLinksDoneBtn" title="${t('quickLinksEditDone')}">${t('quickLinksEditDone')}</button>` : ''}
-        <button type="button" class="quick-links-menu-btn" id="quickLinksMenuBtn" aria-haspopup="true" aria-expanded="false" title="${t('settings')}">
-          <i class="remix-icon ri-more-2-fill"></i>
-        </button>
-        <div class="quick-links-dropdown" id="${menuId}" role="menu" hidden>
-          <button type="button" role="menuitem" data-action="toggle-edit">${editMode ? t('quickLinksEditDone') : t('quickLinksEditMode')}</button>
-          <button type="button" role="menuitem" data-mode="hidden">${t('quickLinksHidden')}</button>
+        <div class="quick-links-actions">
+          ${editMode ? `<button type="button" class="quick-links-done-btn" id="quickLinksDoneBtn" title="${t('quickLinksEditDone')}">${t('quickLinksEditDone')}</button>` : ''}
+          <button type="button" class="quick-links-menu-btn" id="quickLinksMenuBtn" aria-haspopup="true" aria-expanded="false" title="${t('settings')}">
+            <i class="remix-icon ri-more-2-fill"></i>
+          </button>
+          <div class="quick-links-dropdown" id="${menuId}" role="menu" hidden>
+            <button type="button" role="menuitem" data-action="toggle-edit">${editMode ? t('quickLinksEditDone') : t('quickLinksEditMode')}</button>
+            <button type="button" role="menuitem" data-mode="hidden">${t('quickLinksHidden')}</button>
+          </div>
         </div>
       </div>
     `

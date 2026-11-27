@@ -827,9 +827,11 @@ body.quick-links-hidden .main {
 
 .quick-links-center {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
 }
 
 .quick-links-view {
@@ -958,10 +960,10 @@ body.quick-links-hidden .main {
 }
 
 .quick-links-actions {
-  position: absolute;
-  right: 24px;
-  top: 50%;
-  transform: translateY(-50%);
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .quick-links-done-btn {
@@ -1279,15 +1281,15 @@ body.quick-links-hidden .main {
     justify-content: flex-start;
   }
 
-  /* Let the row scroll instead of overflowing/clipping on tiny windows */
+  /* Let the link row scroll while the actions button stays visible at its side */
   .quick-links-center {
-    align-items: stretch;
-    /* Leave room for the absolutely positioned actions button */
-    width: calc(100% - 48px);
+    width: 100%;
     min-width: 0;
   }
 
   .quick-links-view {
+    flex: 1;
+    min-width: 0;
     justify-content: flex-start;
     overflow-x: auto;
     scrollbar-width: none;
