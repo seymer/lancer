@@ -4881,7 +4881,38 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .newtab-dupe-banner {
   border-color: var(--border-h);
-  top: 12px;
+  top: 100px;
+  max-width: min(560px, calc(100% - 32px));
+}
+
+.newtab-dupe-banner .welcome-banner-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.newtab-dupe-banner [data-message] {
+  min-width: 0;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+@media (max-width: 600px) {
+  .newtab-dupe-banner {
+    top: 140px;
+    width: calc(100% - 32px);
+    max-width: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .newtab-dupe-banner .welcome-banner-content {
+    align-items: flex-start;
+  }
+
+  .newtab-dupe-close {
+    width: 100%;
+  }
 }
 
 .newtab-dupe-close {
