@@ -69,10 +69,16 @@ export class WorldClockWidget {
             addBtn.addEventListener('click', () => this.options.onAdd!())
         }
 
-        // Clocks container
-        const clocksContainer = document.createElement('div')
-        clocksContainer.className = `world-clocks-container world-clocks-${this.viewMode}`
+        el.appendChild(this.buildClocks())
 
+        return el
+    }
+
+    private buildClocks(): HTMLElement {
+        const container = document.createElement('div')
+        container.className = `world-clocks-container world-clocks-${this.viewMode}`
+
+        this.clockRefs.clear()
         this.options.clocks.forEach((tz, index) => {
             const clockItem = document.createElement('div')
             clockItem.className = 'world-clock-item'
@@ -89,7 +95,7 @@ export class WorldClockWidget {
             <span class="world-clock-date" id="world-clock-date-${escapeHtml(tz.id)}">---</span>
         </div>
       `
-            clocksContainer.appendChild(clockItem)
+            container.appendChild(clockItem)
 
             // Capture element refs via constant class selectors (no user data in the
             // selector), so tick() never has to build a selector from tz.id.
@@ -101,9 +107,7 @@ export class WorldClockWidget {
             })
         })
 
-        el.appendChild(clocksContainer)
-
-        return el
+        return container
     }
 
     private tick(): void {
@@ -165,6 +169,15 @@ export class WorldClockWidget {
                 }
             }
         })
+    }
+
+    /** Redraw only the clock list in place after the shared clocks change. */
+    refresh(clocks: TimezoneConfig[]): void {
+        this.options.clocks = clocks
+        const current = this.el.querySelector('.world-clocks-container')
+        const next = this.buildClocks()
+        if (current) current.replaceWith(next)
+        this.tick()
     }
 
     mount(parent: HTMLElement): void {

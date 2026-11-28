@@ -1,7 +1,6 @@
 import { t } from '../i18n'
 import type { CountdownItem } from '../types'
 import { escAttr, escHtml } from '../utils/escHtml'
-import { createReorderHandle } from './reorderA11y'
 import Sortable from 'sortablejs'
 
 export interface CountdownWidgetOptions {
@@ -172,22 +171,6 @@ export class CountdownWidget {
       `
     }).join('')
 
-    if (this.sortMode === 'manual' && this.options.onReorder) {
-      container.querySelectorAll<HTMLElement>('.countdown-item').forEach((itemEl, index) => {
-        itemEl.prepend(createReorderHandle('countdown-drag-handle', t('dragToReorder'), {
-          getIndex: () => index,
-          getCount: () => this.options.countdowns.length,
-          onMove: (from, to) => {
-            const [moved] = this.options.countdowns.splice(from, 1)
-            this.options.countdowns.splice(to, 0, moved)
-            this.options.onReorder!(this.options.countdowns)
-            this.render()
-            container.querySelectorAll<HTMLElement>('.countdown-drag-handle')[to]?.focus()
-          },
-        }))
-      })
-    }
-
     // 事件监听
     container.querySelectorAll('.countdown-name').forEach(el => {
       el.addEventListener('click', () => {
@@ -250,6 +233,12 @@ export class CountdownWidget {
   }
 
   private tick(): void {
+    this.render()
+  }
+
+  /** Redraw in place after the shared countdown list changes. */
+  refresh(countdowns: CountdownItem[]): void {
+    this.options.countdowns = countdowns
     this.render()
   }
 

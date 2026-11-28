@@ -1,4 +1,4 @@
-/** Keyboard equivalent for the Sortable drag handles used by widgets/groups. */
+/** Keyboard equivalent for the Sortable drag handle used by group headers. */
 
 export interface ArrowReorderConfig {
   /** Human-readable description, e.g. t('dragToReorder'). */
@@ -22,13 +22,4 @@ export function attachArrowReorder(handle: HTMLElement, config: ArrowReorderConf
     e.stopPropagation()
     config.onMove(from, to)
   })
-}
-
-export function createReorderHandle(className: string, label: string, config: Omit<ArrowReorderConfig, 'label'>): HTMLButtonElement {
-  const handle = document.createElement('button')
-  handle.type = 'button'
-  handle.className = className
-  handle.textContent = '↕'
-  attachArrowReorder(handle, { ...config, label })
-  return handle
 }

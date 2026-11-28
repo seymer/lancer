@@ -33,6 +33,30 @@ describe('countdown day rollover', () => {
     expect(document.querySelector('.countdown-days')?.textContent).toBe('0')
   })
 
+  it('redraws the list in place when countdown data changes', () => {
+    const onEdit = vi.fn()
+    widget = new CountdownWidget({
+      countdowns: [{ id: 'launch', name: 'Launch', date: '2026-11-22' }],
+      viewMode: 'grid',
+      sortMode: 'manual',
+      onEdit,
+    })
+    widget.mount(document.body)
+    const root = document.body.firstElementChild
+
+    widget.refresh([
+      { id: 'launch', name: 'Launch', date: '2026-11-22' },
+      { id: 'trip', name: 'Trip', date: '2026-12-01' },
+    ])
+
+    expect(document.body.firstElementChild).toBe(root)
+    const names = [...document.querySelectorAll('.countdown-name')]
+    expect(names.map(el => el.textContent)).toEqual(['Launch', 'Trip'])
+    const tripButton = names[1] as HTMLButtonElement
+    tripButton.click()
+    expect(onEdit).toHaveBeenCalledWith({ id: 'trip', name: 'Trip', date: '2026-12-01' })
+  })
+
   it('clears the scheduled midnight timer on destroy', () => {
     widget = new CountdownWidget({
       countdowns: [{ id: 'launch', name: 'Launch', date: '2026-11-22' }],
@@ -69,6 +93,31 @@ describe('clock widget update work', () => {
     vi.advanceTimersByTime(1000)
 
     expect(querySpy).not.toHaveBeenCalled()
+    widget.destroy()
+  })
+
+  it('refreshes the world-clock list in place, keeping the header and view mode', () => {
+    const widget = new WorldClockWidget({
+      clocks: [{ id: 'nyc', label: 'New York', timezone: 'America/New_York' }],
+      viewMode: 'grid',
+    })
+    widget.mount(document.body)
+    const root = document.body.firstElementChild!
+    const header = root.querySelector('.widget-header')!
+    const viewModeBtn = root.querySelector('#wcViewModeBtn') as HTMLButtonElement
+    viewModeBtn.click()
+
+    widget.refresh([
+      { id: 'nyc', label: 'New York', timezone: 'America/New_York' },
+      { id: 'lon', label: 'London', timezone: 'Europe/London' },
+    ])
+
+    expect(document.body.firstElementChild).toBe(root)
+    expect(root.querySelector('.widget-header')).toBe(header)
+    expect(root.querySelector('.world-clocks-container')?.className).toContain('world-clocks-list')
+    const items = [...document.querySelectorAll('.world-clock-item')]
+    expect(items.map(el => el.dataset.tzId)).toEqual(['nyc', 'lon'])
+    expect(items[1]?.querySelector('.world-clock-time')?.textContent).not.toBe('--:--')
     widget.destroy()
   })
 

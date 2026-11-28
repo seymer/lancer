@@ -2,7 +2,6 @@ import type { NoteItem } from '../types'
 import { loadNotes, saveNotes, genId, subscribeNotesStorage } from '../store/storage'
 import { t } from '../i18n'
 import { escHtml } from '../utils/escHtml'
-import { createReorderHandle } from './reorderA11y'
 import Sortable from 'sortablejs'
 
 export class NoteWidget {
@@ -79,18 +78,6 @@ export class NoteWidget {
            <button type="button" class="note-del" data-idx="${i}" aria-label="${deleteLabel}"><i class="ri-close-line" aria-hidden="true"></i></button>`
       item.querySelector<HTMLButtonElement>('.note-checkbox')?.addEventListener('click', () => void this.toggle(i))
       item.querySelector<HTMLButtonElement>('.note-del')!.addEventListener('click', () => void this.delete(i))
-      item.prepend(createReorderHandle('note-drag-handle', t('dragToReorder'), {
-        getIndex: () => i,
-        getCount: () => this.notes.length,
-        onMove: (from, to) => {
-          const [moved] = this.notes.splice(from, 1)
-          this.notes.splice(to, 0, moved)
-          void this.persist().then(() => {
-            this.renderItems()
-            this.el.querySelectorAll<HTMLElement>('.note-drag-handle')[to]?.focus()
-          })
-        },
-      }))
       container.appendChild(item)
     })
     this.sortable = Sortable.create(container, {

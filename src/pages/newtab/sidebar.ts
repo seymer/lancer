@@ -75,7 +75,7 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
         const appData = deps.getAppData()
         appData.settings.countdowns = appData.settings.countdowns.filter(c => c.id !== id)
         await saveData(appData)
-        mountSidebarWidgets()
+        refreshCountdownWidget()
       },
       onClearExpired: async () => {
         const appData = deps.getAppData()
@@ -96,13 +96,13 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
           return target >= today
         })
         await saveData(appData)
-        mountSidebarWidgets()
+        refreshCountdownWidget()
         const message = t('countdownClearExpired') + ` ✓`
         deps.showToast(message)
         showUndoToast(message, async () => {
           appData.settings.countdowns = snapshot
           await saveData(appData)
-          mountSidebarWidgets()
+          refreshCountdownWidget()
         })
       },
       onViewModeChange: (mode) => {
@@ -129,8 +129,28 @@ let currentVisibleIds: SidebarWidgetId[] = []
 /** Map widget ID → { wrapper element, widget instance } */
 let widgetMap = new Map<SidebarWidgetId, { wrap: HTMLElement; widget: Destroyable }>()
 
+/** Redraw only the countdown widget after its shared data changes. */
+function refreshCountdownWidget(): void {
+  const widget = widgetMap.get('countdown')?.widget
+  if (widget instanceof CountdownWidget) {
+    widget.refresh(deps.getAppData().settings.countdowns)
+  }
+}
+
+/** Redraw only the world-clock widget after its shared data changes. */
+function refreshWorldClockWidget(): void {
+  const widget = widgetMap.get('worldClock')?.widget
+  if (widget instanceof WorldClockWidget) {
+    widget.refresh(deps.getAppData().settings.worldClocks)
+  }
+}
+
 /** Destroy all widgets and remount (used for locale change) */
 export async function remountAllWidgets(): Promise<void> {
+  // Removing every widget briefly collapses the page, which otherwise clamps
+  // the scroll position back to the top. Remember it and put it back afterwards.
+  const scrollX = window.scrollX
+  const scrollY = window.scrollY
   for (const [, entry] of widgetMap) {
     entry.widget.destroy?.()
     entry.wrap.remove()
@@ -138,6 +158,7 @@ export async function remountAllWidgets(): Promise<void> {
   widgetMap.clear()
   currentVisibleIds = []
   await mountSidebarWidgets()
+  window.scrollTo(scrollX, scrollY)
 }
 
 export async function mountSidebarWidgets(): Promise<void> {
@@ -236,13 +257,13 @@ export async function initSidebar(el: HTMLElement, d: SidebarDeps): Promise<Quot
     if (appData.settings.worldClocks.some(c => c.label === config.label)) return
     appData.settings.worldClocks.push(config)
     await saveData(appData)
-    await remountAllWidgets()
+    refreshWorldClockWidget()
   }
   const saveWorldClocks = async (clocks: import('../../types').TimezoneConfig[]) => {
     const appData = deps.getAppData()
     appData.settings.worldClocks = clocks
     await saveData(appData)
-    await remountAllWidgets()
+    refreshWorldClockWidget()
   }
 
   cityPickerModal = new CityPickerModal({
@@ -274,7 +295,7 @@ export async function initSidebar(el: HTMLElement, d: SidebarDeps): Promise<Quot
         appData.settings.countdowns.push(item)
       }
       await saveData(appData)
-      mountSidebarWidgets()
+      refreshCountdownWidget()
     },
   })
 

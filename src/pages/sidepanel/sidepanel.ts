@@ -74,7 +74,7 @@ function createWidget(id: SidebarWidgetId): Destroyable {
       onDelete: async (id) => {
         appData.settings.countdowns = appData.settings.countdowns.filter(c => c.id !== id)
         await selfSave(appData)
-        remountAll()
+        refreshCountdownWidget()
       },
       onViewModeChange: (mode) => {
         appData.settings.countdownViewMode = mode
@@ -96,15 +96,15 @@ let currentVisibleIds: SidebarWidgetId[] = []
 const widgetMap = new Map<SidebarWidgetId, { wrap: HTMLElement; widget: Destroyable }>()
 let sortable: Sortable | null = null
 
-/** Force destroy + remount of every widget (used when something fundamental like locale changed) */
-function remountAll() {
-  for (const [, entry] of widgetMap) {
-    entry.widget.destroy?.()
-    entry.wrap.remove()
-  }
-  widgetMap.clear()
-  currentVisibleIds = []
-  syncWidgets()
+/** Redraw a single widget in place so the panel keeps its scroll position. */
+function refreshWorldClockWidget(): void {
+  const widget = widgetMap.get('worldClock')?.widget
+  if (widget instanceof WorldClockWidget) widget.refresh(appData.settings.worldClocks)
+}
+
+function refreshCountdownWidget(): void {
+  const widget = widgetMap.get('countdown')?.widget
+  if (widget instanceof CountdownWidget) widget.refresh(appData.settings.countdowns)
 }
 
 /** Diff-based render: only mount/unmount widgets that changed visibility, reorder DOM */
@@ -212,12 +212,12 @@ async function init() {
     if (appData.settings.worldClocks.some(c => c.label === config.label)) return
     appData.settings.worldClocks.push(config)
     await selfSave(appData)
-    remountAll()
+    refreshWorldClockWidget()
   }
   const saveWorldClocks = async (clocks: TimezoneConfig[]) => {
     appData.settings.worldClocks = clocks
     await selfSave(appData)
-    remountAll()
+    refreshWorldClockWidget()
   }
 
   cityPickerModal = new CityPickerModal({
