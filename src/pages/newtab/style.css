@@ -941,9 +941,9 @@ body {
 }
 
 .quick-links-wrap.quick-links-editing {
-  /* Give the top-right remove badges room without growing the 40px bar. */
-  padding-top: 8px;
-  padding-bottom: 2px;
+  /* Give the smaller top-right remove badges room without growing the 40px bar. */
+  padding-top: 6px;
+  padding-bottom: 4px;
 }
 
 .quick-links-wrap.quick-links-hidden {
@@ -983,11 +983,13 @@ body.quick-links-hidden .main {
   display: none;
 }
 
-/* Edit mode needs horizontal room for the remove badges inside the scroll
-   container. No negative margins: the view must not overlap the action
-   track, and the bar's asymmetric padding keeps badges clear of the topbar. */
+/* The scroll container needs padding on all sides: the top padding keeps
+   the smaller protruding remove badges inside its clip box, and the side
+   padding reserves room for the sticky add button so it cannot cover the
+   last badge. The negative top margin cancels the row height. */
 .quick-links-editing .quick-links-view {
-  padding: 0 8px;
+  padding: 4px 96px 0 8px;
+  margin: -4px 0 0;
 }
 
 .quick-link-cell {
@@ -1002,10 +1004,10 @@ body.quick-links-hidden .main {
 /* Apple-style remove: small circle at top-right corner */
 .quick-link-remove {
   position: absolute;
-  top: -8px;
-  right: -8px;
-  width: 20px;
-  height: 20px;
+  top: -4px;
+  right: -6px;
+  width: 16px;
+  height: 16px;
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -1024,7 +1026,7 @@ body.quick-links-hidden .main {
 .quick-link-remove::before {
   content: '';
   position: absolute;
-  inset: -12px; /* Extends touch target to ~44px */
+  inset: -14px; /* Extends the 16px circle's touch target to 44px */
 }
 
 .quick-link-remove:hover {
@@ -1034,7 +1036,7 @@ body.quick-links-hidden .main {
 }
 
 .quick-link-remove .remix-icon {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 600;
 }
 
@@ -1096,14 +1098,23 @@ body.quick-links-hidden .main {
 
 .quick-link-add {
   /* Sticky inside the horizontal scroller so the add control stays visible
-     when the middle track is narrower than the link row. */
+     when the middle track is narrower than the link row. The negative right
+     offset and leading margin keep it inside the reserved padding instead of
+     covering the last link's remove badge. */
   position: sticky;
-  right: 0;
+  right: -92px;
   z-index: 3;
+  margin-left: 20px;
   color: var(--text3);
   border-style: dashed;
   cursor: pointer;
   background: var(--topbar-bg);
+}
+
+/* Keep the compact button's extended hit area from reaching back over the
+   previous link's remove badge; height/right reach still exceed 44px. */
+.quick-links-editing .quick-link-add::after {
+  left: 0;
 }
 
 .quick-link-add:hover {
