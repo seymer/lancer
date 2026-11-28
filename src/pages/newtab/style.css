@@ -41,6 +41,11 @@
   --z-modal: 500;
   --z-hint: 900;
   --z-skip: 1000;
+  /* Fixed-header offsets. main.ts measures the real topbar/quick-links boxes
+     and overrides these, so translated or wrapped topbars cannot overlap. */
+  --topbar-height: 52px;
+  --quick-links-top: 52px;
+  --quick-links-height: 54px;
   --radius: 10px;
   --radius-sm: 4px;
   --radius-md: 8px;
@@ -198,51 +203,40 @@ body {
   height: 52px;
   background: var(--topbar-bg);
   border-bottom: 1px solid var(--border);
-  /* Content-driven tracks: the side columns size to their real contents and
-     the middle column takes what is left, so search can never cover the logo
-     or workspace selector at mid widths. Below 900px this becomes flex. */
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  /* One fluid flex row at every width: no grid/flex switch and no viewport
+     breakpoint. Container queries below decide what each zone shows. */
+  display: flex;
   align-items: center;
-  padding: 0 24px;
-  gap: 16px;
+  padding: 0 clamp(12px, 2.4vw, 24px);
+  gap: clamp(8px, 1.4vw, 16px);
   z-index: var(--z-header);
+  container-type: inline-size;
+  container-name: topbar;
 }
 
 .topbar-left {
-  grid-column: 1;
+  /* Never shrink the leading chip: the search field absorbs the slack instead. */
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 12px;
-  flex-shrink: 0;
   min-width: 0;
 }
 
-.logo {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 17px;
-  letter-spacing: 0.06em;
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
 .workspace-container {
-  flex-shrink: 0;
+  flex: 0 0 auto;
   min-width: 0;
   max-width: 200px;
 }
 
 .search-wrap {
-  grid-column: 2;
-  /* Relative (not absolute) so the magnifier and shortcut badge stay inside
-     the search field while the grid track does the collision avoidance. */
+  /* A bounded, shrinkable box with auto margins: it centers in whatever space
+     the two side zones leave and never pushes the actions off the right edge. */
   position: relative;
-  justify-self: center;
+  flex: 0 1 560px;
   width: 100%;
-  max-width: 440px;
+  max-width: 560px;
   min-width: 0;
+  margin-inline: auto;
 }
 
 .search-icon {
@@ -302,12 +296,33 @@ body {
   pointer-events: none;
 }
 
+/* On very narrow bars the shortcut badge eats room the placeholder needs. */
+@container topbar (max-width: 340px) {
+  .search-kbd {
+    display: none;
+  }
+
+  .search-input {
+    padding-right: 12px;
+  }
+}
+
 .topbar-right {
-  grid-column: 3;
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
+  gap: clamp(4px, 0.8vw, 8px);
+  flex: 0 0 auto;
+}
+
+/* Chrome's side panel takes ~418px from the browser window (a 882px window
+   leaves only 464px for the page, its practical minimum). Below a 900px window
+   the widget sidebar deforms once the panel opens, so expose the entry only on
+   wide windows. Opening the panel shrinks the page viewport, which hides this
+   button again automatically. */
+@media (max-width: 899px) {
+  #sidePanelBtn {
+    display: none;
+  }
 }
 
 /* ── Workspace Selector ── */
@@ -316,19 +331,28 @@ body {
 }
 
 .workspace-selector-btn {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg2);
   color: var(--text);
   font-size: 13px;
   transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast), fill var(--duration-fast), opacity var(--duration-fast), transform var(--duration-fast), box-shadow var(--duration-fast);
-  min-width: 140px;
-  max-width: 200px;
+  min-width: 0;
+  min-height: 32px;
+  max-width: clamp(100px, 20cqw, 200px);
   justify-content: space-between;
+}
+
+/* Keep the compact chip but give it a comfortable hit area. */
+.workspace-selector-btn::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
 }
 
 .workspace-selector-btn:hover {
@@ -337,7 +361,16 @@ body {
 }
 
 .workspace-selector-btn .workspace-name {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
   font-weight: 500;
+}
+
+.workspace-name-text {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -347,6 +380,25 @@ body {
   font-size: 14px;
   color: var(--text3);
   flex-shrink: 0;
+}
+
+/* Below ~520px of usable topbar width the workspace chip collapses on purpose
+   to icon + chevron (the full name stays in aria-label), not a clipped label. */
+@container topbar (max-width: 520px) {
+  .workspace-container {
+    max-width: 52px;
+  }
+
+  .workspace-selector-btn {
+    max-width: 100%;
+    padding: 6px 8px;
+    gap: 4px;
+    justify-content: center;
+  }
+
+  .workspace-name-text {
+    display: none;
+  }
 }
 
 .workspace-dropdown {
@@ -420,28 +472,32 @@ body {
   position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  /* Explicit reset: this is now a <button>, but must look like the old span. */
+  /* Icon-only: the full date is in the tooltip and the calendar popover. */
+  width: 32px;
+  min-height: 32px;
   appearance: none;
   background: none;
-  border: 0;
+  border: 1px solid var(--border);
   font-family: var(--font-mono);
   font-size: 13px;
   font-weight: inherit;
   color: var(--text2);
   cursor: pointer;
-  border-radius: var(--radius-sm);
-  padding: 4px 8px;
-  transition: background var(--duration-fast);
+  border-radius: 8px;
+  padding: 0;
+  transition: background var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast);
 }
 .date-mini:hover {
   background: var(--bg3);
+  border-color: var(--border-h);
+  color: var(--text);
 }
 
 .date-mini .remix-icon {
   font-size: 14px;
   opacity: .85;
-  margin-right: 2px;
 }
 
 /* ── Calendar Popover ── */
@@ -834,7 +890,7 @@ body {
    ═══════════════════════════════════════════════ */
 .quick-links-wrap {
   position: fixed;
-  top: 52px;
+  top: var(--quick-links-top);
   left: 0;
   right: 0;
   background: var(--topbar-bg);
@@ -842,7 +898,7 @@ body {
   border-bottom: 1px solid var(--border);
   /* Fluid spacing avoids a hard breakpoint where the row suddenly jumps
      to a compact size. Values reach the original sizes at >=600px. */
-  padding: 4px clamp(12px, 4vw, 24px);
+  padding: 5px clamp(12px, 4vw, 24px);
   display: grid;
   /* col 1 is an empty spacer, col 2 holds the links, col 3 the actions;
      equal 1fr side tracks keep the links centered in the viewport. Grid
@@ -859,7 +915,7 @@ body {
 }
 
 body.quick-links-hidden .main {
-  padding-top: 68px !important;
+  padding-top: calc(var(--topbar-height) + 16px) !important;
 }
 
 /* Grid children (DOM order): [empty 1fr] [.quick-links-center] [.quick-links-actions].
@@ -1042,12 +1098,17 @@ body.quick-links-hidden .main {
   background: var(--bg4);
 }
 
+/* The wrapper owns the 44px touch target; the button stays visually compact
+   and unpositioned so the dropdown below is not trapped. */
+.quick-links-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
 .quick-links-menu-btn {
   width: 28px;
   height: 28px;
-  /* Invisible box only: no position:relative, which would trap the dropdown. */
-  min-width: 44px;
-  min-height: 44px;
   border-radius: 8px;
   display: inline-flex;
   align-items: center;
@@ -1057,6 +1118,12 @@ body.quick-links-hidden .main {
   color: var(--text3);
   cursor: pointer;
   transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
+}
+
+.quick-links-menu-btn::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
 }
 
 .quick-links-menu-btn:hover {
@@ -1104,7 +1171,7 @@ body.quick-links-hidden .main {
    MAIN LAYOUT
    ═══════════════════════════════════════════════ */
 .main {
-  padding: 96px 24px 24px;
+  padding: calc(var(--quick-links-top) + var(--quick-links-height) + 12px) 24px 24px;
   position: relative;
   z-index: var(--z-content);
   display: grid;
@@ -1271,114 +1338,32 @@ body.quick-links-hidden .main {
     order: -1;
   }
 
-  /* Search becomes a flex item instead of overlapping the logo/workspace.
-     Keep it positioned so the absolute magnifier / shortcut badge stay inside. */
-  .search-wrap {
-    position: relative;
-    left: auto;
-    transform: none;
-    width: auto;
-    flex: 1 1 160px;
-    min-width: 120px;
-    max-width: none;
-  }
-
-  .topbar {
-    display: flex;
-    gap: 12px;
-    padding: 0 16px;
-  }
-
-  .workspace-container {
-    max-width: 140px;
-  }
-
   .main {
     padding-left: 16px;
     padding-right: 16px;
   }
 }
 
-/* Very narrow windows: give the search bar its own row */
+/* Narrow content layout; the topbar itself is fully fluid via container queries. */
 @media (max-width: 600px) {
-  .topbar {
-    flex-wrap: wrap;
-    height: auto;
-    min-height: 88px;
-    padding: 8px 16px;
-    row-gap: 6px;
-  }
-
-  .topbar-left {
-    /* A fixed (fluid) basis lets the flex line break see the shrunk workspace
-       width, keeping the actions beside the logo instead of wrapping them. */
-    flex: 0 0 clamp(140px, calc(100vw - 180px), 186px);
-  }
-
-  .topbar-right {
-    /* The search row already has flex-basis:100%; an auto margin here makes
-       the flex algorithm wrap the actions into a third row on tiny windows. */
-    margin-left: 0;
-  }
-
-  /* Keep the only calendar trigger reachable: icon-only in the primary row. */
-  .date-mini {
-    display: inline-flex;
-    justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0;
-  }
-
-  #dateMiniText {
-    display: none;
-  }
-
-  /* Fluid shrink keeps logo + workspace + actions on one row down to 320px,
-     so the wrapped search row never sits under the fixed quick-links bar. */
-  .workspace-container {
-    max-width: clamp(56px, calc(100vw - 264px), 100px);
-  }
-
-  .workspace-selector-btn {
-    min-width: 0;
-    max-width: clamp(56px, calc(100vw - 264px), 100px);
-    padding: 6px 8px;
-    gap: 4px;
-  }
-
-  .workspace-selector-btn .workspace-name {
-    min-width: 0;
-  }
-
-  .search-wrap {
-    order: 3;
-    flex: 0 0 100%;
-    width: 100%;
-  }
-
-  .quick-links-wrap {
-    top: 88px;
-  }
-
   /* Let the row scroll instead of overflowing/clipping on tiny windows */
   .quick-links-center {
     align-items: stretch;
     min-width: 0;
   }
 
-  /* Keep the first-run hint clear of the two-row topbar and quick links */
+  /* Keep the first-run hint clear of the topbar and quick links */
   .welcome-banner {
-    top: 140px;
+    top: calc(var(--quick-links-top) + var(--quick-links-height) + 12px);
     max-width: calc(100% - 32px);
   }
 
   .main {
-    padding-top: 132px;
+    padding-top: calc(var(--quick-links-top) + var(--quick-links-height) + 12px);
   }
 
   body.quick-links-hidden .main {
-    padding-top: 96px !important;
+    padding-top: calc(var(--topbar-height) + 16px) !important;
   }
 }
 
@@ -5021,7 +5006,7 @@ html.is-dragging .sidebar-sortable-chosen {
    ═══════════════════════════════════════════════ */
 .welcome-banner {
   position: fixed;
-  top: 100px;
+  top: calc(var(--quick-links-top) + var(--quick-links-height) + 12px);
   left: 50%;
   transform: translateX(-50%) translateY(-100%);
   display: flex;

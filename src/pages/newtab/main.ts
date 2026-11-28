@@ -128,6 +128,7 @@ async function init(): Promise<void> {
   scheduleDateUpdate()
 
   renderQuickLinksBar()
+  initFixedHeaderOffsets()
   renderWorkspaceSelector()
 
   modal = new AddCardModal(() => appData.settings)
@@ -1062,6 +1063,29 @@ function renderQuickLinksBar(): void {
   if (el) renderQuickLinks(el, { openLinkIn: appData.settings.openLinkIn, settings: appData.settings })
 }
 
+/** Keep the fixed quick-links bar from covering the topbar or the content below it. */
+function initFixedHeaderOffsets(): void {
+  const topbar = document.querySelector<HTMLElement>('.topbar')
+  const quickLinks = document.getElementById('quickLinks')
+  if (!topbar || !quickLinks) return
+
+  const sync = (): void => {
+    const root = document.documentElement
+    const topRect = topbar.getBoundingClientRect()
+    root.style.setProperty('--topbar-height', `${Math.ceil(topRect.height)}px`)
+    root.style.setProperty('--quick-links-top', `${Math.ceil(topRect.bottom)}px`)
+    root.style.setProperty('--quick-links-height', `${Math.ceil(quickLinks.getBoundingClientRect().height)}px`)
+  }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(sync)
+    observer.observe(topbar)
+    observer.observe(quickLinks)
+  }
+  window.addEventListener('resize', sync)
+  sync()
+}
+
 function updateUILocale(): void {
   const searchInput = document.getElementById('searchInput') as HTMLInputElement
   if (searchInput) {
@@ -1088,12 +1112,9 @@ function updateUILocale(): void {
 
 function updateDateMini(): void {
   const wrap = document.getElementById('dateMini')
-  const textEl = document.getElementById('dateMiniText')
-  if (!wrap || !textEl) return
-  const now = new Date()
-  const str = formatCalendarMini(now, getLocale())
-  textEl.textContent = str
-  wrap.setAttribute('title', str)
+  if (!wrap) return
+  // Icon-only topbar button: the full date lives in the tooltip and calendar.
+  wrap.setAttribute('title', formatCalendarMini(new Date(), getLocale()))
 }
 
 /** Stable key for a reminder occurrence: same note on a new recurrence is new. */
