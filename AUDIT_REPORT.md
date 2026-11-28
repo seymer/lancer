@@ -130,3 +130,14 @@ Scope: final audit closeout across four batches (1 critical, 1 high, 10 medium g
 
 - Added `tests/settings-confirm-layout.test.ts` covering the row class, compact spacing and preserved hit-area expansion.
 - CDP checks in all four locales at 320 and 1280px confirm the three buttons stay aligned on the same line as the label; Japanese is the tightest case at 242px of the available 247px.
+
+## 2026-11-28 Follow-up: Settings Select Arrows
+
+### Fix
+
+- Settings selects inherited `width: 100%` and were capped at 55% of the row, so each box was stretched to about 136px and the native arrow sat far from the short selected value. They now use `width: auto` with `flex: 0 1 auto`, keeping the native, theme-aware arrow close to the text while still allowing long option labels to shrink within the same 55% cap.
+
+### Verification
+
+- Added `tests/settings-select-layout.test.ts` covering the content-sized select contract.
+- CDP check confirms the language, search engine and clock format selects now measure 86px, 109px and 92px instead of a uniform 136px.

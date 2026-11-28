@@ -5,6 +5,7 @@
 - Fixed dark brand logos (X/Twitter, GitHub, MDN and similar marks) staying bright after switching from dark to light theme. Their light and dark colours are now resolved from CSS custom properties, so theme changes update existing cards without a re-render.
 - Removed the thick horizontal scrollbars at the bottom of the Read Later and calendar notes lists. Expanded action hit areas are now reserved inside their scroll containers, and both scrollbar axes are consistently slim.
 - Kept the three Confirmations buttons on the same row as their label in the settings panel, including the longer Japanese label.
+- Settings dropdowns now size to their content, so the native arrow sits close to the selected value instead of being stranded at the far edge of a stretched box.
 - Completed the release audit across accessibility, responsive layout, focus handling, validation and rendering performance. Dialogs and controls now expose consistent keyboard/ARIA semantics, settings changes no longer rebuild unrelated sections, and form errors are announced with `role="alert"` and invalid-field focus.
 - Popup tab selection uses one native checkbox per URL group with a separate title button, a 44px hit area and focus restoration after rerenders.
 - Refined quick-link editing, Read Later notes/grouping and the workspace indicator; added regression coverage for each audit batch.

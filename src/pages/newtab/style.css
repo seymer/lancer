@@ -4784,7 +4784,10 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .settings-row select.form-input {
-  flex-shrink: 0;
+  /* Size to the selected value so the native arrow stays close to the text
+     instead of being stranded at the far end of a stretched 55% box. */
+  flex: 0 1 auto;
+  width: auto;
   min-width: 0;
   max-width: 55%;
 }
