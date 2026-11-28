@@ -57,6 +57,8 @@ export class CalendarPopover {
   private build(): HTMLElement {
     const el = document.createElement('div')
     el.className = 'calendar-popover'
+    el.setAttribute('role', 'dialog')
+    el.setAttribute('aria-label', t('openCalendar'))
     el.addEventListener('click', e => e.stopPropagation())
     return el
   }
@@ -393,6 +395,9 @@ export class CalendarPopover {
     this.el.classList.add('visible')
     this.options?.onOpen?.()
     this.registerDismissHandlers(anchor)
+    requestAnimationFrame(() => {
+      this.el.querySelector<HTMLElement>('.cal-day.cal-selected, .cal-day.cal-today, .cal-day:not(.cal-empty)')?.focus()
+    })
   }
 
   /** Shared Escape / outside-click lifecycle for toggle() and openAt(). */

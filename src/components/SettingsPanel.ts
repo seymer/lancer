@@ -426,9 +426,45 @@ export class SettingsPanel {
   }
 
 
+  /** Reconcile every bound control after settings change from another page. */
+  private syncControls(): void {
+    const panel = this.el
+    const syncButtons = (selector: string, attr: string, value: string | undefined): void => {
+      panel.querySelectorAll<HTMLButtonElement>(selector).forEach(btn => {
+        const active = btn.dataset[attr] === value
+        btn.classList.toggle('active', active)
+        btn.setAttribute('aria-pressed', String(active))
+      })
+    }
+    syncButtons('.card-size-btn[data-theme-option]', 'themeOption', this.settings.theme)
+    syncButtons('.card-size-btn[data-size]', 'size', this.settings.cardSize)
+    syncButtons('.card-size-btn[data-icon-style]', 'iconStyle', this.settings.iconStyle)
+    syncButtons('.card-size-btn[data-open-link]', 'openLink', this.settings.openLinkIn)
+    syncButtons('.card-size-btn[data-confirm-policy]', 'confirmPolicy', this.settings.confirmPolicy)
+
+    const syncSwitch = (selector: string, on: boolean): void => {
+      const el = panel.querySelector<HTMLElement>(selector)
+      if (!el) return
+      el.classList.toggle('on', on)
+      el.setAttribute('aria-checked', String(on))
+    }
+    syncSwitch('#gridBgToggle', this.settings.gridBg)
+    syncSwitch('#syncToggle', this.settings.syncEnabled)
+    syncSwitch('#notificationsToggle', this.settings.notificationsEnabled)
+
+    const syncSelect = (selector: string, value: string): void => {
+      const el = panel.querySelector<HTMLSelectElement>(selector)
+      if (el) el.value = value
+    }
+    syncSelect('#languageSelect', this.settings.language ?? 'auto')
+    syncSelect('#searchEngineSelect', this.settings.searchEngine)
+    syncSelect('#clockFormatSelect', this.settings.clockFormat)
+  }
+
   refresh(settings: AppSettings): void {
     this.settings = { ...settings }
     this.renderWidgetToggles()
+    this.syncControls()
   }
 
   /** Rebuild entire panel content for locale change (keeps open/close state) */

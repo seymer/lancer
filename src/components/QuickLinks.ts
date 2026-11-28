@@ -5,6 +5,7 @@ import { escHtml as escapeHtml, sanitizeHref } from '../utils/escHtml'
 import { openLinkByMode } from '../utils/openLink'
 import { getRemixClassForStyle } from '../utils/icon'
 import { QuickLinkModal } from './QuickLinkModal'
+import { attachArrowReorder } from './reorderA11y'
 import Sortable from 'sortablejs'
 
 const MAX_VISIBLE = 8
@@ -93,7 +94,7 @@ export async function renderQuickLinks(container: HTMLElement, options?: { openL
       return `
       <span class="quick-link-cell" data-id="${escapeHtml(link.id)}">
         ${editMode ? `<button type="button" class="quick-link-remove" data-id="${escapeHtml(link.id)}" aria-label="${t('delete')}" title="${t('delete')}"><i class="remix-icon ri-close-line"></i></button>
-        <span class="quick-link-drag-handle" data-id="${escapeHtml(link.id)}" title="${t('quickLinkDrag')}" aria-label="${t('quickLinkDrag')}"><i class="remix-icon ri-draggable-2-line"></i></span>` : ''}
+        <button type="button" class="quick-link-drag-handle" data-id="${escapeHtml(link.id)}" title="${escapeHtml(t('quickLinkDrag'))}" aria-label="${escapeHtml(`${t('quickLinkDrag')}: ${link.name}`)}"><i class="remix-icon ri-draggable-2-line"></i></button>` : ''}
         <a href="${sanitizeHref(link.url)}" class="quick-link" data-id="${escapeHtml(link.id)}" title="${escapeHtml(link.name)}" ${openLinkIn === 'newTab' ? 'target="_blank" rel="noopener noreferrer"' : ''}>
           <i class="remix-icon ${escapeHtml(iconClass)}"></i>
           <span>${escapeHtml(link.name)}</span>
@@ -116,7 +117,7 @@ export async function renderQuickLinks(container: HTMLElement, options?: { openL
       <div class="quick-links-actions">
         ${editMode ? `<button type="button" class="quick-links-done-btn" id="quickLinksDoneBtn" title="${t('quickLinksEditDone')}">${t('quickLinksEditDone')}</button>` : ''}
         <span class="quick-links-menu-wrap">
-          <button type="button" class="quick-links-menu-btn" id="quickLinksMenuBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="${menuId}" aria-label="${escapeHtml(t('settings'))}" title="${escapeHtml(t('settings'))}">
+          <button type="button" class="quick-links-menu-btn" id="quickLinksMenuBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="${menuId}" aria-label="${escapeHtml(t('quickLinksEditMode'))}" title="${escapeHtml(t('quickLinksEditMode'))}">
             <i class="remix-icon ri-more-2-fill" aria-hidden="true"></i>
           </button>
         </span>
@@ -182,6 +183,29 @@ export async function renderQuickLinks(container: HTMLElement, options?: { openL
             const reordered = orderedIds.map((id) => list.find((l) => l.id === id)).filter(Boolean) as QuickLink[]
             await saveQuickLinks([...reordered, ...rest])
           },
+        })
+        sortableEl.querySelectorAll<HTMLButtonElement>('.quick-link-drag-handle').forEach(handle => {
+          const cell = handle.closest<HTMLElement>('.quick-link-cell')
+          if (!cell) return
+          const linkName = visibleLinks.find(l => l.id === handle.dataset.id)?.name ?? ''
+          attachArrowReorder(handle, {
+            label: `${t('quickLinkDrag')}: ${linkName}`,
+            getIndex: () => Array.from(sortableEl.querySelectorAll<HTMLElement>('.quick-link-cell')).indexOf(cell),
+            getCount: () => sortableEl.querySelectorAll('.quick-link-cell').length,
+            onMove: async (from, to) => {
+              const cells = Array.from(sortableEl.querySelectorAll<HTMLElement>('.quick-link-cell'))
+              const reference = cells[to > from ? from + 1 : from - 1]
+              if (reference?.parentNode) reference.parentNode.insertBefore(cell, to > from ? reference.nextSibling : reference)
+              const orderedIds = Array.from(sortableEl.querySelectorAll<HTMLElement>('.quick-link-cell'))
+                .map(el => el.dataset.id).filter(Boolean) as string[]
+              const list = await getQuickLinks()
+              await saveQuickLinks([
+                ...orderedIds.map(id => list.find(l => l.id === id)).filter(Boolean) as QuickLink[],
+                ...list.filter(l => !orderedIds.includes(l.id)),
+              ])
+              render()
+            },
+          })
         })
       }
     }

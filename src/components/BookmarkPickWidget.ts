@@ -64,7 +64,7 @@ export class BookmarkPickWidget {
     el.innerHTML = `
       <div class="widget-header">
         <span class="widget-title">// ${t('bookmarkPickTitle')}</span>
-        <button type="button" class="widget-action" id="bookmarkPickChooseFolder">${t('bookmarkPickChooseFolder')}</button>
+        <button type="button" class="widget-action" id="bookmarkPickChooseFolder" aria-expanded="false" aria-controls="bookmarkPickFolders">${t('bookmarkPickChooseFolder')}</button>
       </div>
       <div class="bookmark-pick-content" id="bookmarkPickContent"></div>
       <div class="bookmark-pick-folders" id="bookmarkPickFolders" hidden></div>
@@ -90,12 +90,15 @@ export class BookmarkPickWidget {
   private async toggleFolderList(): Promise<void> {
     const container = this.el.querySelector('#bookmarkPickFolders') as HTMLElement
     const content = this.el.querySelector('#bookmarkPickContent') as HTMLElement
+    const trigger = this.el.querySelector<HTMLButtonElement>('#bookmarkPickChooseFolder')!
     if (this.folderSelectOpen) {
       container.hidden = true
       container.innerHTML = ''
       this.folderSelectOpen = false
+      trigger.setAttribute('aria-expanded', 'false')
       content.style.display = ''
       this.renderPick(content)
+      trigger.focus()
       return
     }
     if (!hasBookmarksAPI()) {
@@ -135,6 +138,7 @@ export class BookmarkPickWidget {
       container.appendChild(clearBtn)
     }
     this.folderSelectOpen = true
+    trigger.setAttribute('aria-expanded', 'true')
   }
 
   private async renderPick(container: HTMLElement): Promise<void> {

@@ -41,7 +41,7 @@ export class WorkspaceSelector {
       ? `<i class="${escAttr(current.icon)}"></i>` 
       : escHtml(current?.icon || '📁')
     const displayName = current ? escHtml(current.name) : t('workspace.default')
-    const label = current ? current.name : t('workspace.default')
+    const label = t('workspaceAriaLabel', { name: current ? current.name : t('workspace.default') })
 
     this.container.innerHTML = `
       <button class="workspace-selector-btn" type="button" aria-label="${escAttr(label)}" aria-haspopup="menu" aria-expanded="false" aria-controls="workspaceDropdownMenu">
@@ -77,7 +77,7 @@ export class WorkspaceSelector {
     this.dropdown.className = 'workspace-dropdown'
     this.dropdown.id = 'workspaceDropdownMenu'
     this.dropdown.setAttribute('role', 'menu')
-    this.dropdown.setAttribute('aria-label', t('settings'))
+    this.dropdown.setAttribute('aria-label', t('workspace.manage'))
 
     const items = this.options.workspaces.map(ws => {
       const isActive = ws.id === this.options.currentId

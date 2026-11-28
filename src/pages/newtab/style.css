@@ -2931,6 +2931,12 @@ html.is-dragging .sidebar-sortable-chosen {
 .read-later-group-toggle {
   cursor: pointer;
   margin-bottom: 0;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
 }
 
 .read-later-group-toggle:hover {

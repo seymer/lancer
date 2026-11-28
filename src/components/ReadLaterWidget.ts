@@ -35,6 +35,7 @@ export class ReadLaterWidget {
   private shareOverlay: HTMLElement | null = null
   private shareScope: DialogFocusScope | null = null
   private groupMenu: HTMLElement | null = null
+  private groupMenuAnchor: HTMLElement | null = null
   private groupCollapsed = new Map<string, boolean>()
   /** Group id currently in selection mode */
   private selectionModeGroupId: string | null = null
@@ -179,10 +180,13 @@ export class ReadLaterWidget {
   }
 
   private closeGroupMenu(): void {
+    const anchor = this.groupMenuAnchor
     this.groupMenu?.remove()
     this.groupMenu = null
+    this.groupMenuAnchor = null
     document.removeEventListener('keydown', this.groupMenuKeyHandler)
     document.removeEventListener('click', this.groupMenuOutsideHandler)
+    if (anchor?.isConnected) anchor.focus()
   }
 
   private groupMenuKeyHandler = (e: KeyboardEvent): void => {
@@ -197,11 +201,13 @@ export class ReadLaterWidget {
     this.closeGroupMenu()
     const menu = document.createElement('div')
     menu.className = 'read-later-group-menu'
+    menu.setAttribute('role', 'menu')
+    menu.setAttribute('aria-label', `${t('readLaterGroupMenu')}: ${target.name}`)
     menu.innerHTML = `
-      <button type="button" data-action="share"><i class="ri-share-line" aria-hidden="true"></i> ${t('readLaterShare')}</button>
-      <button type="button" data-action="bookmarks"><i class="ri-bookmark-line" aria-hidden="true"></i> ${t('readLaterExportBookmarks')}</button>
+      <button type="button" role="menuitem" data-action="share"><i class="ri-share-line" aria-hidden="true"></i> ${t('readLaterShare')}</button>
+      <button type="button" role="menuitem" data-action="bookmarks"><i class="ri-bookmark-line" aria-hidden="true"></i> ${t('readLaterExportBookmarks')}</button>
       <div class="read-later-menu-sep"></div>
-      <button type="button" class="is-danger" data-action="delete"><i class="ri-close-line" aria-hidden="true"></i> ${t('delete')}</button>
+      <button type="button" role="menuitem" class="is-danger" data-action="delete"><i class="ri-close-line" aria-hidden="true"></i> ${t('delete')}</button>
     `
     menu.addEventListener('click', (e) => {
       e.stopPropagation()
@@ -223,6 +229,18 @@ export class ReadLaterWidget {
     menu.style.top = `${Math.min(rect.bottom + 4, window.innerHeight - menu.offsetHeight - 8)}px`
     menu.style.left = `${Math.max(8, left)}px`
     this.groupMenu = menu
+    this.groupMenuAnchor = anchor
+    const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'))
+    menu.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+      e.preventDefault()
+      const index = items.indexOf(document.activeElement as HTMLButtonElement)
+      const next = e.key === 'ArrowDown'
+        ? (index + 1) % items.length
+        : (index - 1 + items.length) % items.length
+      items[next]?.focus()
+    })
+    items[0]?.focus()
     setTimeout(() => {
       document.addEventListener('keydown', this.groupMenuKeyHandler)
       document.addEventListener('click', this.groupMenuOutsideHandler)
@@ -376,10 +394,10 @@ export class ReadLaterWidget {
         `
       section.innerHTML = `
         <div class="read-later-section-head ${isSelectMode ? 'is-select-mode' : ''}" data-group-id="${escAttr(group.id)}">
-          <span class="read-later-section-title read-later-group-toggle">${collapsed && !isSelectMode ? '▶' : '▼'} ${escHtml(name)}${isSelectMode ? ` <span class="read-later-selected-count">(${this.selectedItemIds.size})</span>` : ''}</span>
+          <button type="button" class="read-later-section-title read-later-group-toggle" aria-expanded="${String(!collapsed || isSelectMode)}" aria-controls="${escAttr(`rl-list-${group.id}`)}" aria-label="${escAttr(t(collapsed ? 'expandGroup' : 'collapseGroup', { name }))}">${collapsed && !isSelectMode ? '▶' : '▼'} ${escHtml(name)}${isSelectMode ? ` <span class="read-later-selected-count">(${this.selectedItemIds.size})</span>` : ''}</button>
           <span class="read-later-group-actions">${headActions}</span>
         </div>
-        <ul class="read-later-items ${collapsed && !isSelectMode ? 'is-collapsed' : ''}" data-group-id="${escAttr(group.id)}"></ul>
+        <ul id="${escAttr(`rl-list-${group.id}`)}" class="read-later-items ${collapsed && !isSelectMode ? 'is-collapsed' : ''}" data-group-id="${escAttr(group.id)}"></ul>
       `
       const ul = section.querySelector('ul')!
       group.items.forEach((item) => {
@@ -575,12 +593,12 @@ export class ReadLaterWidget {
       section.className = 'read-later-section read-later-group'
       section.innerHTML = `
         <div class="read-later-section-head" data-domain="${escAttr(domain)}">
-          <span class="read-later-section-title read-later-group-toggle">${collapsed ? '▶' : '▼'} ${escHtml(label)} <span class="read-later-domain-count">(${entries.length})</span></span>
+          <button type="button" class="read-later-section-title read-later-group-toggle" aria-expanded="${String(!collapsed)}" aria-controls="${escAttr(`rl-list-domain-${domain}`)}" aria-label="${escAttr(t(collapsed ? 'expandGroup' : 'collapseGroup', { name: label }))}">${collapsed ? '▶' : '▼'} ${escHtml(label)} <span class="read-later-domain-count">(${entries.length})</span></button>
           <span class="read-later-group-actions">
             <span class="read-later-group-restore-remove" role="button" tabindex="0" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
           </span>
         </div>
-        <ul class="read-later-items ${collapsed ? 'is-collapsed' : ''}"></ul>
+        <ul id="${escAttr(`rl-list-domain-${domain}`)}" class="read-later-items ${collapsed ? 'is-collapsed' : ''}"></ul>
       `
       const ul = section.querySelector('ul')!
       for (const { item, onDelete } of entries) {
@@ -619,7 +637,14 @@ export class ReadLaterWidget {
   private toggleSelectItem(itemId: string): void {
     if (this.selectedItemIds.has(itemId)) this.selectedItemIds.delete(itemId)
     else this.selectedItemIds.add(itemId)
+    const active = document.activeElement as HTMLElement | null
+    const focusedId = active?.closest<HTMLElement>('.read-later-item')?.dataset.id
     this.render()
+    if (focusedId) {
+      this.el.querySelector<HTMLElement>(
+        `.read-later-item[data-id="${CSS.escape(focusedId)}"] .read-later-item-cb`
+      )?.focus()
+    }
   }
 
   private showRegroupOverlay(fromGroupId: string): void {
@@ -757,6 +782,7 @@ export class ReadLaterWidget {
   ): HTMLLIElement {
     const li = document.createElement('li')
     li.className = 'read-later-item' + (selectMode?.isSelected ? ' is-selected' : '')
+    li.dataset.id = item.id
     const title = ReadLaterWidget.displayTitle(item.url, item.title)
     if (selectMode) {
       li.innerHTML = `

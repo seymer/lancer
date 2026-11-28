@@ -62,6 +62,16 @@ function ensurePlaceholderAtEnd(container?: HTMLElement | null): void {
   }
 }
 
+function createAddCard(group: NavGroup, cbs: GroupBlockCallbacks): HTMLButtonElement {
+  const addCard = document.createElement('button')
+  addCard.type = 'button'
+  addCard.className = 'nav-card-add-placeholder'
+  addCard.innerHTML = `<i class="ri-add-line" aria-hidden="true"></i><span>${t('addNav')}</span>`
+  addCard.setAttribute('aria-label', `${t('addNav')}: ${group.name}`)
+  addCard.addEventListener('click', () => cbs.onAddCard(group.id))
+  return addCard
+}
+
 /**
  * Refresh a single group block in-place (cards only, no full re-render).
  * Returns false if the block doesn't exist in the DOM.
@@ -97,11 +107,7 @@ export function refreshGroupBlock(
     grid.appendChild(card)
   })
 
-  const addCard = document.createElement('div')
-  addCard.className = 'nav-card-add-placeholder'
-  addCard.innerHTML = `<i class="ri-add-line" aria-hidden="true"></i><span>${t('addNav')}</span>`
-  addCard.addEventListener('click', () => cbs.onAddCard(group.id))
-  grid.appendChild(addCard)
+  grid.appendChild(createAddCard(group, cbs))
 
   if (cbs.onCardDrop) {
     const sortable = Sortable.create(grid, {
@@ -248,14 +254,7 @@ export function createGroupBlock(
   })
 
   // 添加占位卡
-  const addCard = document.createElement('div')
-  addCard.className = 'nav-card-add-placeholder'
-  addCard.innerHTML = `
-    <i class="ri-add-line" aria-hidden="true"></i>
-    <span>${t('addNav')}</span>
-  `
-  addCard.addEventListener('click', () => cbs.onAddCard(group.id))
-  grid.appendChild(addCard)
+  grid.appendChild(createAddCard(group, cbs))
 
   if (cbs.onCardDrop) {
     const sortable = Sortable.create(grid, {
