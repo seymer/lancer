@@ -97,3 +97,14 @@ Scope: final audit closeout across four batches (1 critical, 1 high, 10 medium g
 - `npx tsc --noEmit`, `npm test` (28 files / 143 tests), `npm run check` (`v1.0.9`, 4 locales with 467 keys each), `npm run build` and `git diff --check`: all passed.
 - CDP smoke checks passed for dark/light themes at 320–1280px, Japanese settings at 375px, adjacent calendar day hit testing, quick-link arrow reorder, Read Later disclosure semantics, calendar dialog focus, batch 4b form validation and popup checkbox semantics.
 - Screen reader and physical touch-device verification remain manual steps before store submission.
+
+## 2026-11-28 Follow-up: Brand Logo Contrast
+
+### Fix
+
+- Dark brand logos (X/Twitter, GitHub, MDN, Notion and similar marks) were rendered with a bright inline colour in dark theme. Switching to light theme kept that inline colour while the card background became light, leaving the logos almost invisible. `renderIconEl()` now exposes the brand colour and its dark-surface variant as CSS custom properties; the theme selector resolves the right variant for already-rendered cards without a re-render.
+
+### Verification
+
+- Added `tests/icon-theme-contrast.test.ts` covering the affected logos, non-remix inline colours, optional tinted backgrounds and the theme selector contract.
+- CDP check confirmed both themes and the dark → light → dark switch: the three reported logos stay at 16.6:1+ on dark cards and 17:1+ on light cards, with no uncaught runtime exceptions.

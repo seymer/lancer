@@ -315,6 +315,22 @@ export function getBrandColorForRemixIcon(value: string): string | null {
   return REMIX_LOGO_BRAND_COLORS[base] ?? null
 }
 
+/** Whether a brand colour needs a brighter variant on dark surfaces. */
+export function isVeryDarkBrandColor(color: string | null): boolean {
+  if (!color) return true
+  const m = color.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
+  if (!m) return false
+  let hex = m[1]
+  if (hex.length === 3) {
+    hex = hex.split('').map(c => c + c).join('')
+  }
+  const r = parseInt(hex.slice(0, 2), 16)
+  const g = parseInt(hex.slice(2, 4), 16)
+  const b = parseInt(hex.slice(4, 6), 16)
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+  return luminance < 0.18
+}
+
 /** Name/keyword → Remix Logo icon (match when user types name) */
 export const NAME_TO_REMIX_ICON: Record<string, string> = {
   youtube: 'ri-youtube-line',
@@ -464,39 +480,32 @@ export function renderIconEl(
   const fallbackLetter = opts?.fallbackLetter ?? '?'
   const domainOverride = opts?.faviconDomain
 
-  let displayColor =
+  const baseColor =
     icon.type === 'remix'
       ? (getBrandColorForRemixIcon(icon.value) ?? icon.color)
       : icon.color
+  const safeColor = baseColor && /^#[0-9a-fA-F]{3,8}$/.test(baseColor) ? baseColor : null
 
-  // Dark theme: some brand colors are very dark (GitHub, Notion, MDN, etc.),
-  // brighten when used on dark background.
-  if (icon.type === 'remix') {
-    const theme = (document.documentElement.dataset.theme || 'dark') as 'light' | 'dark'
-    if (theme === 'dark') {
-      const isVeryDark = (color: string | null): boolean => {
-        if (!color) return true
-        const m = color.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
-        if (!m) return false
-        let hex = m[1]
-        if (hex.length === 3) {
-          hex = hex.split('').map(c => c + c).join('')
-        }
-        const r = parseInt(hex.slice(0, 2), 16)
-        const g = parseInt(hex.slice(2, 4), 16)
-        const b = parseInt(hex.slice(4, 6), 16)
-        const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
-        return luminance < 0.18
-      }
-      if (isVeryDark(displayColor)) {
-        displayColor = '#f5f5f5'
-      }
+  // Brand logos expose both theme variants as CSS custom properties. A theme
+  // switch then updates existing cards without a re-render; setting the dark
+  // colour inline here used to leave bright icons on light cards.
+  container.classList.remove('brand-icon', 'brand-icon-bg')
+  container.style.removeProperty('--icon-color')
+  container.style.removeProperty('--icon-dark-color')
+
+  if (safeColor && icon.type === 'remix') {
+    container.classList.add('brand-icon')
+    container.style.removeProperty('color')
+    container.style.removeProperty('background')
+    container.style.setProperty('--icon-color', safeColor)
+    if (isVeryDarkBrandColor(safeColor)) {
+      container.style.setProperty('--icon-dark-color', '#f5f5f5')
     }
+    if (!noBg) container.classList.add('brand-icon-bg')
+  } else {
+    if (!noBg && safeColor) container.style.background = safeColor + '22'
+    if (safeColor) container.style.color = safeColor
   }
-
-  const safeColor = displayColor && /^#[0-9a-fA-F]{3,8}$/.test(displayColor) ? displayColor : null
-  if (!noBg && safeColor) container.style.background = safeColor + '22'
-  if (safeColor) container.style.color = safeColor
 
   if (icon.type === 'remix') {
     const style = opts?.iconStyle ?? 'line'

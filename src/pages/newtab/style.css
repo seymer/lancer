@@ -1814,6 +1814,25 @@ html.is-dragging * {
   font-size: 64px;
 }
 
+/* Remix brand logos resolve their foreground from custom properties so a
+   theme switch updates existing cards instead of keeping an inline dark-mode
+   colour that is almost invisible on light cards. */
+.brand-icon {
+  color: var(--icon-color);
+}
+
+.brand-icon-bg {
+  background-color: color-mix(in srgb, var(--icon-color) 13%, transparent);
+}
+
+:root[data-theme="dark"] .brand-icon {
+  color: var(--icon-dark-color, var(--icon-color));
+}
+
+:root[data-theme="dark"] .brand-icon-bg {
+  background-color: color-mix(in srgb, var(--icon-dark-color, var(--icon-color)) 13%, transparent);
+}
+
 .card-icon .card-icon-img {
   width: 52px;
   height: 52px;

@@ -2,6 +2,7 @@
 
 ## 1.0.9
 
+- Fixed dark brand logos (X/Twitter, GitHub, MDN and similar marks) staying bright after switching from dark to light theme. Their light and dark colours are now resolved from CSS custom properties, so theme changes update existing cards without a re-render.
 - Completed the release audit across accessibility, responsive layout, focus handling, validation and rendering performance. Dialogs and controls now expose consistent keyboard/ARIA semantics, settings changes no longer rebuild unrelated sections, and form errors are announced with `role="alert"` and invalid-field focus.
 - Popup tab selection uses one native checkbox per URL group with a separate title button, a 44px hit area and focus restoration after rerenders.
 - Refined quick-link editing, Read Later notes/grouping and the workspace indicator; added regression coverage for each audit batch.
