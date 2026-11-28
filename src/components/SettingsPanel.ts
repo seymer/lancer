@@ -116,9 +116,9 @@ export class SettingsPanel {
         <div class="settings-row">
           <span class="settings-row-label">${t('themeMode')}</span>
           <div class="card-size-opts">
-            <button type="button" class="card-size-btn ${this.settings.theme === 'light' ? 'active' : ''}" data-theme="light">${t('themeLight')}</button>
-            <button type="button" class="card-size-btn ${this.settings.theme === 'dark' ? 'active' : ''}" data-theme="dark">${t('themeDark')}</button>
-            <button type="button" class="card-size-btn ${this.settings.theme === 'auto' ? 'active' : ''}" data-theme="auto">${t('themeAuto')}</button>
+            <button type="button" class="card-size-btn ${this.settings.theme === 'light' ? 'active' : ''}" data-theme-option="light">${t('themeLight')}</button>
+            <button type="button" class="card-size-btn ${this.settings.theme === 'dark' ? 'active' : ''}" data-theme-option="dark">${t('themeDark')}</button>
+            <button type="button" class="card-size-btn ${this.settings.theme === 'auto' ? 'active' : ''}" data-theme-option="auto">${t('themeAuto')}</button>
           </div>
         </div>
         <div class="settings-row">
@@ -244,12 +244,12 @@ export class SettingsPanel {
     panel.querySelector('#importBtn')!.addEventListener('click', () => this.cbs.onImport())
     panel.querySelector('#restorePresetBtn')!.addEventListener('click', () => this.cbs.onRestorePreset?.())
 
-    panel.querySelectorAll<HTMLButtonElement>('.card-size-btn[data-theme]').forEach(btn => {
+    panel.querySelectorAll<HTMLButtonElement>('.card-size-btn[data-theme-option]').forEach(btn => {
       btn.addEventListener('click', () => {
-        panel.querySelectorAll('.card-size-btn[data-theme]').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false') })
+        panel.querySelectorAll('.card-size-btn[data-theme-option]').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false') })
         btn.classList.add('active')
         btn.setAttribute('aria-pressed', 'true')
-        this.settings.theme = btn.dataset.theme as 'dark' | 'light' | 'auto'
+        this.settings.theme = btn.dataset.themeOption as 'dark' | 'light' | 'auto'
         this.cbs.onSettingsChange(this.settings)
       })
     })

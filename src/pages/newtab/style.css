@@ -69,7 +69,7 @@
 }
 
 /* Light theme overrides */
-[data-theme="light"] {
+:root[data-theme="light"] {
   --bg: #f4f5f7;
   --bg2: #ffffff;
   --bg3: #f0f1f3;
@@ -102,7 +102,7 @@
   --night-text-strong: #312e81;
 }
 
-[data-theme="dark"] {
+:root[data-theme="dark"] {
   --card-bg: var(--bg2);
   --card-bg-hover: var(--bg3);
 }
@@ -1699,7 +1699,7 @@ body.quick-links-hidden .main {
   box-shadow: 0 5px 20px rgba(0, 0, 0, .08) inset;
 }
 
-[data-theme="dark"] .nav-card:hover {
+:root[data-theme="dark"] .nav-card:hover {
   box-shadow: 0 4px 16px rgba(0, 0, 0, .25) inset;
 }
 
@@ -2328,13 +2328,13 @@ html.is-dragging .sidebar-sortable-chosen {
   border-color: color-mix(in srgb, var(--night-border), var(--accent) 30%);
 }
 
-[data-theme="dark"] .world-clock-item.is-night {
+:root[data-theme="dark"] .world-clock-item.is-night {
   --night-bg-start: rgba(30, 58, 138, 0.3);
   --night-bg-end: rgba(67, 56, 202, 0.3);
   --night-border: rgba(99, 102, 241, 0.3);
 }
 
-[data-theme="dark"] .world-clock-item.is-night:hover {
+:root[data-theme="dark"] .world-clock-item.is-night:hover {
   --night-bg-start: rgba(30, 58, 138, 0.45);
   --night-bg-end: rgba(67, 56, 202, 0.45);
   --night-border: rgba(99, 102, 241, 0.5);
@@ -4779,13 +4779,14 @@ html.is-dragging .sidebar-sortable-chosen {
   width: 13px;
   height: 13px;
   border-radius: 50%;
-  background: var(--text-on-accent);
+  background: var(--text2);
   top: 2px;
   left: 2px;
-  transition: transform var(--duration-normal);
+  transition: transform var(--duration-normal), background-color .2s;
 }
 
 .toggle.on::after {
+  background: var(--text-on-accent);
   transform: translateX(15px);
 }
 
@@ -4876,6 +4877,8 @@ html.is-dragging .sidebar-sortable-chosen {
 .date-mini::after,
 .cal-nav::after,
 .cal-day::after,
+.cal-note-remind-btn::after,
+.cal-note-del::after,
 .widget-action::after,
 .note-submit::after,
 .quick-link-add::after,
@@ -5616,7 +5619,7 @@ html.is-dragging .sidebar-sortable-chosen {
   padding: 16px;
 }
 
-[data-theme="light"] .widget-countdown {
+:root[data-theme="light"] .widget-countdown {
   --cd-border: rgba(0, 0, 0, 0.12);
 }
 
@@ -5699,7 +5702,7 @@ html.is-dragging .sidebar-sortable-chosen {
 
 
 
-[data-theme="dark"] .countdown-item {
+:root[data-theme="dark"] .countdown-item {
   background: var(--bg3);
 }
 
@@ -5736,7 +5739,7 @@ html.is-dragging .sidebar-sortable-chosen {
   box-shadow: none;
 }
 
-[data-theme="dark"] .countdown-item:hover {
+:root[data-theme="dark"] .countdown-item:hover {
   background: var(--bg4);
   transform: none;
   box-shadow: none;

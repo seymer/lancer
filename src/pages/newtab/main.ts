@@ -891,7 +891,12 @@ function toggleGroupCollapse(groupId: string): void {
   saveCurrentWorkspace().catch(() => { /* storage write failed silently */ })
   const block = document.querySelector(`[data-group-id="${CSS.escape(groupId)}"]`)
   if (!block) return
-  block.querySelector('.group-collapse-btn')?.classList.toggle('collapsed', g.collapsed)
+  const collapseLabel = t(g.collapsed ? 'expandGroup' : 'collapseGroup', { name: g.name })
+  const collapseButton = block.querySelector<HTMLButtonElement>('.group-collapse-btn')
+  collapseButton?.classList.toggle('collapsed', g.collapsed)
+  collapseButton?.setAttribute('aria-expanded', String(!g.collapsed))
+  collapseButton?.setAttribute('aria-label', collapseLabel)
+  if (collapseButton) collapseButton.title = collapseLabel
   block.querySelector('.cards-grid-wrap')?.classList.toggle('collapsed', g.collapsed)
 }
 

@@ -269,6 +269,8 @@ async function init() {
   const toast = document.createElement('div')
   toast.id = 'toastEl'
   toast.className = 'toast'
+  toast.setAttribute('role', 'status')
+  toast.setAttribute('aria-live', 'polite')
   document.body.appendChild(toast)
   let toastTimer: ReturnType<typeof setTimeout> | null = null
   document.addEventListener('lancer:undo-toast', (event) => {
