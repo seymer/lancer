@@ -4800,9 +4800,27 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 /* Keep the three short mode labels compact; long locales can still wrap. */
+.settings-row--open-link {
+  gap: 6px;
+}
+
 .settings-row--open-link .card-size-btn {
   padding: 5px 9px;
   font-size: 11px;
+}
+
+/* The confirmation label is longer than "Open in" in every locale, especially
+   Japanese. Tighten these buttons just enough to keep all three on one row. */
+.settings-row--confirm-policy {
+  gap: 4px;
+}
+
+.settings-row--confirm-policy .card-size-opts {
+  gap: 4px;
+}
+
+.settings-row--confirm-policy .card-size-btn {
+  padding: 5px 6px;
 }
 
 .toggle {

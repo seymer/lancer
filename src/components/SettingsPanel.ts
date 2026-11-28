@@ -173,7 +173,7 @@ export class SettingsPanel {
             <button type="button" class="card-size-btn ${this.settings.openLinkIn === 'focusTab' ? 'active' : ''}" data-open-link="focusTab">${t('openLinkFocusTab')}</button>
           </div>
         </div>
-        <div class="settings-row settings-row--open-link">
+        <div class="settings-row settings-row--open-link settings-row--confirm-policy">
           <span class="settings-row-label">${t('confirmPolicyLabel')}</span>
           <div class="card-size-opts">
             <button type="button" class="card-size-btn ${this.settings.confirmPolicy === 'all' ? 'active' : ''}" data-confirm-policy="all">${t('confirmPolicyAll')}</button>
