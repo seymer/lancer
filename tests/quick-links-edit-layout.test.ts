@@ -15,14 +15,12 @@ function ruleBody(selector: string): string {
 
 describe('quick-links edit mode layout', () => {
   it('keeps the compact remove badge inside the scroll container', () => {
-    const wrap = ruleBody('.quick-links-wrap.quick-links-editing')
     const view = ruleBody('.quick-links-editing .quick-links-view')
     const remove = ruleBody('.quick-link-remove')
 
-    expect(wrap).toContain('padding-top: 9px')
-    expect(wrap).toContain('padding-bottom: 1px')
-    expect(view).toContain('padding: 4px 84px 0 8px')
-    expect(view).toContain('margin: -4px 0 0')
+    expect(css).not.toMatch(/\.quick-links-wrap\.quick-links-editing\s*\{/)
+    expect(view).toContain('padding: 6px 84px 0 8px')
+    expect(view).toContain('margin: -6px 0 0')
     expect(remove).toContain('top: -4px')
     expect(remove).toContain('right: -6px')
     expect(remove).toContain('width: 16px')

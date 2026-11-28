@@ -940,12 +940,6 @@ body {
   box-sizing: border-box;
 }
 
-.quick-links-wrap.quick-links-editing {
-  /* Give the smaller top-right remove badges room without growing the 40px bar. */
-  padding-top: 9px;
-  padding-bottom: 1px;
-}
-
 .quick-links-wrap.quick-links-hidden {
   display: none;
 }
@@ -983,13 +977,14 @@ body.quick-links-hidden .main {
   display: none;
 }
 
-/* The scroll container needs padding on all sides: the top padding keeps
-   the smaller protruding remove badges inside its clip box, and the side
-   padding reserves room for the sticky add button so it cannot cover the
-   last badge. The negative top margin cancels the row height. */
+/* Keep the bar's normal 5px padding so edit mode does not shift the row.
+   The scroll container's own top padding holds the protruding remove badges
+   inside its clip box (including the hover scale), while the negative top
+   margin cancels that padding. Side padding reserves room for the sticky add
+   button so it cannot cover the last badge. */
 .quick-links-editing .quick-links-view {
-  padding: 4px 84px 0 8px;
-  margin: -4px 0 0;
+  padding: 6px 84px 0 8px;
+  margin: -6px 0 0;
 }
 
 .quick-link-cell {
