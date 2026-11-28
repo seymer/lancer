@@ -1255,6 +1255,10 @@ body.quick-links-hidden .main {
   z-index: var(--z-floating);
 }
 
+.workspace-indicator[hidden] {
+  display: none;
+}
+
 .ws-dot {
   width: 8px;
   height: 8px;

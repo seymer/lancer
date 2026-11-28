@@ -381,7 +381,14 @@ function renderWorkspaceSelector(): void {
 function renderWorkspaceIndicator(): void {
   const indicator = document.getElementById('workspaceIndicator')
   if (!indicator) return
-  
+
+  if (workspaces.length <= 1) {
+    indicator.hidden = true
+    indicator.innerHTML = ''
+    return
+  }
+
+  indicator.hidden = false
   indicator.innerHTML = workspaces.map(ws => {
     const isActive = ws.id === currentWorkspaceId
     const rawIcon = ws.icon || 'folder'
