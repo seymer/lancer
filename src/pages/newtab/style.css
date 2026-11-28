@@ -3948,6 +3948,21 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text3);
 }
 
+.form-input[aria-invalid="true"] {
+  border-color: var(--red);
+}
+
+.form-error {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--red);
+}
+
+.form-error[hidden] {
+  display: none;
+}
+
 .modal {
   background: var(--bg2);
   border: 1px solid var(--border-h);

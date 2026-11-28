@@ -91,7 +91,9 @@ export class WorkspaceModal {
       <div class="modal-body">
         <div class="form-group">
           <label for="workspaceCreateName">${t('workspace.name')}</label>
-          <input type="text" id="workspaceCreateName" class="workspace-name-input" placeholder="${t('workspace.namePlaceholder')}" maxlength="20" />
+          <input type="text" id="workspaceCreateName" class="workspace-name-input" placeholder="${t('workspace.namePlaceholder')}" maxlength="20"
+            aria-invalid="false" aria-describedby="workspaceCreateNameError" />
+          <span class="form-error" id="workspaceCreateNameError" role="alert" hidden></span>
         </div>
         <div class="form-group">
           <label>${t('workspace.icon')}</label>
@@ -135,7 +137,11 @@ export class WorkspaceModal {
     })
 
     const showNameError = () => {
+      const error = document.getElementById(`${nameInput.id}Error`)!
       nameInput.classList.add('input-error')
+      nameInput.setAttribute('aria-invalid', 'true')
+      error.textContent = t('workspace.nameRequired')
+      error.hidden = false
       if (!counter.classList.contains('field-error')) {
         counter.classList.add('field-error')
         counter.textContent = t('workspace.nameRequired')
@@ -150,6 +156,8 @@ export class WorkspaceModal {
             setTimeout(() => { nameInput.classList.remove('shake'); counter.classList.remove('at-limit') }, 400)
           }
           nameInput.classList.remove('input-error')
+          nameInput.setAttribute('aria-invalid', 'false')
+          document.getElementById(`${nameInput.id}Error`)!.hidden = true
           counter.classList.remove('field-error')
           counter.textContent = `${strWidth(nameInput.value)} / ${MAX_LEN}`
         })
@@ -194,10 +202,10 @@ export class WorkspaceModal {
           <span class="workspace-name">${escHtml(ws.name)}</span>
           ${isCurrent ? `<span class="current-badge">${t('workspace.current')}</span>` : ''}
           <div class="workspace-actions">
-            <button type="button" class="btn-icon btn-rename" data-id="${escAttr(ws.id)}" title="${escapeAttr(t('renameGroup'))}" aria-label="${escapeAttr(t('renameGroup'))}">
+            <button type="button" class="btn-icon btn-rename" data-id="${escAttr(ws.id)}" title="${escapeAttr(t('renameGroup'))}" aria-label="${escapeAttr(`${t('renameGroup')}: ${ws.name}`)}">
               <i class="ri-edit-line" aria-hidden="true"></i>
             </button>
-            <button type="button" class="btn-icon btn-delete" data-id="${escAttr(ws.id)}" title="${escapeAttr(t('delete'))}" aria-label="${escapeAttr(t('delete'))}" ${this.options.workspaces.length === 1 ? 'disabled' : ''}>
+            <button type="button" class="btn-icon btn-delete" data-id="${escAttr(ws.id)}" title="${escapeAttr(t('delete'))}" aria-label="${escapeAttr(`${t('delete')}: ${ws.name}`)}" ${this.options.workspaces.length === 1 ? 'disabled' : ''}>
               <i class="ri-delete-bin-line" aria-hidden="true"></i>
             </button>
           </div>
@@ -293,7 +301,9 @@ export class WorkspaceModal {
       <div class="modal-body">
         <div class="form-group">
           <label for="workspaceEditName">${t('workspace.name')}</label>
-          <input type="text" id="workspaceEditName" class="workspace-name-input" value="${escAttr(workspace.name)}" maxlength="20" />
+          <input type="text" id="workspaceEditName" class="workspace-name-input" value="${escAttr(workspace.name)}" maxlength="20"
+            aria-invalid="false" aria-describedby="workspaceEditNameError" />
+          <span class="form-error" id="workspaceEditNameError" role="alert" hidden></span>
         </div>
         <div class="form-group">
           <label>${t('workspace.icon')}</label>
@@ -347,7 +357,11 @@ export class WorkspaceModal {
     const closeEditModal = () => this.closeEditOverlay()
     
     const showNameError = () => {
+      const error = document.getElementById(`${nameInput.id}Error`)!
       nameInput.classList.add('input-error')
+      nameInput.setAttribute('aria-invalid', 'true')
+      error.textContent = t('workspace.nameRequired')
+      error.hidden = false
       if (!counter.classList.contains('field-error')) {
         counter.classList.add('field-error')
         counter.textContent = t('workspace.nameRequired')
@@ -362,6 +376,8 @@ export class WorkspaceModal {
             setTimeout(() => { nameInput.classList.remove('shake'); counter.classList.remove('at-limit') }, 400)
           }
           nameInput.classList.remove('input-error')
+          nameInput.setAttribute('aria-invalid', 'false')
+          document.getElementById(`${nameInput.id}Error`)!.hidden = true
           counter.classList.remove('field-error')
           counter.textContent = `${strWidth(nameInput.value)} / ${MAX_LEN}`
         })
@@ -376,6 +392,7 @@ export class WorkspaceModal {
       const icon = `ri-${selectedIcon}-${iconStyle}`
       this.options.onRename?.(workspace.id, name, icon)
       closeEditModal()
+      this.focusManageAction('btn-rename', workspace.id)
     })
     
     cancelBtn.addEventListener('click', closeEditModal)
@@ -389,6 +406,7 @@ export class WorkspaceModal {
     this.closeConfirmOverlay()
     if (!shouldConfirm(true)) {
       this.options.onDelete?.(workspace.id)
+      this.focusManageAction('btn-create-workspace')
       return
     }
     const confirmModal = document.createElement('div')
@@ -396,13 +414,14 @@ export class WorkspaceModal {
     confirmModal.setAttribute('role', 'dialog')
     confirmModal.setAttribute('aria-modal', 'true')
     confirmModal.setAttribute('aria-labelledby', 'workspaceDeleteTitle')
+    confirmModal.setAttribute('aria-describedby', 'workspaceDeleteDesc')
     confirmModal.innerHTML = `
       <div class="modal-header">
         <h3 id="workspaceDeleteTitle">${t('delete')}</h3>
         <button type="button" class="modal-close" aria-label="${escapeAttr(t('close'))}"><i class="ri-close-line" aria-hidden="true"></i></button>
       </div>
       <div class="modal-body">
-        <p>${t('workspace.deleteConfirm').replace('{name}', `<strong>${escHtml(workspace.name)}</strong>`)}</p>
+        <p id="workspaceDeleteDesc">${t('workspace.deleteConfirm').replace('{name}', `<strong>${escHtml(workspace.name)}</strong>`)}</p>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-cancel">${t('cancel')}</button>
@@ -429,6 +448,7 @@ export class WorkspaceModal {
     deleteBtn.addEventListener('click', () => {
       this.options.onDelete?.(workspace.id)
       closeConfirmModal()
+      this.focusManageAction('btn-create-workspace')
     })
     
     cancelBtn.addEventListener('click', closeConfirmModal)
@@ -466,10 +486,10 @@ export class WorkspaceModal {
           <span class="workspace-name">${escHtml(ws.name)}</span>
           ${isCurrent ? `<span class="current-badge">${t('workspace.current')}</span>` : ''}
           <div class="workspace-actions">
-            <button type="button" class="btn-icon btn-rename" data-id="${escAttr(ws.id)}" title="${escapeAttr(t('renameGroup'))}" aria-label="${escapeAttr(t('renameGroup'))}">
+            <button type="button" class="btn-icon btn-rename" data-id="${escAttr(ws.id)}" title="${escapeAttr(t('renameGroup'))}" aria-label="${escapeAttr(`${t('renameGroup')}: ${ws.name}`)}">
               <i class="ri-edit-line" aria-hidden="true"></i>
             </button>
-            <button type="button" class="btn-icon btn-delete" data-id="${escAttr(ws.id)}" title="${escapeAttr(t('delete'))}" aria-label="${escapeAttr(t('delete'))}" ${this.options.workspaces.length === 1 ? 'disabled' : ''}>
+            <button type="button" class="btn-icon btn-delete" data-id="${escAttr(ws.id)}" title="${escapeAttr(t('delete'))}" aria-label="${escapeAttr(`${t('delete')}: ${ws.name}`)}" ${this.options.workspaces.length === 1 ? 'disabled' : ''}>
               <i class="ri-delete-bin-line" aria-hidden="true"></i>
             </button>
           </div>
@@ -517,6 +537,15 @@ export class WorkspaceModal {
     restoreFocus(this.previouslyFocused)
     this.previouslyFocused = null
     this.overlay.remove()
+  }
+
+  /** Restore focus to the refreshed manage row (or a stable toolbar target). */
+  private focusManageAction(className: string, id?: string): void {
+    requestAnimationFrame(() => {
+      const target = Array.from(this.manageModal?.querySelectorAll<HTMLElement>(`.${className}`) ?? [])
+        .find(el => !id || el.dataset.id === id)
+      if (target && !target.hasAttribute('disabled')) target.focus()
+    })
   }
 
   private closeNestedDialogs(): void {

@@ -472,7 +472,12 @@ function groupChecked(group: TabGroup): boolean {
 
 function renderTabList() {
   if (!tabList) return
-  const focusedKey = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('.popup-select-row')?.dataset.groupKey
+  const active = document.activeElement as HTMLElement | null
+  const focusedRow = active?.closest<HTMLElement>('.popup-select-row')
+  const focusedKey = focusedRow?.dataset.groupKey
+  const focusedControl = active?.classList.contains('popup-select-checkbox')
+    ? 'checkbox'
+    : active?.classList.contains('popup-select-row-title') ? 'title' : null
   tabList.innerHTML = ''
   for (const group of tabGroups) {
     const tab = group.representative
@@ -480,17 +485,21 @@ function renderTabList() {
     const li = document.createElement('li')
     li.className = 'popup-select-row' + (checked ? ' is-checked' : '')
     li.dataset.groupKey = group.key
-    li.tabIndex = 0
-    li.setAttribute('role', 'checkbox')
-    li.setAttribute('aria-checked', String(checked))
 
     li.innerHTML = `
-      <span class="popup-select-cb"><i class="ri-check-line"></i></span>
+      <label class="popup-select-check">
+        <input type="checkbox" class="popup-select-checkbox">
+        <span class="popup-select-cb" aria-hidden="true"><i class="ri-check-line"></i></span>
+      </label>
       ${tab.favIconUrl ? `<img class="popup-select-row-favicon" width="14" height="14" src="${escAttr(tab.favIconUrl)}" alt="">` : ''}
       <button type="button" class="popup-select-row-title" title="${escAttr(t('popupGoToTab'))}: ${escAttr(tab.title)}" aria-label="${escAttr(t('popupGoToTab'))}: ${escAttr(tab.title)}">${escHtml(tab.title)}</button>
       ${group.count > 1 ? `<span class="popup-select-dupe-badge">${group.count}x</span>` : ''}
       ${existingUrls.has(normalizeLinkForMatch(tab.url)) ? `<span class="popup-select-saved-badge">${escHtml(t('popupSavedBadge'))}</span>` : ''}
     `
+    const checkbox = li.querySelector<HTMLInputElement>('.popup-select-checkbox')!
+    checkbox.checked = checked
+    checkbox.setAttribute('aria-label', `${t('popupSelectTabs')}: ${tab.title}`)
+    checkbox.addEventListener('change', () => toggleGroup(group, li))
     const favicon = li.querySelector<HTMLElement>('.popup-select-row-favicon')
     if (favicon) favicon.addEventListener('error', () => { favicon.style.display = 'none' })
     const titleButton = li.querySelector<HTMLButtonElement>('.popup-select-row-title')
@@ -501,18 +510,16 @@ function renderTabList() {
         await chrome.windows.update(tab.windowId, { focused: true })
       } catch { /* tab may have closed */ }
     })
-    titleButton?.addEventListener('keydown', e => e.stopPropagation())
-    li.addEventListener('click', () => toggleGroup(group, li))
-    li.addEventListener('keydown', (e) => {
-      if (e.key === ' ' || e.key === 'Enter') {
-        e.preventDefault()
-        toggleGroup(group, li)
-      }
+    li.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('.popup-select-check, .popup-select-row-title')) return
+      toggleGroup(group, li)
     })
     tabList.appendChild(li)
   }
   if (focusedKey) {
-    tabList.querySelector<HTMLElement>(`.popup-select-row[data-group-key="${CSS.escape(focusedKey)}"]`)?.focus()
+    const row = tabList.querySelector<HTMLElement>(`.popup-select-row[data-group-key="${CSS.escape(focusedKey)}"]`)
+    const selector = focusedControl === 'title' ? '.popup-select-row-title' : '.popup-select-checkbox'
+    row?.querySelector<HTMLElement>(selector)?.focus()
   }
 }
 
@@ -524,7 +531,8 @@ function toggleGroup(group: TabGroup, row: HTMLElement): void {
     else selectedIds.delete(tab.id)
   }
   row.classList.toggle('is-checked', checked)
-  row.setAttribute('aria-checked', String(checked))
+  const checkbox = row.querySelector<HTMLInputElement>('.popup-select-checkbox')
+  if (checkbox) checkbox.checked = checked
   updateSaveLabel()
 }
 
@@ -532,7 +540,8 @@ function selectAll(): void {
   selectedIds = new Set(allTabs.map(tab => tab.id))
   tabList?.querySelectorAll<HTMLElement>('.popup-select-row').forEach(row => {
     row.classList.add('is-checked')
-    row.setAttribute('aria-checked', 'true')
+    const checkbox = row.querySelector<HTMLInputElement>('.popup-select-checkbox')
+    if (checkbox) checkbox.checked = true
   })
   updateSaveLabel()
 }

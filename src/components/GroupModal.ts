@@ -21,7 +21,9 @@ export class GroupModal {
         <div class="modal-title" id="groupModalTitle">${t('newGroup')}</div>
         <div class="form-row">
           <label class="form-label" for="groupNameInput">${t('groupName')}</label>
-          <input class="form-input" id="groupNameInput" placeholder="${t('groupNamePlaceholder')}" autocomplete="off">
+          <input class="form-input" id="groupNameInput" placeholder="${t('groupNamePlaceholder')}" autocomplete="off"
+            aria-invalid="false" aria-describedby="groupModalError">
+          <span class="form-error" id="groupModalError" role="alert" hidden></span>
         </div>
         <div class="modal-footer">
           <button class="btn-cancel" id="groupModalCancelBtn">${t('cancel')}</button>
@@ -37,14 +39,23 @@ export class GroupModal {
     overlay.querySelector('#groupNameInput')!.addEventListener('keydown', (e: Event) => {
       if ((e as KeyboardEvent).key === 'Enter') this.save()
     })
+    overlay.querySelector('#groupNameInput')!.addEventListener('input', (e) => {
+      const field = e.currentTarget as HTMLInputElement
+      field.setAttribute('aria-invalid', 'false')
+      overlay.querySelector<HTMLElement>('#groupModalError')!.hidden = true
+    })
     return overlay
   }
 
   open(mode: 'add' | 'rename', currentName = ''): Promise<string | null> {
     const title = this.el.querySelector<HTMLElement>('#groupModalTitle')!
     const input = this.el.querySelector<HTMLInputElement>('#groupNameInput')!
+    const error = this.el.querySelector<HTMLElement>('#groupModalError')!
     title.textContent = mode === 'add' ? t('newGroup') : t('renameGroupTitle')
     input.value = currentName
+    input.setAttribute('aria-invalid', 'false')
+    error.textContent = ''
+    error.hidden = true
     this.resolve?.(null)
     this.previouslyFocused = document.activeElement as HTMLElement | null
     this.el.classList.add('visible')
@@ -59,9 +70,14 @@ export class GroupModal {
 
   private save(): void {
     const input = this.el.querySelector<HTMLInputElement>('#groupNameInput')!
+    const error = this.el.querySelector<HTMLElement>('#groupModalError')!
     const name = input.value.trim()
     if (!name) {
       input.classList.add('shake')
+      input.setAttribute('aria-invalid', 'true')
+      error.textContent = t('validationNameRequired')
+      error.hidden = false
+      input.focus()
       setTimeout(() => input.classList.remove('shake'), 400)
       return
     }

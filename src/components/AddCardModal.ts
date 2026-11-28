@@ -59,19 +59,23 @@ export class AddCardModal {
 
         <div class="form-row">
           <label class="form-label" for="cardNameInput">${t('nameLabel')}</label>
-          <input class="form-input" id="cardNameInput" placeholder="${t('namePlaceholder')}" autocomplete="off">
+          <input class="form-input" id="cardNameInput" placeholder="${t('namePlaceholder')}" autocomplete="off"
+            aria-invalid="false" aria-describedby="cardNameError">
+          <span class="form-error" id="cardNameError" role="alert" hidden></span>
         </div>
         <div class="form-row">
           <label class="form-label" for="cardUrlInput">${t('urlLabel')}</label>
           <input class="form-input" id="cardUrlInput" placeholder="${t('urlPlaceholder')}" autocomplete="off"
-            aria-invalid="false" aria-describedby="cardUrlHint">
+            aria-invalid="false" aria-describedby="cardUrlHint cardUrlError">
           <span class="settings-hint" id="cardUrlHint">${t('urlPlaceholder')}</span>
+          <span class="form-error" id="cardUrlError" role="alert" hidden></span>
         </div>
         <div class="form-row">
           <label class="form-label" for="cardFaviconDomainInput">${t('faviconDomainLabel')}</label>
           <input class="form-input" id="cardFaviconDomainInput" placeholder="${t('faviconDomainPlaceholder')}" autocomplete="off"
-            aria-invalid="false" aria-describedby="cardFaviconDomainHint">
+            aria-invalid="false" aria-describedby="cardFaviconDomainHint cardFaviconDomainError">
           <span class="settings-hint" id="cardFaviconDomainHint">${t('faviconDomainPlaceholder')}</span>
+          <span class="form-error" id="cardFaviconDomainError" role="alert" hidden></span>
         </div>
         <div class="form-row">
           <label class="form-label" for="cardDescInput">${t('descLabel')}</label>
@@ -219,8 +223,28 @@ export class AddCardModal {
     return overlay
   }
 
+  private inputErrorId(inputId: string): string {
+    return `${inputId.replace(/Input$/, '')}Error`
+  }
+
   private setInputInvalid(inputId: string, invalid: boolean): void {
     this.el.querySelector<HTMLElement>(`#${inputId}`)?.setAttribute('aria-invalid', String(invalid))
+    if (!invalid) {
+      const error = this.el.querySelector<HTMLElement>(`#${this.inputErrorId(inputId)}`)
+      if (error) {
+        error.textContent = ''
+        error.hidden = true
+      }
+    }
+  }
+
+  private showInputError(inputId: string, message: string): void {
+    this.setInputInvalid(inputId, true)
+    const error = this.el.querySelector<HTMLElement>(`#${this.inputErrorId(inputId)}`)!
+    error.textContent = message
+    error.hidden = false
+    this.el.querySelector<HTMLInputElement>(`#${inputId}`)?.focus()
+    this.shake(inputId)
   }
 
   /** Debounce favicon probes while the user is typing a URL or domain. */
@@ -608,21 +632,29 @@ export class AddCardModal {
     const faviconDomain = this.el.querySelector<HTMLInputElement>('#cardFaviconDomainInput')!.value.trim()
     const desc = this.el.querySelector<HTMLInputElement>('#cardDescInput')!.value.trim()
 
-    if (!name) { this.setInputInvalid('cardNameInput', true); this.shake('cardNameInput'); return }
+    if (!name) {
+      this.showInputError('cardNameInput', t('validationNameRequired'))
+      return
+    }
     this.setInputInvalid('cardNameInput', false)
-    if (!rawUrl) { this.setInputInvalid('cardUrlInput', true); this.shake('cardUrlInput'); return }
+    if (!rawUrl) {
+      this.showInputError('cardUrlInput', t('validationUrlRequired'))
+      return
+    }
     // Auto-prefix https:// if user omitted protocol (e.g. "github.com")
     const candidate = !/^https?:\/\//i.test(rawUrl) && !rawUrl.startsWith('/') && !rawUrl.startsWith('#')
       ? `https://${rawUrl}`
       : rawUrl
     const url = normalizeNavItemUrl(candidate)
-    if (!url) { this.setInputInvalid('cardUrlInput', true); this.shake('cardUrlInput'); return }
+    if (!url) {
+      this.showInputError('cardUrlInput', t('validationUrlInvalid'))
+      return
+    }
     this.setInputInvalid('cardUrlInput', false)
 
     const safeFaviconDomain = faviconDomain ? normalizeFaviconDomain(faviconDomain) : undefined
     if (faviconDomain && !safeFaviconDomain) {
-      this.setInputInvalid('cardFaviconDomainInput', true)
-      this.shake('cardFaviconDomainInput')
+      this.showInputError('cardFaviconDomainInput', t('validationDomainInvalid'))
       return
     }
     this.setInputInvalid('cardFaviconDomainInput', false)

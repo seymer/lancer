@@ -24,16 +24,20 @@ export class QuickLinkModal {
         <div class="modal-title" id="quickLinkModalTitle">${t('quickLinkAddTitle')}</div>
         <div class="form-row">
           <label class="form-label" for="quickLinkName">${t('nameLabel')}</label>
-          <input class="form-input" id="quickLinkName" placeholder="${t('namePlaceholder')}" autocomplete="off">
+          <input class="form-input" id="quickLinkName" placeholder="${t('namePlaceholder')}" autocomplete="off"
+            aria-invalid="false" aria-describedby="quickLinkModalError">
         </div>
         <div class="form-row">
           <label class="form-label" for="quickLinkUrl">${t('urlLabel')}</label>
-          <input class="form-input" id="quickLinkUrl" placeholder="${t('urlPlaceholder')}" autocomplete="off" type="url">
+          <input class="form-input" id="quickLinkUrl" placeholder="${t('urlPlaceholder')}" autocomplete="off" type="url"
+            aria-invalid="false" aria-describedby="quickLinkModalError">
         </div>
         <div class="form-row">
           <label class="form-label" for="quickLinkIcon">${t('iconLabel')}</label>
-          <input class="form-input" id="quickLinkIcon" placeholder="${t('quickLinkIconPlaceholder')}" autocomplete="off">
+          <input class="form-input" id="quickLinkIcon" placeholder="${t('quickLinkIconPlaceholder')}" autocomplete="off"
+            aria-invalid="false" aria-describedby="quickLinkModalError">
         </div>
+        <span class="form-error" id="quickLinkModalError" role="alert" hidden></span>
         <div class="modal-footer">
           <button class="btn-cancel" id="quickLinkCancelBtn">${t('cancel')}</button>
           <button class="btn-primary" id="quickLinkSaveBtn">${t('save')}</button>
@@ -52,6 +56,12 @@ export class QuickLinkModal {
         iconInput.value = icon.replace(/^ri-/, '')
       }
     })
+    overlay.addEventListener('input', (e) => {
+      if (!(e.target instanceof HTMLInputElement)) return
+      const field = e.target
+      field.setAttribute('aria-invalid', 'false')
+      overlay.querySelector<HTMLElement>('#quickLinkModalError')!.hidden = true
+    })
     return overlay
   }
 
@@ -59,9 +69,13 @@ export class QuickLinkModal {
     const nameEl = this.el.querySelector('#quickLinkName') as HTMLInputElement
     const urlEl = this.el.querySelector('#quickLinkUrl') as HTMLInputElement
     const iconEl = this.el.querySelector('#quickLinkIcon') as HTMLInputElement
+    const error = this.el.querySelector<HTMLElement>('#quickLinkModalError')!
     nameEl.value = prefill?.name ?? ''
     urlEl.value = prefill?.url ?? ''
     iconEl.value = prefill?.icon ?? ''
+    for (const field of [nameEl, urlEl, iconEl]) field.setAttribute('aria-invalid', 'false')
+    error.textContent = ''
+    error.hidden = true
     this.resolve?.(null)
     this.previouslyFocused = document.activeElement as HTMLElement | null
     this.el.classList.add('visible')
@@ -82,8 +96,16 @@ export class QuickLinkModal {
     let icon = iconEl.value.trim()
     if (!icon) icon = 'link-line'
     if (!icon.startsWith('ri-')) icon = icon.includes('-') ? icon : `${icon}-line`
-    if (!name) { nameEl.classList.add('shake'); setTimeout(() => nameEl.classList.remove('shake'), 400); return }
-    if (!url) { urlEl.classList.add('shake'); setTimeout(() => urlEl.classList.remove('shake'), 400); return }
+    if (!name) {
+      this.showQuickLinkError(nameEl, t('validationNameRequired'))
+      this.shake(nameEl)
+      return
+    }
+    if (!url) {
+      this.showQuickLinkError(urlEl, t('validationUrlRequired'))
+      this.shake(urlEl)
+      return
+    }
     const link: QuickLink = {
       id: genId(),
       name,
@@ -92,8 +114,25 @@ export class QuickLinkModal {
       favorite: false,
     }
     // Final safety check: only allow http(s) URLs
-    if (!/^https?:\/\//i.test(link.url)) { urlEl.classList.add('shake'); setTimeout(() => urlEl.classList.remove('shake'), 400); return }
+    if (!/^https?:\/\//i.test(link.url)) {
+      this.showQuickLinkError(urlEl, t('validationUrlInvalid'))
+      this.shake(urlEl)
+      return
+    }
     this.close(link)
+  }
+
+  private showQuickLinkError(field: HTMLInputElement, message: string): void {
+    const error = this.el.querySelector<HTMLElement>('#quickLinkModalError')!
+    error.textContent = message
+    error.hidden = false
+    field.setAttribute('aria-invalid', 'true')
+    field.focus()
+  }
+
+  private shake(field: HTMLElement): void {
+    field.classList.add('shake')
+    setTimeout(() => field.classList.remove('shake'), 400)
   }
 
   private close(result: QuickLink | null): void {
