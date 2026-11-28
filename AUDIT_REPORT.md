@@ -1,6 +1,6 @@
 # Lancer Security and Quality Review
 
-Review date: 2026-11-23
+Review date: 2026-11-23 (follow-up 2026-11-28)
 Scope: Extension source, data validation, accessibility, privacy, build dependencies, timer lifecycles, and rendering performance.
 
 ## Outcome
@@ -14,7 +14,7 @@ All identified findings across accessibility, lifecycle cleanup, privacy safegua
 - Added global `Escape` key listeners and automated focus restoration across all modal dialogs (`CountdownModal`, `GroupModal`, `CityPickerModal`, `QuotesModal`, `QuickLinkModal`, `WorkspaceModal`, and `ImportModeModal`).
 - Upgraded the Read-Later item deletion triggers from non-semantic spans to native `<button type="button">` with descriptive `aria-label`s and visible focus states.
 - Replaced plain text day elements in `CalendarPopover` with native, keyboard-navigable `<button type="button">` cells with `aria-pressed` states and focus indicators.
-- Added ARIA checkbox semantics (`role="checkbox"`, `aria-checked`, `tabindex="0"`) and keyboard activation (`Space` / `Enter`) for the tab selection list in `popup.ts`.
+- Popup tab selection now uses one native checkbox per URL group with a separate title button, keyboard activation, a 44px hit area and focus restoration after rerenders.
 - Localized previously hardcoded calendar navigation labels (`Previous month` / `Next month`) across all 4 locales.
 
 ### Timer Lifecycles & Resource Cleanup
@@ -37,8 +37,8 @@ All identified findings across accessibility, lifecycle cleanup, privacy safegua
 ## Verification
 
 - Automated test suites: `tests/audit-regressions.test.ts`, `tests/dev-cors.test.ts`, `tests/widgets.test.ts`, `tests/icon-upload.test.ts`, `tests/import-injection.test.ts`, and `tests/share-codec.test.ts`.
-- Locale key parity: 465 keys in each of the four locales (`zh-CN`, `zh-TW`, `en`, `ja`) with 100% key parity.
-- Version parity: `package.json` and `manifest.json` matched at `1.0.8`.
+- Locale key parity: 467 keys in each of the four locales (`zh-CN`, `zh-TW`, `en`, `ja`) with 100% key parity and matching placeholders.
+- Version parity: `package.json` and `manifest.json` matched at `1.0.9`.
 
 ## 2026-11-27 Follow-up Fixes
 
@@ -74,7 +74,26 @@ Scope: new tab, popup, side panel, shared components, storage, import/export, UR
 ### Verification
 
 - `npx tsc --noEmit`, `npm run build`, `npm run check`, and `git diff --check`: all passed.
-- `npm test`: 18 files / 77 tests passed.
+- `npm test`: 28 files / 143 tests passed.
 - Headless Brave/CDP checks at 320, 400, 600, 901, 1065, and 1280px: no horizontal overflow, no topbar overlap, and the quick-links menu was hit-testable at every width.
 - Computed quick-links grid stayed `1fr auto 1fr` with the center in column 2, actions in column 3 (`justify-self: end`), and no `position: relative` / custom `z-index` on the menu button.
 - Long Read Later titles remained ellipsized (`scrollWidth > clientWidth`, `text-overflow: ellipsis`, `overflow: hidden`), and long toasts wrapped without widening the page.
+
+## 2026-11-28 Release Pass
+
+Scope: final audit closeout across four batches (1 critical, 1 high, 10 medium groups, 5 low groups).
+
+### Fixes
+
+- Responsive layout: contained settings rows and calendar day hit areas without changing the one-row topbar, `1fr auto 1fr` quick-links grid, 52px/40px bar heights or long-title ellipsis chain.
+- Performance: settings refresh now reconciles controls instead of rebuilding unrelated sections.
+- Accessibility: restored keyboard equivalents and dialog semantics for add-card, Read Later, quick-link reorder, bookmark folder picking, calendar, workspace and settings controls.
+- Validation: group, quick-link, workspace and card dialogs now expose visible `role="alert"` errors, `aria-invalid` state and focus on the invalid field.
+- Popup: separated the native group checkbox from the tab title button, restored focus to the same control after rerenders and kept a 44px hit area.
+- Release metadata: bumped to `1.0.9` and promoted the changelog entries.
+
+### Verification
+
+- `npx tsc --noEmit`, `npm test` (28 files / 143 tests), `npm run check` (`v1.0.9`, 4 locales with 467 keys each), `npm run build` and `git diff --check`: all passed.
+- CDP smoke checks passed for dark/light themes at 320–1280px, Japanese settings at 375px, adjacent calendar day hit testing, quick-link arrow reorder, Read Later disclosure semantics, calendar dialog focus, batch 4b form validation and popup checkbox semantics.
+- Screen reader and physical touch-device verification remain manual steps before store submission.

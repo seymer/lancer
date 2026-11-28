@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.9
 
+- Completed the release audit across accessibility, responsive layout, focus handling, validation and rendering performance. Dialogs and controls now expose consistent keyboard/ARIA semantics, settings changes no longer rebuild unrelated sections, and form errors are announced with `role="alert"` and invalid-field focus.
+- Popup tab selection uses one native checkbox per URL group with a separate title button, a 44px hit area and focus restoration after rerenders.
+- Refined quick-link editing, Read Later notes/grouping and the workspace indicator; added regression coverage for each audit batch.
 - Read Later links now open through `chrome.tabs.create` / `chrome.tabs.update` instead of `window.open`, which could be blocked and could not open `file://` URLs. Absolute local file links are supported; when file access is disabled a hint is shown and the item is kept.
 - Clicking a link no longer triggers two full list rebuilds (the storage echo already re-renders).
 - Added a new "Open in" mode — **Focus / 已打开 / 定位**: if the link is already open it jumps to that tab (across windows when needed) instead of opening a duplicate. Matching ignores `www.` and URL fragments, understands `twitter.com` → `x.com`, and falls back to a new tab when nothing matches. Applies to Read Later links, nav cards, quick links and keyboard shortcuts.
