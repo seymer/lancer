@@ -4707,7 +4707,7 @@ html.is-dragging .sidebar-sortable-chosen {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 12px;
   padding: 10px 0;
   border-bottom: 1px solid var(--border);
@@ -4720,7 +4720,8 @@ html.is-dragging .sidebar-sortable-chosen {
 .settings-row-label {
   font-size: 13px;
   color: var(--text2);
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .settings-row-value {
@@ -4743,15 +4744,16 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .settings-row .card-size-opts {
-  flex-wrap: nowrap;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  flex-shrink: 1;
+  justify-content: flex-end;
 }
 
 .settings-row .card-size-btn {
   white-space: nowrap;
 }
 
-/* Keep the three short mode labels on one line in the 300px panel */
+/* Keep the three short mode labels compact; long locales can still wrap. */
 .settings-row--open-link .card-size-btn {
   padding: 5px 9px;
   font-size: 11px;
@@ -4937,7 +4939,6 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 /* Some controls need a little more reach to hit ~44px. */
-.cal-day::after,
 .cal-nav::after,
 .cal-note-remind-btn::after,
 .cal-note-del::after,
@@ -4947,6 +4948,12 @@ html.is-dragging .sidebar-sortable-chosen {
 .modal-close::after,
 .group-drag-handle::after {
   inset: -8px;
+}
+
+/* Calendar days sit 34px apart; extending past the gap made adjacent cells
+   steal clicks. Keep just enough reach for the hit boxes to meet. */
+.cal-day::after {
+  inset: -1px;
 }
 
 .countdown-delete-badge::after,
