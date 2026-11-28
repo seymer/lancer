@@ -12,8 +12,11 @@ import { WorldClockWidget } from '../../components/WorldClockWidget'
 import { CountdownWidget } from '../../components/CountdownWidget'
 import { CityPickerModal } from '../../components/CityPickerModal'
 import { WorldClockModal } from '../../components/WorldClockModal'
+import { CountdownModal } from '../../components/CountdownModal'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { enableRoleKeyboardActivation } from '../../utils/keyboardActivation'
+import { showUndoToast } from '../../utils/toast'
+import { splitExpiredCountdowns } from '../../utils/countdown'
 import { setConfirmPolicy } from '../../utils/confirmPolicy'
 import type { AppData, SidebarWidgetId, NoteItem, TimezoneConfig } from '../../types'
 
@@ -27,6 +30,7 @@ let notes: NoteItem[]
 let confirmModal: ConfirmModal
 let cityPickerModal: CityPickerModal
 let worldClockModal: WorldClockModal
+let countdownModal: CountdownModal
 const widgetsEl = document.getElementById('widgets')!
 
 interface Destroyable { mount(parent: HTMLElement): void; destroy?(): void }
@@ -71,10 +75,36 @@ function createWidget(id: SidebarWidgetId): Destroyable {
       countdowns: appData.settings.countdowns,
       viewMode: appData.settings.countdownViewMode || 'grid',
       sortMode: appData.settings.countdownSortMode || 'date',
+      onAdd: () => countdownModal.open(),
+      onEdit: (item) => countdownModal.open(item),
       onDelete: async (id) => {
         appData.settings.countdowns = appData.settings.countdowns.filter(c => c.id !== id)
         await selfSave(appData)
         refreshCountdownWidget()
+      },
+      onClearExpired: async () => {
+        const { active, expired } = splitExpiredCountdowns(appData.settings.countdowns)
+        if (expired.length === 0) return
+        const ok = await confirmModal.open({
+          title: t('countdownClearExpired'),
+          message: t(
+            expired.length === 1 ? 'countdownClearExpiredConfirmOne' : 'countdownClearExpiredConfirm',
+            { count: expired.length },
+          ),
+          danger: true,
+          essential: true,
+        })
+        if (!ok) return
+        const snapshot = [...appData.settings.countdowns]
+        appData.settings.countdowns = active
+        await selfSave(appData)
+        refreshCountdownWidget()
+        const message = t('countdownClearExpired') + ` ✓`
+        showUndoToast(message, async () => {
+          appData.settings.countdowns = snapshot
+          await selfSave(appData)
+          refreshCountdownWidget()
+        })
       },
       onViewModeChange: (mode) => {
         appData.settings.countdownViewMode = mode
@@ -99,12 +129,25 @@ let sortable: Sortable | null = null
 /** Redraw a single widget in place so the panel keeps its scroll position. */
 function refreshWorldClockWidget(): void {
   const widget = widgetMap.get('worldClock')?.widget
-  if (widget instanceof WorldClockWidget) widget.refresh(appData.settings.worldClocks)
+  if (widget instanceof WorldClockWidget) {
+    widget.refresh(appData.settings.worldClocks, appData.settings.worldClockViewMode)
+  }
 }
 
 function refreshCountdownWidget(): void {
   const widget = widgetMap.get('countdown')?.widget
-  if (widget instanceof CountdownWidget) widget.refresh(appData.settings.countdowns)
+  if (widget instanceof CountdownWidget) {
+    widget.refresh(
+      appData.settings.countdowns,
+      appData.settings.countdownViewMode,
+      appData.settings.countdownSortMode,
+    )
+  }
+}
+
+function refreshMountedWidgets(): void {
+  refreshCountdownWidget()
+  refreshWorldClockWidget()
 }
 
 /** Diff-based render: only mount/unmount widgets that changed visibility, reorder DOM */
@@ -238,6 +281,17 @@ async function init() {
       await saveWorldClocks(clocks)
     },
   })
+
+  countdownModal = new CountdownModal({
+    onSave: async (item) => {
+      const index = appData.settings.countdowns.findIndex(c => c.id === item.id)
+      if (index >= 0) appData.settings.countdowns[index] = item
+      else appData.settings.countdowns.push(item)
+      await selfSave(appData)
+      refreshCountdownWidget()
+    },
+  })
+
   applyTheme(appData.settings.theme)
   syncWidgets()
 
@@ -254,6 +308,7 @@ async function init() {
       setConfirmPolicy(appData.settings.confirmPolicy)
       applyTheme(appData.settings.theme)
       syncWidgets()
+      refreshMountedWidgets()
     })
   })
   // Note widget owns its own subscription via saveNotes; we don't reload on lancer_notes.

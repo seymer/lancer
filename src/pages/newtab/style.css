@@ -4852,7 +4852,6 @@ html.is-dragging .sidebar-sortable-chosen {
 .quick-link-add::after,
 .group-drag-handle::after,
 .world-clock-delete::after,
-.countdown-delete::after,
 .countdown-delete-badge::after,
 .modal-close::after,
 .btn-icon::after,
@@ -4909,7 +4908,6 @@ html.is-dragging .sidebar-sortable-chosen {
 .topbar-btn::after,
 .btn-icon::after,
 .modal-close::after,
-.countdown-delete::after,
 .group-drag-handle::after {
   inset: -8px;
 }
@@ -4933,7 +4931,6 @@ html.is-dragging .sidebar-sortable-chosen {
 .card-more-btn:focus-visible,
 .world-clock-delete:focus-visible,
 .note-del:focus-visible,
-.countdown-delete:focus-visible,
 .group-drag-handle:focus-visible {
   opacity: 1;
 }
@@ -4944,7 +4941,6 @@ html.is-dragging .sidebar-sortable-chosen {
   .card-more-btn,
   .world-clock-delete,
   .note-del,
-  .countdown-delete,
   .group-drag-handle {
     opacity: 1;
   }
@@ -5601,6 +5597,8 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .countdown-grid {
   display: grid;
+  /* Keep the balanced two-column look even in the narrow sidebar;
+     long names can be read via the list-mode toggle. */
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
   margin-top: 12px;
@@ -5830,20 +5828,19 @@ html.is-dragging .sidebar-sortable-chosen {
   flex-shrink: 0;
 }
 
-/* 紧急倒数日（小于7天）红色 */
-.countdown-item.is-urgent .countdown-days {
-  color: var(--red);
-}
-
-.countdown-item.is-urgent .countdown-unit {
-  color: var(--red);
-}
-
+/* Coming up soon (1–7 days): amber means "get ready", not "something is wrong". */
+.countdown-item.is-urgent .countdown-days,
+.countdown-item.is-urgent .countdown-unit,
 .countdown-list .countdown-item.is-urgent .countdown-full-text {
-  color: var(--red);
+  color: var(--warning);
 }
 
-/* 今天特殊样式 - 移除，使用普通样式 */
+/* Today is a fact, not an alarm: accent instead of red. */
+.countdown-item.is-today .countdown-days,
+.countdown-item.is-today .countdown-unit,
+.countdown-list .countdown-item.is-today .countdown-full-text {
+  color: var(--accent);
+}
 
 .countdown-list .countdown-item.is-today .countdown-full-text {
   font-size: 14px;
@@ -5858,55 +5855,6 @@ html.is-dragging .sidebar-sortable-chosen {
 .countdown-item.is-past .countdown-unit,
 .countdown-item.is-past .countdown-full-text {
   color: var(--text3);
-}
-
-.countdown-delete {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid var(--border);
-  color: var(--text3);
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
-  cursor: pointer;
-  backdrop-filter: blur(4px);
-}
-
-[data-theme="dark"] .countdown-delete {
-  background: rgba(0, 0, 0, 0.5);
-}
-
-.countdown-list .countdown-delete {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  flex-shrink: 0;
-  background: transparent;
-  border: none;
-  backdrop-filter: none;
-}
-
-.countdown-item:hover .countdown-delete {
-  opacity: 1;
-}
-
-.countdown-delete:hover {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: var(--text-on-danger);
-  transform: scale(1.1);
-}
-
-.countdown-list .countdown-delete:hover {
-  transform: scale(1.2);
 }
 
 .countdown-empty {

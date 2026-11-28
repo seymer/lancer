@@ -20,7 +20,7 @@ import { WorkspaceSelector } from '../../components/WorkspaceSelector'
 import { WorkspaceModal } from '../../components/WorkspaceModal'
 import { renderQuickLinks } from '../../components/QuickLinks'
 import { WorkspaceSwipeGesture } from '../../components/WorkspaceSwipeGesture'
-import { initSidebar, mountSidebarWidgets, remountAllWidgets } from './sidebar'
+import { initSidebar, mountSidebarWidgets, refreshMountedWidgets, remountAllWidgets } from './sidebar'
 import { CalendarPopover } from '../../components/CalendarPopover'
 import { enableRoleKeyboardActivation } from '../../utils/keyboardActivation'
 import { exportData, importData } from './data-io'
@@ -276,6 +276,7 @@ async function applyExternalDataChange(): Promise<void> {
       settingsPanel?.refresh(appData.settings)
       mountSidebarWidgets()
     }
+    refreshMountedWidgets()
 
     applyTheme()
     renderQuickLinksBar()

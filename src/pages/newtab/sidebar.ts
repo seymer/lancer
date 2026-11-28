@@ -16,6 +16,7 @@ import { t, getLocale } from '../../i18n'
 import { getQuotesForEditing, getDefaultQuotesByLocale, saveQuotes } from '../../data/dailyWisdom'
 import Sortable from 'sortablejs'
 import { showUndoToast } from '../../utils/toast'
+import { splitExpiredCountdowns } from '../../utils/countdown'
 
 const ALL_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater', 'worldClock', 'countdown']
 
@@ -79,22 +80,22 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
       },
       onClearExpired: async () => {
         const appData = deps.getAppData()
-        const expiredCount = appData.settings.countdowns.filter(c => {
-          const target = new Date(c.date + 'T00:00:00')
-          const today = new Date()
-          today.setHours(0, 0, 0, 0)
-          return target < today
-        }).length
-        
-        if (expiredCount === 0) return
+        const { active, expired } = splitExpiredCountdowns(appData.settings.countdowns)
+        if (expired.length === 0) return
+
+        const ok = await deps.confirmModal.open({
+          title: t('countdownClearExpired'),
+          message: t(
+            expired.length === 1 ? 'countdownClearExpiredConfirmOne' : 'countdownClearExpiredConfirm',
+            { count: expired.length },
+          ),
+          danger: true,
+          essential: true,
+        })
+        if (!ok) return
 
         const snapshot = [...appData.settings.countdowns]
-        appData.settings.countdowns = appData.settings.countdowns.filter(c => {
-          const target = new Date(c.date + 'T00:00:00')
-          const today = new Date()
-          today.setHours(0, 0, 0, 0)
-          return target >= today
-        })
+        appData.settings.countdowns = active
         await saveData(appData)
         refreshCountdownWidget()
         const message = t('countdownClearExpired') + ` ✓`
@@ -133,7 +134,8 @@ let widgetMap = new Map<SidebarWidgetId, { wrap: HTMLElement; widget: Destroyabl
 function refreshCountdownWidget(): void {
   const widget = widgetMap.get('countdown')?.widget
   if (widget instanceof CountdownWidget) {
-    widget.refresh(deps.getAppData().settings.countdowns)
+    const settings = deps.getAppData().settings
+    widget.refresh(settings.countdowns, settings.countdownViewMode, settings.countdownSortMode)
   }
 }
 
@@ -141,8 +143,15 @@ function refreshCountdownWidget(): void {
 function refreshWorldClockWidget(): void {
   const widget = widgetMap.get('worldClock')?.widget
   if (widget instanceof WorldClockWidget) {
-    widget.refresh(deps.getAppData().settings.worldClocks)
+    const settings = deps.getAppData().settings
+    widget.refresh(settings.worldClocks, settings.worldClockViewMode)
   }
+}
+
+/** Sync all mounted data-bearing widgets after a storage change from another page. */
+export function refreshMountedWidgets(): void {
+  refreshCountdownWidget()
+  refreshWorldClockWidget()
 }
 
 /** Destroy all widgets and remount (used for locale change) */

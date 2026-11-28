@@ -171,9 +171,14 @@ export class WorldClockWidget {
         })
     }
 
-    /** Redraw only the clock list in place after the shared clocks change. */
-    refresh(clocks: TimezoneConfig[]): void {
+    /** Redraw only the clock list in place after the shared clocks/settings change. */
+    refresh(clocks: TimezoneConfig[], viewMode?: 'grid' | 'list'): void {
         this.options.clocks = clocks
+        if (viewMode && viewMode !== this.viewMode) {
+            this.viewMode = viewMode
+            const icon = this.el.querySelector('#wcViewModeBtn i')
+            if (icon) icon.className = `ri-${this.viewMode === 'grid' ? 'list-check' : 'layout-grid-line'}`
+        }
         const current = this.el.querySelector('.world-clocks-container')
         const next = this.buildClocks()
         if (current) current.replaceWith(next)

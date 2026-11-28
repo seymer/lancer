@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CountdownWidget } from '../src/components/CountdownWidget'
 import { ClockWidget } from '../src/components/ClockWidget'
 import { WorldClockWidget } from '../src/components/WorldClockWidget'
+import { countdownDays, splitExpiredCountdowns } from '../src/utils/countdown'
 import type { AppSettings } from '../src/types'
 
 describe('countdown day rollover', () => {
@@ -57,6 +58,28 @@ describe('countdown day rollover', () => {
     expect(onEdit).toHaveBeenCalledWith({ id: 'trip', name: 'Trip', date: '2026-12-01' })
   })
 
+  it('applies view/sort modes from a remote refresh and treats today as non-urgent', () => {
+    widget = new CountdownWidget({
+      countdowns: [{ id: 'today', name: 'Today', date: '2026-11-21' }],
+      viewMode: 'grid',
+      sortMode: 'date',
+    })
+    widget.mount(document.body)
+
+    widget.refresh(
+      [{ id: 'today', name: 'Today', date: '2026-11-21' }],
+      'list',
+      'manual',
+    )
+
+    expect(document.querySelector('#countdownContainer')?.className).toBe('countdown-list')
+    expect(document.querySelector('#cdViewModeBtn i')?.className).toContain('layout-grid-line')
+    expect(document.querySelector('#cdSortModeBtn i')?.className).toContain('sort-desc')
+    const item = document.querySelector('.countdown-item')
+    expect(item?.classList.contains('is-today')).toBe(true)
+    expect(item?.classList.contains('is-urgent')).toBe(false)
+  })
+
   it('clears the scheduled midnight timer on destroy', () => {
     widget = new CountdownWidget({
       countdowns: [{ id: 'launch', name: 'Launch', date: '2026-11-22' }],
@@ -68,6 +91,23 @@ describe('countdown day rollover', () => {
     widget = null
 
     expect(() => vi.advanceTimersByTime(60_000)).not.toThrow()
+  })
+})
+
+describe('countdown helpers', () => {
+  it('counts whole local days and splits expired items', () => {
+    const now = new Date(2026, 10, 21, 23, 30)
+    expect(countdownDays('2026-11-21', now)).toBe(0)
+    expect(countdownDays('2026-11-22', now)).toBe(1)
+    expect(countdownDays('2026-11-20', now)).toBe(-1)
+
+    const today = { id: 'a', name: 'Today', date: '2026-11-21' }
+    const future = { id: 'b', name: 'Future', date: '2026-11-22' }
+    const past = { id: 'c', name: 'Past', date: '2026-11-20' }
+    expect(splitExpiredCountdowns([today, past, future], now)).toEqual({
+      active: [today, future],
+      expired: [past],
+    })
   })
 })
 

@@ -1,5 +1,6 @@
-import { t } from '../i18n'
+import { t, getLocale } from '../i18n'
 import type { CountdownItem } from '../types'
+import { countdownDays } from '../utils/countdown'
 import { escAttr, escHtml } from '../utils/escHtml'
 import Sortable from 'sortablejs'
 
@@ -24,6 +25,7 @@ export class CountdownWidget {
   private sortMode: 'date' | 'manual'
   private sortable: Sortable | null = null
   private editMode = false
+  private dateFormatter = new Intl.DateTimeFormat(getLocale(), { month: 'numeric', day: 'numeric' })
 
   constructor(options: CountdownWidgetOptions) {
     this.options = options
@@ -60,8 +62,7 @@ export class CountdownWidget {
       viewModeBtn.addEventListener('click', () => {
         this.viewMode = this.viewMode === 'grid' ? 'list' : 'grid'
         this.options.onViewModeChange!(this.viewMode)
-        const icon = viewModeBtn.querySelector('i')!
-        icon.className = `ri-${this.viewMode === 'grid' ? 'list-check' : 'layout-grid-line'}`
+        this.syncModeButtons()
         this.render()
       })
     }
@@ -71,9 +72,7 @@ export class CountdownWidget {
       sortModeBtn.addEventListener('click', () => {
         this.sortMode = this.sortMode === 'date' ? 'manual' : 'date'
         this.options.onSortModeChange!(this.sortMode)
-        const icon = sortModeBtn.querySelector('i')!
-        icon.className = `ri-${this.sortMode === 'date' ? 'calendar-line' : 'sort-desc'}`
-        sortModeBtn.setAttribute('title', this.sortMode === 'date' ? t('countdownSortModeDate') : t('countdownSortModeManual'))
+        this.syncModeButtons()
         this.render()
       })
     }
@@ -103,6 +102,19 @@ export class CountdownWidget {
 
     this.el = el
     this.render()
+  }
+
+  /** Keep header icons/tooltips in sync after a toggle or a remote settings change. */
+  private syncModeButtons(): void {
+    const sortBtn = this.el.querySelector('#cdSortModeBtn')
+    if (sortBtn) {
+      const icon = sortBtn.querySelector('i')
+      if (icon) icon.className = `ri-${this.sortMode === 'date' ? 'calendar-line' : 'sort-desc'}`
+      sortBtn.setAttribute('title', this.sortMode === 'date' ? t('countdownSortModeDate') : t('countdownSortModeManual'))
+    }
+    const viewBtn = this.el.querySelector('#cdViewModeBtn')
+    const icon = viewBtn?.querySelector('i')
+    if (icon) icon.className = `ri-${this.viewMode === 'grid' ? 'list-check' : 'layout-grid-line'}`
   }
 
   private render(): void {
@@ -155,7 +167,8 @@ export class CountdownWidget {
         fullText = t('countdownPast').replace('{days}', String(absDays))
       }
 
-      const isUrgent = days >= 0 && days <= 7
+      // Today gets its own accent treatment; red is reserved for the coming week.
+      const isUrgent = days > 0 && days <= 7
 
       return `
         <div class="countdown-item ${isPast ? 'is-past' : ''} ${isToday ? 'is-today' : ''} ${isUrgent ? 'is-urgent' : ''} ${this.editMode ? 'is-edit-mode' : ''}" data-cd-id="${escAttr(item.id)}">
@@ -208,18 +221,11 @@ export class CountdownWidget {
   }
 
   private calculateDays(dateStr: string): number {
-    const target = new Date(dateStr + 'T00:00:00')
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const diff = target.getTime() - today.getTime()
-    return Math.round(diff / (1000 * 60 * 60 * 24))
+    return countdownDays(dateStr)
   }
 
   private formatDate(dateStr: string): string {
-    const d = new Date(dateStr + 'T00:00:00')
-    const month = String(d.getMonth() + 1).padStart(2, '0')
-    const day = String(d.getDate()).padStart(2, '0')
-    return `${month}/${day}`
+    return this.dateFormatter.format(new Date(dateStr + 'T00:00:00'))
   }
 
   private scheduleNextMidnight(): void {
@@ -236,9 +242,21 @@ export class CountdownWidget {
     this.render()
   }
 
-  /** Redraw in place after the shared countdown list changes. */
-  refresh(countdowns: CountdownItem[]): void {
+  /** Redraw in place after the shared countdown list (or settings) changes. */
+  refresh(
+    countdowns: CountdownItem[],
+    viewMode?: 'grid' | 'list',
+    sortMode?: 'date' | 'manual',
+  ): void {
     this.options.countdowns = countdowns
+    if (viewMode && viewMode !== this.viewMode) {
+      this.viewMode = viewMode
+      this.syncModeButtons()
+    }
+    if (sortMode && sortMode !== this.sortMode) {
+      this.sortMode = sortMode
+      this.syncModeButtons()
+    }
     this.render()
   }
 
