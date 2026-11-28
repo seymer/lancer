@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const css = readFileSync(join(root, 'src/pages/newtab/style.css'), 'utf8')
+const panel = readFileSync(join(root, 'src/components/SettingsPanel.ts'), 'utf8')
 
 function block(selector: string): string {
   const start = css.indexOf(`${selector} {`)
@@ -20,6 +21,14 @@ describe('settings select layout', () => {
     expect(select).toContain('flex: 0 1 auto')
     expect(select).toContain('width: auto')
     expect(select).toContain('max-width: 55%')
-    expect(select).not.toContain('appearance: none')
+  })
+
+  it('draws a themed chevron with breathing room from the right border', () => {
+    const select = block('.settings-row select.form-input')
+    expect(select).toContain('appearance: none')
+    expect(select).toContain('padding: 6px 32px 6px 10px')
+    expect(select).toContain('background-position: right 14px center')
+    expect(css).toContain(':root[data-theme="light"] .settings-row select.form-input')
+    expect(panel).not.toContain('style="padding:6px 10px;font-size:12px"')
   })
 })

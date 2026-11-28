@@ -142,7 +142,7 @@ export class SettingsPanel {
         </div>
         <div class="settings-row">
           <span class="settings-row-label" id="languageSelectLabel">${t('language')}</span>
-          <select class="form-input" id="languageSelect" aria-labelledby="languageSelectLabel" style="padding:6px 10px;font-size:12px">
+          <select class="form-input" id="languageSelect" aria-labelledby="languageSelectLabel">
             <option value="auto" ${lang === 'auto' ? 'selected' : ''}>${t('languageAuto')}</option>
             <option value="zh-CN" ${lang === 'zh-CN' ? 'selected' : ''}>简体中文</option>
             <option value="zh-TW" ${lang === 'zh-TW' ? 'selected' : ''}>繁體中文</option>
@@ -152,7 +152,7 @@ export class SettingsPanel {
         </div>
         <div class="settings-row">
           <span class="settings-row-label" id="searchEngineSelectLabel">${t('searchEngine')}</span>
-          <select class="form-input" id="searchEngineSelect" aria-labelledby="searchEngineSelectLabel" style="padding:6px 10px;font-size:12px">
+          <select class="form-input" id="searchEngineSelect" aria-labelledby="searchEngineSelectLabel">
             <option value="https://www.google.com/search?q=" ${this.settings.searchEngine.includes('google.com') ? 'selected' : ''}>Google</option>
             <option value="https://www.bing.com/search?q=" ${this.settings.searchEngine.includes('bing.com') ? 'selected' : ''}>Bing</option>
             <option value="https://duckduckgo.com/?q=" ${this.settings.searchEngine.includes('duckduckgo.com') ? 'selected' : ''}>DuckDuckGo</option>
@@ -183,7 +183,7 @@ export class SettingsPanel {
         </div>
         <div class="settings-row">
           <span class="settings-row-label" id="clockFormatSelectLabel">${t('clockFormat')}</span>
-          <select class="form-input" id="clockFormatSelect" aria-labelledby="clockFormatSelectLabel" style="padding:6px 10px;font-size:12px">
+          <select class="form-input" id="clockFormatSelect" aria-labelledby="clockFormatSelectLabel">
             <option value="auto" ${this.settings.clockFormat === 'auto' ? 'selected' : ''}>${t('clockFormatAuto')}</option>
             <option value="12h" ${this.settings.clockFormat === '12h' ? 'selected' : ''}>${t('clockFormat12h')}</option>
             <option value="24h" ${this.settings.clockFormat === '24h' ? 'selected' : ''}>${t('clockFormat24h')}</option>

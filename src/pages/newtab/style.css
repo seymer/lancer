@@ -4784,12 +4784,23 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .settings-row select.form-input {
-  /* Size to the selected value so the native arrow stays close to the text
-     instead of being stranded at the far end of a stretched 55% box. */
+  /* Size to the selected value, then draw a themed chevron with breathing room
+     from the border instead of relying on the browser's edge-hugging arrow. */
   flex: 0 1 auto;
   width: auto;
   min-width: 0;
   max-width: 55%;
+  appearance: none;
+  padding: 6px 32px 6px 10px;
+  font-size: 12px;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%208%205'%3E%3Cpath%20d='M1%201l3%203%203-3'%20fill='none'%20stroke='%239aa2ae'%20stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 8px 5px;
+}
+
+:root[data-theme="light"] .settings-row select.form-input {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%208%205'%3E%3Cpath%20d='M1%201l3%203%203-3'%20fill='none'%20stroke='%235f6672'%20stroke-width='1.5'/%3E%3C/svg%3E");
 }
 
 .settings-row .card-size-opts {
