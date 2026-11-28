@@ -1,188 +1,240 @@
-import Sortable from 'sortablejs'
 import { t, getTranslatedCity } from '../i18n'
-import type { TimezoneConfig } from '../types'
+import { escAttr, escHtml } from '../utils/escHtml'
 import { genId } from '../store/storage'
-import { escAttr, escHtml as escapeHtml } from '../utils/escHtml'
+import type { TimezoneConfig } from '../types'
 import { showUndoToast } from '../utils/toast'
 import { focusDialog, handleDialogKeydown, restoreFocus } from './dialogA11y'
 
 export interface WorldClockModalOptions {
-    onSave: (clocks: TimezoneConfig[]) => void
-    confirm?: (opts: { title: string; message: string; confirmText: string; cancelText: string; danger?: boolean }) => Promise<boolean>
+  getClocks: () => TimezoneConfig[]
+  onReorder: (clocks: TimezoneConfig[]) => void | Promise<void>
+  onDelete: (id: string) => void | Promise<void>
+  onRestore: (clock: TimezoneConfig, index: number) => void | Promise<void>
+  onAdd: (config: TimezoneConfig) => void | Promise<void>
 }
 
+/** Compute the offset for the current date so DST is reflected correctly. */
+function getDynamicOffset(timezone: string): string {
+  try {
+    const str = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      timeZoneName: 'shortOffset',
+    }).format(new Date())
+    const match = str.match(/GMT([+-])(\d{1,2})(?::?(\d{2}))?/)
+    if (!match) return 'UTC'
+    const [, sign, hourRaw, minute] = match
+    const hour = parseInt(hourRaw, 10)
+    return `UTC${sign}${hour}${minute && minute !== '00' ? `:${minute}` : ''}`
+  } catch {
+    return 'UTC'
+  }
+}
+
+function isValidTimezone(timezone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: timezone }).format()
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Management surface for the world-clock list. Adding a city deliberately
+ * lives in CityPickerModal; this dialog only handles the saved list, like
+ * Apple's Edit mode for World Clock / Weather.
+ */
 export class WorldClockModal {
-    private el: HTMLElement
-    private clocks: TimezoneConfig[] = []
-    private options: WorldClockModalOptions
-    private sortable: Sortable | null = null
-    private supportedTimezones: string[] = []
-    private onKeyDown: ((e: KeyboardEvent) => void) | null = null
-    private previouslyFocused: HTMLElement | null = null
+  private el: HTMLElement
+  private options: WorldClockModalOptions
+  private onKeyDown: ((e: KeyboardEvent) => void) | null = null
+  private previouslyFocused: HTMLElement | null = null
 
-    constructor(options: WorldClockModalOptions) {
-        this.options = options
-        try {
-            this.supportedTimezones = (Intl as any).supportedValuesOf('timeZone')
-        } catch {
-            this.supportedTimezones = ['UTC', 'Europe/London', 'Asia/Tokyo', 'America/New_York', 'Europe/Paris', 'Asia/Shanghai']
-        }
-        this.el = this.build()
-        document.body.appendChild(this.el)
-    }
+  constructor(options: WorldClockModalOptions) {
+    this.options = options
+    this.el = this.build()
+    document.body.appendChild(this.el)
+  }
 
-    private build(): HTMLElement {
-        const overlay = document.createElement('div')
-        overlay.className = 'modal-overlay quotes-modal-overlay'
+  private build(): HTMLElement {
+    const overlay = document.createElement('div')
+    overlay.className = 'modal-overlay'
 
-        // Create datalist options
-        const datalistOptions = this.supportedTimezones.map(tz => `<option value="${escapeHtml(tz)}">`).join('')
-
-        overlay.innerHTML = `
-      <div class="modal-box quotes-modal-box" role="dialog" aria-modal="true" aria-labelledby="wcModalTitle">
+    overlay.innerHTML = `
+      <div class="modal-box world-clock-manage-modal" role="dialog" aria-modal="true" aria-labelledby="wcManageTitle">
         <div class="modal-header">
-          <h3 id="wcModalTitle">${t('worldClockManage')}</h3>
-          <button type="button" class="modal-close" id="wcModalClose" aria-label="${escAttr(t('close'))}">
-            <i class="remix-icon ri-close-line" aria-hidden="true"></i>
+          <h3 id="wcManageTitle">${t('worldClockManage')}</h3>
+          <button type="button" class="modal-close" id="wcManageClose" aria-label="${escAttr(t('close'))}">
+            <i class="ri-close-line" aria-hidden="true"></i>
           </button>
         </div>
         <div class="modal-body">
-          <datalist id="supportedTimezonesList">${datalistOptions}</datalist>
-          <div class="quotes-list" id="wcList"></div>
-          
-          <div class="quotes-actions-row" style="margin-top: 16px;">
-            <button type="button" class="btn btn-secondary" id="wcAddBtn">
-              <i class="remix-icon ri-add-line" aria-hidden="true"></i> ${t('worldClockAdd')}
+          <h4 class="wc-manage-heading">${t('worldClockDisplayOrder')}</h4>
+          <div class="wc-manage-list" id="wcManageList"></div>
+
+          <form class="wc-custom-form" id="wcCustomForm">
+            <button type="button" class="wc-custom-toggle" id="wcCustomToggle" aria-expanded="false">
+              <i class="ri-add-line" aria-hidden="true"></i> ${t('worldClockCustomTimezone')}
             </button>
-          </div>
+            <div class="wc-custom-fields" id="wcCustomFields" hidden>
+              <input type="text" id="wcCustomLabel" aria-label="${escAttr(t('worldClockCity'))}" placeholder="${escAttr(t('worldClockCustomLabel'))}" />
+              <input type="text" id="wcCustomTimezone" aria-label="${escAttr(t('worldClockTimezone'))}" placeholder="${escAttr(t('worldClockTimezonePlaceholder'))}" />
+              <div class="wc-custom-actions">
+                <button type="submit" class="btn btn-primary wc-custom-submit">${t('worldClockAdd')}</button>
+                <span class="wc-custom-error" id="wcCustomError" role="alert"></span>
+              </div>
+            </div>
+          </form>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" id="wcModalCancel">${t('cancel')}</button>
-          <button type="button" class="btn btn-primary" id="wcModalSave">${t('save')}</button>
+          <button type="button" class="btn btn-primary" id="wcManageDone">${t('close')}</button>
         </div>
       </div>
     `
 
-        overlay.querySelector('#wcModalClose')!.addEventListener('click', () => this.close())
-        overlay.querySelector('#wcModalCancel')!.addEventListener('click', () => this.close())
-        overlay.querySelector('#wcModalSave')!.addEventListener('click', () => this.save())
-        overlay.querySelector('#wcAddBtn')!.addEventListener('click', () => this.addClock())
+    overlay.querySelector('#wcManageClose')!.addEventListener('click', () => this.close())
+    overlay.querySelector('#wcManageDone')!.addEventListener('click', () => this.close())
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) this.close()
+    })
 
-        overlay.addEventListener('click', (e) => {
-            if (e.target === overlay) this.close()
+    const list = overlay.querySelector<HTMLElement>('#wcManageList')!
+    list.addEventListener('click', (e) => {
+      const button = (e.target as HTMLElement).closest<HTMLButtonElement>('.wc-manage-btn')
+      if (!button || button.disabled) return
+      const clocks = this.options.getClocks()
+      const index = Number(button.dataset.index)
+      const clock = clocks[index]
+      if (!Number.isInteger(index) || !clock) return
+
+      if (button.dataset.action === 'remove') {
+        void this.options.onDelete(clock.id)
+        showUndoToast(`${getTranslatedCity(clock.label) || clock.timezone} ${t('delete')} ✓`, () => {
+          void this.options.onRestore(clock, index)
         })
-
-        return overlay
-    }
-
-    open(clocks: TimezoneConfig[]): void {
-        this.clocks = JSON.parse(JSON.stringify(clocks))
         this.render()
-        this.previouslyFocused = document.activeElement as HTMLElement | null
-        this.el.style.display = 'flex'
-        const dialog = this.el.querySelector<HTMLElement>('[role="dialog"]')!
-        if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown, true)
-        this.onKeyDown = (e: KeyboardEvent) => handleDialogKeydown(e, dialog, () => this.close())
-        document.addEventListener('keydown', this.onKeyDown, true)
-        focusDialog(dialog, this.el.querySelector<HTMLElement>('#wcAddBtn'))
+        const remaining = this.el.querySelectorAll<HTMLButtonElement>('.wc-manage-remove')
+        if (remaining.length) remaining[Math.min(index, remaining.length - 1)].focus()
+        else overlay.querySelector<HTMLButtonElement>('#wcCustomToggle')?.focus()
+        return
+      }
+
+      const to = index + (button.dataset.action === 'up' ? -1 : 1)
+      if (to < 0 || to >= clocks.length) return
+      const reordered = [...clocks]
+      const [moved] = reordered.splice(index, 1)
+      reordered.splice(to, 0, moved)
+      void this.options.onReorder(reordered)
+      this.render()
+      const buttons = this.el.querySelectorAll<HTMLButtonElement>(`.wc-manage-btn[data-action="${button.dataset.action}"]`)
+      buttons[to]?.focus()
+    })
+
+    const toggle = overlay.querySelector<HTMLButtonElement>('#wcCustomToggle')!
+    const fields = overlay.querySelector<HTMLElement>('#wcCustomFields')!
+    toggle.addEventListener('click', () => {
+      const open = fields.hidden
+      fields.hidden = !open
+      toggle.setAttribute('aria-expanded', String(open))
+      if (open) overlay.querySelector<HTMLInputElement>('#wcCustomLabel')?.focus()
+    })
+
+    const form = overlay.querySelector<HTMLFormElement>('#wcCustomForm')!
+    form.addEventListener('submit', (e) => {
+      e.preventDefault()
+      this.addCustomClock()
+    })
+
+    return overlay
+  }
+
+  open(): void {
+    this.render()
+    this.previouslyFocused = document.activeElement as HTMLElement | null
+    this.el.style.display = 'flex'
+    const dialog = this.el.querySelector<HTMLElement>('[role="dialog"]')!
+    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown, true)
+    this.onKeyDown = (e: KeyboardEvent) => handleDialogKeydown(e, dialog, () => this.close())
+    document.addEventListener('keydown', this.onKeyDown, true)
+    focusDialog(dialog, this.el.querySelector<HTMLElement>('#wcManageClose'))
+  }
+
+  close(): void {
+    this.el.style.display = 'none'
+    if (this.onKeyDown) {
+      document.removeEventListener('keydown', this.onKeyDown, true)
+      this.onKeyDown = null
+    }
+    this.resetCustomForm()
+    restoreFocus(this.previouslyFocused)
+    this.previouslyFocused = null
+  }
+
+  private resetCustomForm(): void {
+    const form = this.el.querySelector<HTMLFormElement>('#wcCustomForm')!
+    form.reset()
+    this.el.querySelector<HTMLElement>('#wcCustomFields')!.hidden = true
+    this.el.querySelector<HTMLElement>('#wcCustomError')!.textContent = ''
+    this.el.querySelector<HTMLButtonElement>('#wcCustomToggle')!.setAttribute('aria-expanded', 'false')
+  }
+
+  private addCustomClock(): void {
+    const labelInput = this.el.querySelector<HTMLInputElement>('#wcCustomLabel')!
+    const timezoneInput = this.el.querySelector<HTMLInputElement>('#wcCustomTimezone')!
+    const error = this.el.querySelector<HTMLElement>('#wcCustomError')!
+    const label = labelInput.value.trim()
+    const timezone = timezoneInput.value.trim()
+    error.textContent = ''
+
+    if (!label || !timezone) {
+      error.textContent = t('worldClockCustomRequired')
+      return
+    }
+    if (!isValidTimezone(timezone)) {
+      error.textContent = t('worldClockInvalidTimezone')
+      return
+    }
+    if (this.options.getClocks().some(c => c.label === label)) {
+      error.textContent = t('worldClockAlreadyAdded')
+      return
     }
 
-    close(): void {
-        this.el.style.display = 'none'
-        if (this.onKeyDown) {
-            document.removeEventListener('keydown', this.onKeyDown, true)
-            this.onKeyDown = null
-        }
-        if (this.sortable) {
-            this.sortable.destroy()
-            this.sortable = null
-        }
-        restoreFocus(this.previouslyFocused)
-        this.previouslyFocused = null
+    void this.options.onAdd({ id: genId('tz'), label, timezone })
+    this.resetCustomForm()
+    this.render()
+  }
+
+  private render(): void {
+    const list = this.el.querySelector<HTMLElement>('#wcManageList')!
+    const clocks = this.options.getClocks()
+    if (clocks.length === 0) {
+      list.innerHTML = `<div class="city-picker-empty">${t('worldClockNoClocks')}</div>`
+      return
     }
 
-    private render(): void {
-        const list = this.el.querySelector('#wcList') as HTMLElement
-        list.style.display = 'flex'
-
-        list.innerHTML = this.clocks.map((c, i) => `
-      <div class="quote-item" data-index="${i}">
-        <span class="quote-drag-handle" aria-hidden="true"><i class="remix-icon ri-draggable"></i></span>
-        <div class="quote-item-content" style="flex-direction:row; align-items:center; gap:8px;">
-          <input type="text" class="form-input wc-label" placeholder="${t('worldClockCity')}" aria-label="${escAttr(t('worldClockCity'))}" value="${escapeHtml(getTranslatedCity(c.label))}" style="flex:1" required>
-          <input type="text" list="supportedTimezonesList" class="form-input wc-timezone" placeholder="${t('worldClockTimezonePlaceholder')}" aria-label="${escAttr(t('worldClockTimezone'))}" value="${escapeHtml(c.timezone)}" style="flex:1" required>
+    list.innerHTML = clocks.map((clock, index) => {
+      const label = getTranslatedCity(clock.label) || clock.timezone
+      const title = escAttr(`${label}, ${clock.timezone}`)
+      const upLabel = escAttr(`${t('moveUp')}: ${label}`)
+      const downLabel = escAttr(`${t('moveDown')}: ${label}`)
+      const removeLabel = escAttr(`${t('delete')}: ${label}`)
+      return `
+        <div class="wc-manage-item">
+          <span class="wc-manage-label" title="${title}">${escHtml(label)}</span>
+          <span class="wc-manage-offset">${escHtml(getDynamicOffset(clock.timezone))}</span>
+          <div class="wc-manage-actions">
+            <button type="button" class="wc-manage-btn" data-action="up" data-index="${index}" title="${escAttr(t('moveUp'))}" aria-label="${upLabel}" ${index === 0 ? 'disabled' : ''}>
+              <i class="ri-arrow-up-line" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="wc-manage-btn" data-action="down" data-index="${index}" title="${escAttr(t('moveDown'))}" aria-label="${downLabel}" ${index === clocks.length - 1 ? 'disabled' : ''}>
+              <i class="ri-arrow-down-line" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="wc-manage-btn wc-manage-remove" data-action="remove" data-index="${index}" title="${escAttr(t('delete'))}" aria-label="${removeLabel}">
+              <i class="ri-close-line" aria-hidden="true"></i>
+            </button>
+          </div>
         </div>
-        <button type="button" class="btn-icon btn-danger" data-action="delete" data-index="${i}" title="${escAttr(t('delete'))}" aria-label="${escAttr(t('delete'))}">
-          <i class="remix-icon ri-delete-bin-line" aria-hidden="true"></i>
-        </button>
-      </div>
-    `).join('')
-
-        list.querySelectorAll('.wc-label').forEach((el) => {
-            el.addEventListener('input', (e) => {
-                const idx = parseInt((e.target as HTMLElement).closest('.quote-item')?.getAttribute('data-index') ?? '0', 10)
-                this.clocks[idx].label = (e.target as HTMLInputElement).value
-            })
-        })
-
-        list.querySelectorAll('.wc-timezone').forEach((el) => {
-            el.addEventListener('input', (e) => {
-                const idx = parseInt((e.target as HTMLElement).closest('.quote-item')?.getAttribute('data-index') ?? '0', 10)
-                this.clocks[idx].timezone = (e.target as HTMLInputElement).value
-            })
-        })
-
-        list.querySelectorAll('[data-action="delete"]').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                const index = parseInt((btn as HTMLElement).dataset.index!, 10)
-                const removed = this.clocks.splice(index, 1)[0]
-                this.render()
-                const message = t('delete') + ' ✓'
-                showUndoToast(message, () => {
-                    this.clocks.splice(Math.min(index, this.clocks.length), 0, removed)
-                    this.render()
-                    this.options.onSave(this.clocks)
-                })
-                // Keep the save callback in sync with the in-memory list.
-                this.options.onSave(this.clocks)
-            })
-        })
-
-        if (this.sortable) this.sortable.destroy()
-        this.sortable = Sortable.create(list, {
-            handle: '.quote-drag-handle',
-            forceFallback: true,
-            fallbackTolerance: 6,
-            animation: 150,
-            ghostClass: 'sortable-ghost',
-            chosenClass: 'sortable-chosen',
-            dragClass: 'sortable-drag',
-            onStart: () => { document.documentElement.classList.add('is-dragging') },
-            onEnd: (evt) => {
-                document.documentElement.classList.remove('is-dragging')
-                if (evt.oldIndex == null || evt.newIndex == null) return
-                const [item] = this.clocks.splice(evt.oldIndex, 1)
-                this.clocks.splice(evt.newIndex, 0, item)
-                list.querySelectorAll('.quote-item').forEach((node, i) => {
-                    (node as HTMLElement).dataset.index = String(i)
-                })
-            },
-        })
-    }
-
-    private addClock(): void {
-        this.clocks.push({ id: genId('tz'), label: '', timezone: '' })
-        this.render()
-        const list = this.el.querySelector('#wcList')!
-        const last = list.lastElementChild
-        if (last) last.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    }
-
-    private save(): void {
-        // Basic validation to ensure both label and timezone are filled
-        const valid = this.clocks.filter(c => c.label.trim() && c.timezone.trim())
-        // Additional validation could check if timezone is valid via Intl, but browser forms handles invalid softly
-        this.options.onSave(valid.map(c => ({ id: c.id, label: c.label.trim(), timezone: c.timezone.trim() })))
-        this.close()
-    }
+      `
+    }).join('')
+  }
 }

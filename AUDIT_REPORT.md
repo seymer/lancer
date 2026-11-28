@@ -37,7 +37,7 @@ All identified findings across accessibility, lifecycle cleanup, privacy safegua
 ## Verification
 
 - Automated test suites: `tests/audit-regressions.test.ts`, `tests/dev-cors.test.ts`, `tests/widgets.test.ts`, `tests/icon-upload.test.ts`, `tests/import-injection.test.ts`, and `tests/share-codec.test.ts`.
-- Locale key parity: 457 keys in each of the four locales (`zh-CN`, `zh-TW`, `en`, `ja`) with 100% key parity.
+- Locale key parity: 465 keys in each of the four locales (`zh-CN`, `zh-TW`, `en`, `ja`) with 100% key parity.
 - Version parity: `package.json` and `manifest.json` matched at `1.0.8`.
 
 ## 2026-11-27 Follow-up Fixes
@@ -57,6 +57,7 @@ Scope: new tab, popup, side panel, shared components, storage, import/export, UR
 - Global shortcuts are suppressed while a dialog or settings panel is open, and the date label updates on wall-clock minute boundaries with proper teardown.
 - Popup uses a semantic `<main>`, real disabled buttons, an associated group-name label, keyboard-accessible title buttons, focus restoration between views, and a body-level live toast.
 - Components share `dialogA11y.ts` for stacked-dialog focus handling; selection rows and drag/reorder controls expose correct roles and labels.
+- World-clock management follows Apple's split: the `+` picker only searches and chooses a city (already-added cities show a checkmark and close the picker after selection), while the widget's manage button opens a separate dialog for `↑` / `↓` reorder, delete with undo, custom IANA timezones, and DST-correct offsets.
 
 ### Import, URL & privacy hardening
 

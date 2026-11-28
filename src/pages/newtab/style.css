@@ -5226,7 +5226,8 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 /* ── City Picker Modal ── */
-.city-picker-modal {
+.city-picker-modal,
+.world-clock-manage-modal {
   max-width: 500px;
   width: 90%;
   max-height: 70vh;
@@ -5241,7 +5242,8 @@ html.is-dragging .sidebar-sortable-chosen {
   overflow: hidden;
 }
 
-.city-picker-modal .modal-header {
+.city-picker-modal .modal-header,
+.world-clock-manage-modal .modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -5250,7 +5252,8 @@ html.is-dragging .sidebar-sortable-chosen {
   flex-shrink: 0;
 }
 
-.city-picker-modal .modal-header h3 {
+.city-picker-modal .modal-header h3,
+.world-clock-manage-modal .modal-header h3 {
   font-family: var(--font-display);
   font-size: 16px;
   font-weight: 700;
@@ -5258,7 +5261,8 @@ html.is-dragging .sidebar-sortable-chosen {
   margin: 0;
 }
 
-.city-picker-modal .modal-close {
+.city-picker-modal .modal-close,
+.world-clock-manage-modal .modal-close {
   width: 32px;
   height: 32px;
   padding: 0;
@@ -5273,17 +5277,20 @@ html.is-dragging .sidebar-sortable-chosen {
   transition: color .2s, background .2s, border-color .2s;
 }
 
-.city-picker-modal .modal-close:hover {
+.city-picker-modal .modal-close:hover,
+.world-clock-manage-modal .modal-close:hover {
   color: var(--text);
   background: var(--bg3);
   border-color: var(--border);
 }
 
-.city-picker-modal .modal-close i {
+.city-picker-modal .modal-close i,
+.world-clock-manage-modal .modal-close i {
   font-size: 18px;
 }
 
-.city-picker-modal .modal-body {
+.city-picker-modal .modal-body,
+.world-clock-manage-modal .modal-body {
   padding: 20px;
   overflow-y: auto;
   flex: 1;
@@ -5320,53 +5327,73 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .city-picker-list {
-  max-height: 400px;
   overflow-y: auto;
-  margin-bottom: 16px;
+  scrollbar-gutter: stable;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg3);
+}
+
+.city-picker-list {
+  max-height: 400px;
+  margin-bottom: 16px;
 }
 
 .city-picker-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
-  cursor: pointer;
+  gap: 12px;
+  padding: 9px 16px;
   border-bottom: 1px solid var(--border);
-  transition: background .2s;
 }
 
 .city-picker-item:last-child {
   border-bottom: none;
 }
 
-.city-picker-item:hover {
+.city-picker-item {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  transition: background .2s;
+}
+
+.city-picker-item:hover:not(:disabled) {
   background: var(--bg4);
 }
 
-.city-picker-item-main {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
+.city-picker-item:disabled {
+  cursor: default;
 }
 
 .city-picker-city {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 14px;
   font-weight: 500;
   color: var(--text);
 }
 
 .city-picker-country {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   color: var(--text3);
 }
 
-.city-picker-offset {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text3);
+.city-picker-item-status {
+  flex: 0 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  font-size: 14px;
 }
 
 .city-picker-empty {
@@ -5374,6 +5401,171 @@ html.is-dragging .sidebar-sortable-chosen {
   text-align: center;
   color: var(--text3);
   font-size: 14px;
+}
+
+/* ── World Clock Manage Modal ── */
+.wc-manage-heading {
+  margin: 0 0 8px;
+  color: var(--text3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.wc-manage-list {
+  max-height: 300px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg3);
+  margin-bottom: 16px;
+}
+
+.wc-manage-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.wc-manage-item:last-child {
+  border-bottom: none;
+}
+
+.wc-manage-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.wc-manage-offset {
+  flex: 0 0 60px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text3);
+  font-variant-numeric: tabular-nums;
+}
+
+.wc-manage-actions {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 4px;
+}
+
+.wc-manage-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text3);
+  cursor: pointer;
+  transition: color .2s, background .2s, border-color .2s;
+}
+
+.wc-manage-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--bg4);
+  border-color: var(--border-h);
+}
+
+.wc-manage-btn:disabled {
+  opacity: .35;
+  cursor: default;
+}
+
+.wc-manage-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wc-manage-btn i {
+  font-size: 14px;
+}
+
+.wc-manage-remove {
+  color: var(--danger);
+}
+
+.wc-manage-remove:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.wc-custom-form {
+  margin-bottom: 4px;
+}
+
+.wc-custom-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.wc-custom-toggle:hover {
+  text-decoration: underline;
+}
+
+.wc-custom-fields {
+  margin-top: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg3);
+}
+
+.wc-custom-fields[hidden] {
+  display: none;
+}
+
+.wc-custom-fields input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg4);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.wc-custom-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.wc-custom-submit {
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.wc-custom-error {
+  color: var(--danger);
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 /* ── Countdown Widget ── */

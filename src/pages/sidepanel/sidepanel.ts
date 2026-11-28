@@ -2,7 +2,7 @@ import '../../styles/remixicon.css'
 import '../newtab/style.css'
 import Sortable from 'sortablejs'
 import { loadData, saveData, loadNotes, subscribeDataStorage } from '../../store/storage'
-import { initLocale } from '../../i18n'
+import { initLocale, t } from '../../i18n'
 import { ClockWidget } from '../../components/ClockWidget'
 import { NoteWidget } from '../../components/NoteWidget'
 import { BookmarkPickWidget } from '../../components/BookmarkPickWidget'
@@ -10,10 +10,12 @@ import { DailyWisdomWidget } from '../../components/DailyWisdomWidget'
 import { ReadLaterWidget } from '../../components/ReadLaterWidget'
 import { WorldClockWidget } from '../../components/WorldClockWidget'
 import { CountdownWidget } from '../../components/CountdownWidget'
+import { CityPickerModal } from '../../components/CityPickerModal'
+import { WorldClockModal } from '../../components/WorldClockModal'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { enableRoleKeyboardActivation } from '../../utils/keyboardActivation'
 import { setConfirmPolicy } from '../../utils/confirmPolicy'
-import type { AppData, SidebarWidgetId, NoteItem } from '../../types'
+import type { AppData, SidebarWidgetId, NoteItem, TimezoneConfig } from '../../types'
 
 // Connect to service worker so it can detect when side panel closes
 chrome.runtime.connect({ name: 'sidepanel' })
@@ -23,6 +25,8 @@ const ALL_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdo
 let appData: AppData
 let notes: NoteItem[]
 let confirmModal: ConfirmModal
+let cityPickerModal: CityPickerModal
+let worldClockModal: WorldClockModal
 const widgetsEl = document.getElementById('widgets')!
 
 interface Destroyable { mount(parent: HTMLElement): void; destroy?(): void }
@@ -56,15 +60,8 @@ function createWidget(id: SidebarWidgetId): Destroyable {
       clocks: appData.settings.worldClocks,
       viewMode: appData.settings.worldClockViewMode || 'grid',
       getIconStyle: () => appData.settings.iconStyle,
-      onDelete: async (id) => {
-        appData.settings.worldClocks = appData.settings.worldClocks.filter(c => c.id !== id)
-        await selfSave(appData)
-        remountAll()
-      },
-      onReorder: (clocks) => {
-        appData.settings.worldClocks = clocks
-        selfSave(appData).catch(() => {})
-      },
+      onAdd: () => cityPickerModal.open(),
+      onManage: () => worldClockModal.open(),
       onViewModeChange: (mode) => {
         appData.settings.worldClockViewMode = mode
         selfSave(appData).catch(() => {})
@@ -187,6 +184,60 @@ async function init() {
   await initLocale(appData.settings.language)
   notes = await loadNotes()
   confirmModal = new ConfirmModal()
+
+  const toast = document.createElement('div')
+  toast.id = 'toastEl'
+  toast.className = 'toast'
+  document.body.appendChild(toast)
+  let toastTimer: ReturnType<typeof setTimeout> | null = null
+  document.addEventListener('lancer:undo-toast', (event) => {
+    const { message, undo } = (event as CustomEvent<{ message: string; undo: () => void | Promise<void> }>).detail
+    const text = document.createElement('span')
+    text.textContent = message
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'toast-undo'
+    button.textContent = t('undo')
+    button.addEventListener('click', () => {
+      toast.classList.remove('show')
+      void undo()
+    })
+    toast.replaceChildren(text, button)
+    toast.classList.add('show', 'has-action')
+    if (toastTimer) clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 5000)
+  })
+
+  const addWorldClock = async (config: TimezoneConfig) => {
+    if (appData.settings.worldClocks.some(c => c.label === config.label)) return
+    appData.settings.worldClocks.push(config)
+    await selfSave(appData)
+    remountAll()
+  }
+  const saveWorldClocks = async (clocks: TimezoneConfig[]) => {
+    appData.settings.worldClocks = clocks
+    await selfSave(appData)
+    remountAll()
+  }
+
+  cityPickerModal = new CityPickerModal({
+    onAdd: addWorldClock,
+    getClocks: () => appData.settings.worldClocks,
+  })
+
+  worldClockModal = new WorldClockModal({
+    getClocks: () => appData.settings.worldClocks,
+    onReorder: saveWorldClocks,
+    onAdd: addWorldClock,
+    onDelete: async (id) => {
+      await saveWorldClocks(appData.settings.worldClocks.filter(c => c.id !== id))
+    },
+    onRestore: async (clock, index) => {
+      const clocks = [...appData.settings.worldClocks]
+      clocks.splice(Math.min(index, clocks.length), 0, clock)
+      await saveWorldClocks(clocks)
+    },
+  })
   applyTheme(appData.settings.theme)
   syncWidgets()
 

@@ -1,14 +1,10 @@
-import Sortable from 'sortablejs'
 import { t, getTranslatedCity } from '../i18n'
 import { escHtml as escapeHtml } from '../utils/escHtml'
-import { createReorderHandle } from './reorderA11y'
 import type { TimezoneConfig } from '../types'
 
 export interface WorldClockWidgetOptions {
     clocks: TimezoneConfig[]
     onManage?: () => void
-    onReorder?: (clocks: TimezoneConfig[]) => void
-    onDelete?: (id: string) => void
     onAdd?: () => void
     viewMode?: 'grid' | 'list'
     onViewModeChange?: (mode: 'grid' | 'list') => void
@@ -19,7 +15,6 @@ export class WorldClockWidget {
     private el: HTMLElement
     private timer: ReturnType<typeof setInterval> | null = null
     private options: WorldClockWidgetOptions
-    private sortable: Sortable | null = null
     private viewMode: 'grid' | 'list'
     private formatters = new Map<string, { time: Intl.DateTimeFormat; date: Intl.DateTimeFormat }>()
     /** Per-clock element refs captured in build(), keyed by clock id.
@@ -53,6 +48,7 @@ export class WorldClockWidget {
             <button type="button" class="widget-action" id="wcViewModeBtn" title="${t('worldClockViewMode')}">
               <i class="ri-${this.viewMode === 'grid' ? 'list-check' : 'layout-grid-line'}"></i>
             </button>
+            ${this.options.onManage ? `<button type="button" class="widget-action" id="wcManageBtn" title="${t('worldClockManage')}"><i class="ri-settings-3-line"></i></button>` : ''}
             ${this.options.onAdd ? `<button type="button" class="widget-action" id="wcAddBtn" title="${t('worldClockAdd')}"><i class="ri-add-line"></i></button>` : ''}
           </div>
         `
@@ -61,6 +57,11 @@ export class WorldClockWidget {
         const viewModeBtn = header.querySelector('#wcViewModeBtn')
         if (viewModeBtn) {
             viewModeBtn.addEventListener('click', () => this.toggleViewMode())
+        }
+
+        const manageBtn = header.querySelector('#wcManageBtn')
+        if (manageBtn && this.options.onManage) {
+            manageBtn.addEventListener('click', () => this.options.onManage!())
         }
 
         const addBtn = header.querySelector('#wcAddBtn')
@@ -87,30 +88,7 @@ export class WorldClockWidget {
             <span class="world-clock-time" id="world-clock-time-${escapeHtml(tz.id)}">--:--</span>
             <span class="world-clock-date" id="world-clock-date-${escapeHtml(tz.id)}">---</span>
         </div>
-        ${this.options.onDelete ? `<button type="button" class="world-clock-delete" data-tz-id="${escapeHtml(tz.id)}" title="${t('delete')}"><i class="ri-close-line"></i></button>` : ''}
       `
-            if (this.options.onReorder) {
-                clockItem.prepend(createReorderHandle('world-clock-drag-handle', t('dragToReorder'), {
-                    getIndex: () => index,
-                    getCount: () => this.options.clocks.length,
-                    onMove: (from, to) => {
-                        const [moved] = this.options.clocks.splice(from, 1)
-                        this.options.clocks.splice(to, 0, moved)
-                        const parent = clockItem.parentElement
-                        if (parent) {
-                            const items = Array.from(parent.querySelectorAll<HTMLElement>('.world-clock-item'))
-                            const reference = to > from ? items[to + 1] ?? null : items[to]
-                            parent.insertBefore(clockItem, reference)
-                            Array.from(parent.children).forEach((node, i) => {
-                                (node as HTMLElement).dataset.index = String(i)
-                            })
-                        }
-                        this.options.onReorder!(this.options.clocks)
-                        clockItem.querySelector<HTMLElement>('.world-clock-drag-handle')?.focus()
-                    },
-                }))
-            }
-
             clocksContainer.appendChild(clockItem)
 
             // Capture element refs via constant class selectors (no user data in the
@@ -124,50 +102,6 @@ export class WorldClockWidget {
         })
 
         el.appendChild(clocksContainer)
-
-        // 删除按钮事件
-        if (this.options.onDelete) {
-            el.querySelectorAll('.world-clock-delete').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    e.stopPropagation()
-                    const tzId = (btn as HTMLElement).dataset.tzId!
-                    // Synchronize internal state BEFORE notifying parent
-                    this.options.clocks = this.options.clocks.filter(c => c.id !== tzId)
-                    this.options.onDelete!(tzId)
-                })
-            })
-        }
-
-        if (this.options.onReorder) {
-            this.sortable = Sortable.create(clocksContainer, {
-                draggable: '.world-clock-item',
-                // Prevent dragging world-clock items into other Sortable containers.
-                group: { name: 'world-clock-items', pull: false, put: false },
-                animation: 150,
-                forceFallback: true,
-                fallbackTolerance: 6,
-                ghostClass: 'sortable-ghost',
-                chosenClass: 'sortable-chosen',
-                dragClass: 'sortable-drag',
-                onStart: () => {
-                    document.documentElement.classList.add('is-dragging')
-                },
-                onEnd: (evt) => {
-                    document.documentElement.classList.remove('is-dragging')
-
-                    if (evt.oldIndex == null || evt.newIndex == null) return
-                    const [item] = this.options.clocks.splice(evt.oldIndex, 1)
-                    this.options.clocks.splice(evt.newIndex, 0, item)
-
-                    // Update indices
-                    Array.from(clocksContainer.children).forEach((node, i) => {
-                        (node as HTMLElement).dataset.index = String(i)
-                    })
-
-                    this.options.onReorder!(this.options.clocks)
-                }
-            })
-        }
 
         return el
     }
@@ -261,9 +195,5 @@ export class WorldClockWidget {
 
     destroy(): void {
         if (this.timer) clearInterval(this.timer)
-        if (this.sortable) {
-            this.sortable.destroy()
-            this.sortable = null
-        }
     }
 }

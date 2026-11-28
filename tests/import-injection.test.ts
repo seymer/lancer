@@ -53,8 +53,7 @@ describe('stored/imported data cannot inject markup', () => {
   it('escapes world clock ids when rendering', () => {
     const widget = new WorldClockWidget({
       clocks: [{ id: PAYLOAD, label: 'Tokyo', timezone: 'Asia/Tokyo' }],
-      onDelete: () => {},
-    } as never)
+    })
     widget.mount(document.body)
     expect(document.getElementById('pwn')).toBeNull()
     expect(document.querySelector('img')).toBeNull()
