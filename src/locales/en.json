@@ -266,6 +266,7 @@
   "countdownNameTooLong": "Name is long; it will be shortened in the list",
   "countdownDate": "Target Date",
   "countdownDateInvalid": "Enter a valid date",
+  "countdownRecurring": "Repeat every year",
   "countdownEmpty": "No countdowns yet. Click the button above to add one.",
   "countdownToday": "Today",
   "countdownFuture": "in {days} days",

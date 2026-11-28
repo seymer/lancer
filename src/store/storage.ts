@@ -585,7 +585,12 @@ export function normalizeCountdowns(
     const id = cleanString(item.id, IMPORT_LIMITS.id)
     const name = cleanString(item.name, IMPORT_LIMITS.name)
     if (!date || !id || !name) continue
-    countdowns.push({ id, name, date })
+    countdowns.push({
+      id,
+      name,
+      date,
+      ...(item.recurring === 'yearly' ? { recurring: 'yearly' as const } : {}),
+    })
   }
   return countdowns
 }

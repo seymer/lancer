@@ -3896,6 +3896,15 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--red);
 }
 
+.countdown-recurring-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text2);
+}
+
 .form-input {
   width: 100%;
   padding: 11px 12px;
@@ -5775,6 +5784,12 @@ html.is-dragging .sidebar-sortable-chosen {
   line-height: 1.2;
   align-self: end;
   grid-row: 2;
+}
+
+.countdown-repeat {
+  font-size: 11px;
+  opacity: 0.7;
+  margin-left: 3px;
 }
 
 .countdown-days {

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CountdownWidget } from '../src/components/CountdownWidget'
 import { ClockWidget } from '../src/components/ClockWidget'
 import { WorldClockWidget } from '../src/components/WorldClockWidget'
-import { countdownDays, restoreCountdownItem, splitExpiredCountdowns } from '../src/utils/countdown'
+import { countdownDays, countdownNextDate, restoreCountdownItem, splitExpiredCountdowns } from '../src/utils/countdown'
 import type { AppSettings } from '../src/types'
 
 describe('countdown day rollover', () => {
@@ -80,6 +80,21 @@ describe('countdown day rollover', () => {
     expect(item?.classList.contains('is-urgent')).toBe(false)
   })
 
+  it('rolls a yearly countdown forward to its next occurrence', () => {
+    const items = [{ id: 'birthday', name: 'Birthday', date: '2020-11-28', recurring: 'yearly' as const }]
+    widget = new CountdownWidget({
+      countdowns: items,
+      viewMode: 'grid',
+      sortMode: 'date',
+    })
+    widget.mount(document.body)
+
+    expect(document.querySelector('.countdown-days')?.textContent).toBe('7')
+    expect(document.querySelector('.countdown-date')?.textContent).toContain('11/28')
+    expect(document.querySelector('.countdown-repeat')).not.toBeNull()
+    expect(splitExpiredCountdowns(items).expired).toHaveLength(0)
+  })
+
   it('reorders with arrow keys in manual mode and keeps focus on the moved item', () => {
     let reordered: string[] = []
     widget = new CountdownWidget({
@@ -130,6 +145,17 @@ describe('countdown helpers', () => {
       active: [today, future],
       expired: [past],
     })
+  })
+
+  it('computes the next yearly occurrence and clamps leap-day dates', () => {
+    const now = new Date(2026, 10, 21, 23, 30)
+    expect(countdownNextDate({ id: 'a', name: 'A', date: '2020-06-15' }, now)).toBe('2020-06-15')
+    expect(countdownNextDate({ id: 'b', name: 'B', date: '2020-11-28', recurring: 'yearly' }, now)).toBe('2026-11-28')
+    expect(countdownNextDate({ id: 'c', name: 'C', date: '2020-11-20', recurring: 'yearly' }, now)).toBe('2027-11-20')
+    expect(countdownNextDate(
+      { id: 'd', name: 'D', date: '2020-02-29', recurring: 'yearly' },
+      new Date(2026, 0, 5),
+    )).toBe('2026-02-28')
   })
 
   it('restores a deleted item by id without clobbering remote additions', () => {

@@ -266,6 +266,7 @@
   "countdownNameTooLong": "名稱過長，列表中會省略顯示",
   "countdownDate": "目標日期",
   "countdownDateInvalid": "請輸入有效日期",
+  "countdownRecurring": "每年重複",
   "countdownEmpty": "暫無倒數日，點擊上方按鈕新增",
   "countdownToday": "今天",
   "countdownFuture": "{days} 天後",

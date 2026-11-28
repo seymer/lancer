@@ -1,6 +1,6 @@
 import { t, getLocale } from '../i18n'
 import type { CountdownItem } from '../types'
-import { countdownDays } from '../utils/countdown'
+import { countdownDays, countdownNextDate } from '../utils/countdown'
 import { escAttr, escHtml } from '../utils/escHtml'
 import { attachArrowReorder } from './reorderA11y'
 import Sortable from 'sortablejs'
@@ -136,8 +136,8 @@ export class CountdownWidget {
     let renderedItems = this.options.countdowns
     if (this.sortMode === 'date') {
       renderedItems = [...this.options.countdowns].sort((a, b) => {
-        const da = this.calculateDays(a.date)
-        const db = this.calculateDays(b.date)
+        const da = this.calculateDays(a)
+        const db = this.calculateDays(b)
         const fa = da >= 0 ? da : 1e9 + Math.abs(da)
         const fb = db >= 0 ? db : 1e9 + Math.abs(db)
         return fa - fb
@@ -145,7 +145,7 @@ export class CountdownWidget {
     }
 
     container.innerHTML = renderedItems.map(item => {
-      const days = this.calculateDays(item.date)
+      const days = this.calculateDays(item)
       const isPast = days < 0
       const isToday = days === 0
       const absDays = Math.abs(days)
@@ -176,7 +176,7 @@ export class CountdownWidget {
           ${this.editMode ? `<button type="button" class="countdown-delete-badge" data-cd-del="${escAttr(item.id)}" title="${t('delete')}"><i class="ri-subtract-line"></i></button>` : ''}
           <div class="countdown-content">
             <button type="button" class="countdown-name" title="${escAttr(item.name)}" aria-label="${escAttr(t('edit'))}: ${escAttr(item.name)}">${escHtml(item.name)}</button>
-            <div class="countdown-date">${this.formatDate(item.date)}</div>
+            <div class="countdown-date">${this.formatDate(countdownNextDate(item))}${item.recurring === 'yearly' ? ` <i class="ri-repeat-line countdown-repeat" title="${escAttr(t('countdownRecurring'))}"></i>` : ''}</div>
           </div>
           <div class="countdown-days">${numberText}</div>
           <div class="countdown-unit">${unitText}</div>
@@ -244,8 +244,8 @@ export class CountdownWidget {
     }
   }
 
-  private calculateDays(dateStr: string): number {
-    return countdownDays(dateStr)
+  private calculateDays(item: CountdownItem): number {
+    return countdownDays(countdownNextDate(item))
   }
 
   private formatDate(dateStr: string): string {

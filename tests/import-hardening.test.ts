@@ -119,6 +119,8 @@ describe('backup import hardening', () => {
           ],
           countdowns: [
             { id: 'good', name: 'Trip', date: '2026-12-01' },
+            { id: 'yearly', name: 'Birthday', date: '2000-05-01', recurring: 'yearly' },
+            { id: 'badRecurring', name: 'Repeat', date: '2026-12-02', recurring: 'monthly' },
             { id: 'bad', name: 'Bad', date: '2026-13-99' },
           ],
         },
@@ -144,7 +146,10 @@ describe('backup import hardening', () => {
 
     const saved = deps.setAppData.mock.calls[0][0]
     expect(saved.settings.worldClocks.map((clock: { id: string }) => clock.id)).toEqual(['ny'])
-    expect(saved.settings.countdowns.map((countdown: { id: string }) => countdown.id)).toEqual(['good'])
+    expect(saved.settings.countdowns.map((countdown: { id: string }) => countdown.id)).toEqual(['good', 'yearly', 'badRecurring'])
+    expect(saved.settings.countdowns[1].recurring).toBe('yearly')
+    expect(saved.settings.countdowns[0]).not.toHaveProperty('recurring')
+    expect(saved.settings.countdowns[2]).not.toHaveProperty('recurring')
 
     const workspace = JSON.parse(localStorage.getItem('lancer_workspace_ws1')!)
     const importedItems = workspace.groups[0].items

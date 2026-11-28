@@ -1,5 +1,22 @@
 import type { CountdownItem } from '../types'
 
+/** Date of the next occurrence. Yearly items roll forward from their original date. */
+export function countdownNextDate(item: CountdownItem, now: Date = new Date()): string {
+  if (item.recurring !== 'yearly') return item.date
+  const [, month, day] = item.date.split('-').map(Number)
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  // new Date(year, month, 0) is the last day of `month`; clamps Feb 29 in non-leap years.
+  const lastDayOf = (year: number) => new Date(year, month, 0).getDate()
+  let year = now.getFullYear()
+  let occurrence = new Date(year, month - 1, Math.min(day, lastDayOf(year)))
+  if (occurrence < today) {
+    year += 1
+    occurrence = new Date(year, month - 1, Math.min(day, lastDayOf(year)))
+  }
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${year}-${pad(month)}-${pad(occurrence.getDate())}`
+}
+
 /** Whole local calendar days from today to a YYYY-MM-DD date. */
 export function countdownDays(dateStr: string, now: Date = new Date()): number {
   const target = new Date(`${dateStr}T00:00:00`)
@@ -31,7 +48,7 @@ export function splitExpiredCountdowns(
   const active: CountdownItem[] = []
   const expired: CountdownItem[] = []
   for (const item of items) {
-    if (countdownDays(item.date, now) < 0) expired.push(item)
+    if (countdownDays(countdownNextDate(item, now), now) < 0) expired.push(item)
     else active.push(item)
   }
   return { active, expired }

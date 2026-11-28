@@ -60,7 +60,8 @@ export interface TimezoneConfig {
 export interface CountdownItem {
   id: string
   name: string
-  date: string // YYYY-MM-DD
+  date: string // YYYY-MM-DD; first occurrence for recurring items
+  recurring?: 'yearly'
 }
 
 export interface AppSettings {

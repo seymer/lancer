@@ -45,6 +45,12 @@ export class CountdownModal {
             <input type="date" id="cdDateInput" class="form-input" required aria-describedby="cdDateHint" />
             <small class="form-hint" id="cdDateHint"></small>
           </div>
+          <div class="form-group countdown-recurring-row">
+            <label for="cdRecurring">
+              <input type="checkbox" id="cdRecurring" />
+              <span>${t('countdownRecurring')}</span>
+            </label>
+          </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn" id="cdModalCancel">${t('cancel')}</button>
@@ -100,15 +106,18 @@ export class CountdownModal {
     const title = this.el.querySelector('#cdModalTitle')!
     const nameInput = this.el.querySelector<HTMLInputElement>('#cdNameInput')!
     const dateInput = this.el.querySelector<HTMLInputElement>('#cdDateInput')!
+    const recurringInput = this.el.querySelector<HTMLInputElement>('#cdRecurring')!
 
     if (item) {
       title.textContent = t('countdownEdit')
       nameInput.value = item.name
       dateInput.value = item.date
+      recurringInput.checked = item.recurring === 'yearly'
     } else {
       title.textContent = t('countdownAdd')
       nameInput.value = ''
       dateInput.value = ''
+      recurringInput.checked = false
     }
 
     this.previouslyFocused = document.activeElement as HTMLElement | null
@@ -143,6 +152,7 @@ export class CountdownModal {
   private save(): void {
     const nameInput = this.el.querySelector<HTMLInputElement>('#cdNameInput')!
     const dateInput = this.el.querySelector<HTMLInputElement>('#cdDateInput')!
+    const recurringInput = this.el.querySelector<HTMLInputElement>('#cdRecurring')!
 
     // Match the storage normalizer so a saved item cannot vanish on the next load.
     const name = cleanString(nameInput.value, IMPORT_LIMITS.name) ?? ''
@@ -165,6 +175,7 @@ export class CountdownModal {
       id: this.editingItem?.id || genId('cd'),
       name,
       date,
+      ...(recurringInput.checked ? { recurring: 'yearly' as const } : {}),
     }
 
     this.options.onSave(item)
