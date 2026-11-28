@@ -88,7 +88,7 @@
   "languageAuto": "System",
   "sidebarWidgets": "Sidebar widgets",
   "noteTitle": "Notes",
-  "clearDone": "Clear done",
+  "clearDone": "Clear completed",
   "notePlaceholder": "Quick note... (Enter to save)",
   "toastExported": "Exported",
   "toastImported": "Imported ✓",

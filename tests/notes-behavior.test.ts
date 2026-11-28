@@ -175,6 +175,12 @@ describe('note widget behavior', () => {
     expect(button.getAttribute('title')).toBe('Add')
   })
 
+  it('uses natural English copy for clearing completed notes', () => {
+    widget = new NoteWidget([])
+    widget.mount(document.body)
+    expect(document.querySelector('#clearDoneBtn')?.textContent).toBe('Clear completed')
+  })
+
   it('merges concurrent note writes by id instead of replacing them', async () => {
     const base: NoteItem[] = [{ id: 'base', text: 'Base', done: false, createdAt: 1 }]
     store.set(NOTES_KEY, JSON.stringify(base))
