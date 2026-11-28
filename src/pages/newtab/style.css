@@ -977,12 +977,12 @@ body.quick-links-hidden .main {
   display: none;
 }
 
-/* In edit mode the remove circles protrude 8px above/right of each cell;
-   without this padding the scroll container would clip them. The negative
-   margin cancels the padding so the row's visual size is unchanged. */
+/* Edit mode needs room for the remove badges inside the scroll container.
+   Keep them within the bar's 40px height: protruding above would put them
+   under the fixed topbar, and negative horizontal margins would let the
+   scroll container overlap the action track. */
 .quick-links-editing .quick-links-view {
-  padding: 8px;
-  margin: -8px;
+  padding: 0 8px;
 }
 
 .quick-link-cell {
@@ -994,11 +994,11 @@ body.quick-links-hidden .main {
   border-radius: 8px;
 }
 
-/* Apple-style remove: small circle at top-right corner */
+/* Apple-style remove: small circle at top-right corner, kept inside the bar */
 .quick-link-remove {
   position: absolute;
-  top: -8px;
-  right: -8px;
+  top: 0;
+  right: -4px;
   width: 20px;
   height: 20px;
   padding: 0;
@@ -1090,10 +1090,15 @@ body.quick-links-hidden .main {
 }
 
 .quick-link-add {
+  /* Sticky inside the horizontal scroller so the add control stays visible
+     when the middle track is narrower than the link row. */
+  position: sticky;
+  right: 0;
+  z-index: 3;
   color: var(--text3);
   border-style: dashed;
   cursor: pointer;
-  background: transparent;
+  background: var(--topbar-bg);
 }
 
 .quick-link-add:hover {
@@ -1105,9 +1110,11 @@ body.quick-links-hidden .main {
   grid-column: 3;
   /* Pin to the right edge of the third track; its content width defines
      the track, so the links row (center track) never flows under the menu
-     button. */
+     button. The z-index keeps the Done/menu buttons above any extended
+     hit area from a remove badge in the neighboring track. */
   justify-self: end;
   position: relative;
+  z-index: 4;
   display: flex;
   align-items: center;
 }
@@ -4887,7 +4894,6 @@ html.is-dragging .sidebar-sortable-chosen {
 .cal-note-del,
 .widget-action,
 .note-submit,
-.quick-link-add,
 .group-drag-handle,
 .modal-close,
 .btn-icon,
