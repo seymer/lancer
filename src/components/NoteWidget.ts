@@ -57,7 +57,7 @@ export class NoteWidget {
           placeholder="${escAttr(t('notePlaceholder'))}"
           aria-label="${escAttr(t('noteTitle'))}"
         >
-        <button class="note-submit" id="noteSubmitBtn" type="button"><i class="ri-add-line" aria-hidden="true"></i></button>
+        <button class="note-submit" id="noteSubmitBtn" type="button" aria-label="${escAttr(t('add'))}" title="${escAttr(t('add'))}"><i class="ri-add-line" aria-hidden="true"></i></button>
       </div>
     `
     el.querySelector('#clearDoneBtn')!.addEventListener('click', () => void this.clearDone())

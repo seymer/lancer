@@ -167,6 +167,14 @@ describe('note widget behavior', () => {
     document.removeEventListener('lancer:undo-toast', captureUndo)
   })
 
+  it('labels the icon-only add button', () => {
+    widget = new NoteWidget([])
+    widget.mount(document.body)
+    const button = document.querySelector<HTMLButtonElement>('#noteSubmitBtn')!
+    expect(button.getAttribute('aria-label')).toBe('Add')
+    expect(button.getAttribute('title')).toBe('Add')
+  })
+
   it('merges concurrent note writes by id instead of replacing them', async () => {
     const base: NoteItem[] = [{ id: 'base', text: 'Base', done: false, createdAt: 1 }]
     store.set(NOTES_KEY, JSON.stringify(base))
