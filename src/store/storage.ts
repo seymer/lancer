@@ -1,7 +1,7 @@
-import type { AppData, AppSettings, CalendarNote, ConfirmPolicy, NavGroup, NavItem, NoteItem, OpenLinkIn, QuickLink, QuickLinksMode, ReadLaterGroup, ReadLaterItem, ReadLaterData, SidebarWidgetId, Workspace, WorkspaceData } from '../types'
+import type { AppData, AppSettings, CalendarNote, ConfirmPolicy, CountdownItem, NavGroup, NavItem, NoteItem, OpenLinkIn, QuickLink, QuickLinksMode, ReadLaterGroup, ReadLaterItem, ReadLaterData, SidebarWidgetId, TimezoneConfig, Workspace, WorkspaceData } from '../types'
 import type { LocaleCode } from '../i18n'
 import { detectBrowserLocale } from '../i18n'
-import { ISO_DATE_RE, VALID_CONFIRM_POLICY, VALID_OPEN_LINK, VALID_SEARCH_ENGINES, VALID_WIDGET_IDS, safeIconName } from '../validation'
+import { ISO_DATE_RE, IMPORT_LIMITS, VALID_CONFIRM_POLICY, VALID_OPEN_LINK, VALID_SEARCH_ENGINES, VALID_WIDGET_IDS, cleanString, normalizeFaviconDomain, normalizeNavItemUrl, safeIconName } from '../validation'
 
 const DATA_KEY = 'lancer_data'
 const NOTES_KEY = 'lancer_notes'
@@ -231,8 +231,233 @@ function chromeSet(key: string, value: string): Promise<void> {
   return Promise.resolve()
 }
 
-// ── Cross-device sync opt-in ───────────────────────────────────────
-let syncListenerRegistered = false
+// ── Serialized whole-object writes ─────────────────────────────────
+// A load -> modify -> save cycle can span extension contexts (new tab, side
+// panel, popup). Writes for one key are serialized inside this context, and
+// save functions carry the exact raw value their data came from. If another
+// context changed the stored value meanwhile, the two changes are merged
+// before writing instead of the later save blindly replacing the earlier one.
+
+const STORAGE_ORIGIN = Symbol('lancer.storage.origin')
+interface StorageOrigin { key: string; raw: string | null }
+
+function attachOrigin<T extends object>(value: T, key: string, raw: string): T {
+  Object.defineProperty(value, STORAGE_ORIGIN, {
+    value: { key, raw }, enumerable: false, configurable: true, writable: true,
+  })
+  return value
+}
+
+function readOrigin(value: unknown): StorageOrigin | undefined {
+  if (!value || typeof value !== 'object') return undefined
+  const candidate = (value as Record<PropertyKey, unknown>)[STORAGE_ORIGIN]
+  if (!candidate || typeof candidate !== 'object') return undefined
+  const origin = candidate as Partial<StorageOrigin>
+  return typeof origin.key === 'string' && typeof origin.raw === 'string' ? origin as StorageOrigin : undefined
+}
+
+function tryParse(raw: string | null): unknown {
+  if (raw === null) return undefined
+  try { return JSON.parse(raw) as unknown } catch { return undefined }
+}
+
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (!a || !b || typeof a !== typeof b || typeof a !== 'object') return false
+  const aArray = Array.isArray(a)
+  if (aArray !== Array.isArray(b)) return false
+  if (aArray && Array.isArray(b)) {
+    if (a.length !== b.length) return false
+    return a.every((item, i) => deepEqual(item, b[i]))
+  }
+  const aKeys = Object.keys(a as object)
+  const bKeys = Object.keys(b as object)
+  if (aKeys.length !== bKeys.length) return false
+  return aKeys.every(key => Object.prototype.hasOwnProperty.call(b, key)
+    && deepEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]))
+}
+
+function recordKey(value: unknown): string | null {
+  return isRecord(value) && typeof value.id === 'string' ? value.id : null
+}
+
+/** Three-way merge. Conflicting non-record values prefer the local (ours) change. */
+function mergeValues(base: unknown, ours: unknown, theirs: unknown): unknown {
+  if (deepEqual(ours, base)) return theirs
+  if (deepEqual(theirs, base)) return ours
+  if (Array.isArray(base) && Array.isArray(ours) && Array.isArray(theirs)) {
+    const baseById = new Map<string, unknown>()
+    const oursById = new Map<string, unknown>()
+    const theirsById = new Map<string, unknown>()
+    for (const item of base) { const id = recordKey(item); if (id) baseById.set(id, item) }
+    for (const item of ours) { const id = recordKey(item); if (id) oursById.set(id, item) }
+    for (const item of theirs) { const id = recordKey(item); if (id) theirsById.set(id, item) }
+    if (!baseById.size && !oursById.size && !theirsById.size) return ours
+    const result: unknown[] = []
+    for (const item of ours) {
+      const id = recordKey(item)
+      if (!id) { result.push(item); continue }
+      const remote = theirsById.get(id)
+      if (!remote) {
+        // Added locally, or deleted remotely.
+        if (!baseById.has(id)) result.push(item)
+        continue
+      }
+      result.push(mergeValues(baseById.get(id), item, remote))
+    }
+    for (const item of theirs) {
+      const id = recordKey(item)
+      if (id && !baseById.has(id) && !oursById.has(id)) result.push(item)
+    }
+    return result
+  }
+  if (isRecord(base) && isRecord(ours) && isRecord(theirs)) {
+    const result: Record<string, unknown> = { ...theirs }
+    for (const key of Object.keys(ours)) {
+      result[key] = Object.prototype.hasOwnProperty.call(theirs, key)
+        ? mergeValues(base[key], ours[key], theirs[key])
+        : ours[key]
+    }
+    return result
+  }
+  return ours
+}
+
+/** Keep the caller's object in sync with what was finally persisted. */
+function applyMerged(target: object, merged: unknown): void {
+  if (!merged || typeof merged !== 'object') return
+  if (Array.isArray(target) && Array.isArray(merged)) {
+    target.length = 0
+    target.push(...merged)
+    return
+  }
+  if (Array.isArray(target) || Array.isArray(merged)) return
+  for (const [key, value] of Object.entries(merged as Record<string, unknown>)) {
+    const current = (target as Record<string, unknown>)[key]
+    if (current && merged && typeof current === 'object' && typeof value === 'object'
+      && !Array.isArray(current) && !Array.isArray(value)) {
+      applyMerged(current, value)
+    } else {
+      (target as Record<string, unknown>)[key] = value
+    }
+  }
+}
+
+const writeQueues = new Map<string, Promise<void>>()
+
+/** Serialize async work per storage key inside this module instance. */
+function withStorageWrite<T>(key: string, task: () => Promise<T>): Promise<T> {
+  const previous = writeQueues.get(key) ?? Promise.resolve()
+  const next = previous.then(task, task)
+  const settled = next.then(() => undefined, () => undefined)
+  writeQueues.set(key, settled)
+  void settled.then(() => { if (writeQueues.get(key) === settled) writeQueues.delete(key) })
+  return next
+}
+
+/** Recent values written by this module, used to recognize local onChanged events. */
+const selfWrites = new Map<string, string[]>()
+function recordSelfWrite(key: string, value: string): void {
+  const values = selfWrites.get(key) ?? []
+  values.push(value)
+  if (values.length > 12) values.shift()
+  selfWrites.set(key, values)
+}
+function isSelfWrite(key: string, value: string | null): boolean {
+  if (value === null) return false
+  const values = selfWrites.get(key)
+  if (!values) return false
+  const index = values.indexOf(value)
+  if (index === -1) return false
+  values.splice(index, 1)
+  return true
+}
+
+/** Write a JSON value while guarding against lost updates from other contexts. */
+function writeJson(key: string, value: object): Promise<void> {
+  return withStorageWrite(key, async () => {
+    const origin = readOrigin(value)
+    let payload = JSON.stringify(value)
+    const before = await chromeGet(key)
+    if (origin && origin.key === key && before && before !== origin.raw) {
+      const base = tryParse(origin.raw)
+      const remote = tryParse(before)
+      if (base !== undefined && remote !== undefined) {
+        payload = JSON.stringify(mergeValues(base, value, remote))
+      }
+    }
+    recordSelfWrite(key, payload)
+    await chromeSet(key, payload)
+
+    // Another context may have written between our read and our set. Re-merge
+    // with what is actually stored so neither side's update is discarded.
+    const after = await chromeGet(key)
+    if (after && after !== payload) {
+      const remote = tryParse(after)
+      const mine = tryParse(payload)
+      const base = origin && origin.key === key ? tryParse(origin.raw) : mine
+      if (remote !== undefined && mine !== undefined && base !== undefined) {
+        payload = JSON.stringify(mergeValues(base, mine, remote))
+        recordSelfWrite(key, payload)
+        await chromeSet(key, payload)
+      }
+    }
+    const persisted = tryParse(payload)
+    applyMerged(value, persisted)
+    attachOrigin(value, key, payload)
+  })
+}
+
+// ── Cross-context change subscription ──────────────────────────────
+
+type StorageListener = (key: string, self: boolean) => void
+const storageListeners = new Set<StorageListener>()
+let listenerChrome: unknown = null
+
+/** One shared onChanged listener per chrome object; re-registers after reloads. */
+function ensureStorageListener(): void {
+  if (typeof chrome === 'undefined' || !chrome.storage?.onChanged || listenerChrome === chrome) return
+  listenerChrome = chrome
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== 'local') return
+    for (const [key, change] of Object.entries(changes)) {
+      const raw = typeof (change as { newValue?: unknown })?.newValue === 'string'
+        ? (change as { newValue: string }).newValue
+        : null
+      const self = isSelfWrite(key, raw)
+      if (key === DATA_KEY && !self) {
+        // Settings (including sync opt-in) changed elsewhere: drop cloud caches
+        // immediately instead of waiting for the next async read.
+        rlSyncCache = null
+        calSyncCache = null
+      }
+      for (const listener of storageListeners) listener(key, self)
+    }
+  })
+}
+
+/**
+ * Subscribe to `lancer_data` changes made in other extension contexts.
+ * Writes made through this module are not reported, avoiding feedback loops.
+ */
+export function subscribeDataStorage(callback: () => void): () => void {
+  ensureStorageListener()
+  const listener: StorageListener = (key, self) => {
+    if (key === DATA_KEY && !self) callback()
+  }
+  storageListeners.add(listener)
+  return () => { storageListeners.delete(listener) }
+}
+
+/** Subscribe to quick-link data/mode changes from other contexts. */
+export function subscribeQuickLinksStorage(callback: () => void): () => void {
+  ensureStorageListener()
+  const listener: StorageListener = (key, self) => {
+    if (!self && (key === QUICK_LINKS_KEY || key === QUICK_LINKS_MODE_KEY || key === QUICK_LINKS_EDIT_KEY)) callback()
+  }
+  storageListeners.add(listener)
+  return () => { storageListeners.delete(listener) }
+}
 
 function readSyncEnabled(raw: string | null): boolean {
   if (!raw) return false
@@ -248,20 +473,7 @@ function readSyncEnabled(raw: string | null): boolean {
  * Turning it off keeps any cloud copy intact; turning it on re-merges it.
  */
 export async function getSyncEnabled(): Promise<boolean> {
-  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged && !syncListenerRegistered) {
-    syncListenerRegistered = true
-    chrome.storage.onChanged.addListener((changes, areaName) => {
-      if (areaName !== 'local' || !changes[DATA_KEY]) return
-      const change = changes[DATA_KEY] as { oldValue?: unknown; newValue?: unknown }
-      const before = readSyncEnabled(typeof change.oldValue === 'string' ? change.oldValue : null)
-      const after = readSyncEnabled(typeof change.newValue === 'string' ? change.newValue : null)
-      if (before !== after) {
-        // Drop cached cloud records so the next read re-fetches with the new setting.
-        rlSyncCache = null
-        calSyncCache = null
-      }
-    })
-  }
+  ensureStorageListener()
   return readSyncEnabled(await chromeGet(DATA_KEY))
 }
 
@@ -296,43 +508,99 @@ function isNavItem(value: unknown): value is NavItem {
     && typeof icon.color === 'string'
 }
 
+export function normalizeNavItems(value: unknown): NavItem[] {
+  if (!Array.isArray(value)) return []
+  return value.slice(0, IMPORT_LIMITS.groupItems).filter(isNavItem).map(item => ({
+    ...item,
+    id: item.id.slice(0, IMPORT_LIMITS.id),
+    name: item.name.slice(0, IMPORT_LIMITS.name),
+    url: normalizeNavItemUrl(item.url),
+    desc: item.desc.slice(0, IMPORT_LIMITS.text),
+    faviconSource: item.faviconSource,
+    faviconDomain: normalizeFaviconDomain(item.faviconDomain),
+  }))
+}
+
 function normalizeGroups(value: unknown): NavGroup[] {
   if (!Array.isArray(value)) return []
-  return value.flatMap((candidate, index) => {
+  return value.slice(0, IMPORT_LIMITS.groups).flatMap((candidate, index) => {
     if (!isRecord(candidate) || typeof candidate.id !== 'string' || typeof candidate.name !== 'string') return []
     return [{
-      id: candidate.id,
-      name: candidate.name,
+      id: candidate.id.slice(0, IMPORT_LIMITS.id),
+      name: candidate.name.slice(0, IMPORT_LIMITS.name),
       collapsed: typeof candidate.collapsed === 'boolean' ? candidate.collapsed : false,
       order: typeof candidate.order === 'number' && Number.isFinite(candidate.order) ? candidate.order : index,
-      items: Array.isArray(candidate.items) ? candidate.items.filter(isNavItem) : [],
+      items: Array.isArray(candidate.items) ? normalizeNavItems(candidate.items) : [],
     }]
   })
 }
 
-function normalizeSettings(value: unknown): AppSettings {
+/** Validate an IANA timezone before it reaches Intl / rendering code. */
+export function normalizeTimeZone(value: unknown): string | null {
+  const timezone = cleanString(value, IMPORT_LIMITS.timezone)
+  if (!timezone) return null
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: timezone })
+    return timezone
+  } catch {
+    return null
+  }
+}
+
+/** Validate a `YYYY-MM-DD` calendar date without JS's day-overflow coercion. */
+export function normalizeIsoDate(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const date = value.trim()
+  if (!ISO_DATE_RE.test(date)) return null
+  const parsed = new Date(`${date}T00:00:00.000Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date : null
+}
+
+export function normalizeWorldClocks(
+  value: unknown,
+  fallback: TimezoneConfig[] = DEFAULT_SETTINGS.worldClocks,
+): TimezoneConfig[] {
+  if (!Array.isArray(value)) return fallback.map(city => ({ ...city }))
+  const clocks: TimezoneConfig[] = []
+  for (const city of value.slice(0, IMPORT_LIMITS.worldClocks)) {
+    if (!isRecord(city)) continue
+    const timezone = normalizeTimeZone(city.timezone)
+    const id = cleanString(city.id, IMPORT_LIMITS.id)
+    const label = cleanString(city.label, IMPORT_LIMITS.label)
+    if (!timezone || !id || !label) continue
+    clocks.push({ id, label, timezone })
+  }
+  return clocks
+}
+
+export function normalizeCountdowns(
+  value: unknown,
+  fallback: CountdownItem[] = DEFAULT_SETTINGS.countdowns,
+): CountdownItem[] {
+  if (!Array.isArray(value)) return fallback.map(item => ({ ...item }))
+  const countdowns: CountdownItem[] = []
+  for (const item of value.slice(0, IMPORT_LIMITS.countdowns)) {
+    if (!isRecord(item)) continue
+    const date = normalizeIsoDate(item.date)
+    const id = cleanString(item.id, IMPORT_LIMITS.id)
+    const name = cleanString(item.name, IMPORT_LIMITS.name)
+    if (!date || !id || !name) continue
+    countdowns.push({ id, name, date })
+  }
+  return countdowns
+}
+
+export function normalizeSettings(
+  value: unknown,
+  fallback: AppSettings = DEFAULT_SETTINGS as AppSettings,
+): AppSettings {
   const raw = isRecord(value) ? value : {}
-  const defaults = DEFAULT_SETTINGS as AppSettings
+  const defaults = fallback
   const validWidgetIds = (items: unknown): SidebarWidgetId[] => Array.isArray(items)
-    ? items.filter((id): id is SidebarWidgetId => VALID_WIDGET_IDS.includes(id as SidebarWidgetId))
+    ? items.slice(0, VALID_WIDGET_IDS.length).filter((id): id is SidebarWidgetId => VALID_WIDGET_IDS.includes(id as SidebarWidgetId))
     : defaults.sidebarOrder
-  const worldClocks = Array.isArray(raw.worldClocks)
-    ? raw.worldClocks.filter((city): city is AppSettings['worldClocks'][number] => {
-      if (!isRecord(city) || typeof city.id !== 'string' || typeof city.label !== 'string' || typeof city.timezone !== 'string') return false
-      try {
-        new Intl.DateTimeFormat('en', { timeZone: city.timezone })
-        return true
-      } catch {
-        return false
-      }
-    })
-    : defaults.worldClocks
-  const countdowns = Array.isArray(raw.countdowns)
-    ? raw.countdowns.filter((item): item is AppSettings['countdowns'][number] => isRecord(item)
-      && typeof item.id === 'string' && typeof item.name === 'string'
-      && typeof item.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date)
-      && Number.isFinite(Date.parse(`${item.date}T00:00:00`)))
-    : defaults.countdowns
+  const worldClocks = normalizeWorldClocks(raw.worldClocks, defaults.worldClocks)
+  const countdowns = normalizeCountdowns(raw.countdowns, defaults.countdowns)
 
   return {
     ...defaults,
@@ -360,12 +628,26 @@ function normalizeSettings(value: unknown): AppSettings {
   }
 }
 
-function normalizeNotes(value: unknown): NoteItem[] {
+/** Shared normalizer for settings from storage and from imported backups. */
+export function normalizeAppSettings(
+  value: unknown,
+  fallback: AppSettings = DEFAULT_SETTINGS as AppSettings,
+): AppSettings {
+  return normalizeSettings(value, fallback)
+}
+
+export function normalizeNavGroups(value: unknown): NavGroup[] {
+  return normalizeGroups(value)
+}
+
+export function normalizeNotes(value: unknown): NoteItem[] {
   if (!Array.isArray(value)) return []
-  return value.filter((item): item is NoteItem => isRecord(item)
-    && typeof item.id === 'string' && typeof item.text === 'string'
-    && typeof item.done === 'boolean'
-    && typeof item.createdAt === 'number' && Number.isFinite(item.createdAt))
+  return value.slice(0, IMPORT_LIMITS.notes)
+    .filter((item): item is NoteItem => isRecord(item)
+      && typeof item.id === 'string' && typeof item.text === 'string'
+      && typeof item.done === 'boolean'
+      && typeof item.createdAt === 'number' && Number.isFinite(item.createdAt))
+    .map(item => ({ ...item, id: item.id.slice(0, IMPORT_LIMITS.id), text: item.text.slice(0, IMPORT_LIMITS.text) }))
 }
 
 function normalizeWorkspaces(value: unknown): Workspace[] {
@@ -376,47 +658,65 @@ function normalizeWorkspaces(value: unknown): Workspace[] {
     && (item.icon === undefined || typeof item.icon === 'string'))
 }
 
-function normalizeQuickLinks(value: unknown): QuickLink[] | null {
+export function normalizeQuickLinks(value: unknown): QuickLink[] | null {
   if (!Array.isArray(value)) return null
-  return value.filter((item): item is QuickLink => isRecord(item)
-    && typeof item.id === 'string' && typeof item.name === 'string'
-    && typeof item.url === 'string' && typeof item.icon === 'string'
-    && (item.favorite === undefined || typeof item.favorite === 'boolean'))
-    .map(item => ({ ...item, icon: safeIconName(item.icon) }))
+  return value.slice(0, IMPORT_LIMITS.quickLinks)
+    .filter((item): item is QuickLink => isRecord(item)
+      && typeof item.id === 'string' && typeof item.name === 'string'
+      && typeof item.url === 'string' && typeof item.icon === 'string'
+      && (item.favorite === undefined || typeof item.favorite === 'boolean'))
+    .map(item => ({
+      ...item,
+      id: item.id.slice(0, IMPORT_LIMITS.id),
+      name: item.name.slice(0, IMPORT_LIMITS.name),
+      url: normalizeNavItemUrl(item.url),
+      icon: safeIconName(item.icon),
+    }))
+}
+
+/** Persist a default record so every caller shares the same merge baseline. */
+async function seedDefaultData(): Promise<AppData> {
+  const data = getDefaultData(detectBrowserLocale())
+  const raw = JSON.stringify(data)
+  await withStorageWrite(DATA_KEY, async () => {
+    recordSelfWrite(DATA_KEY, raw)
+    await chromeSet(DATA_KEY, raw)
+  })
+  return attachOrigin(data, DATA_KEY, raw)
 }
 
 export async function loadData(): Promise<AppData> {
   const raw = await chromeGet(DATA_KEY)
-  if (!raw) return getDefaultData(detectBrowserLocale())
+  if (!raw) return seedDefaultData()
   try {
     const parsed: unknown = JSON.parse(raw)
-    if (!isRecord(parsed)) return getDefaultData(detectBrowserLocale())
-    return {
+    if (!isRecord(parsed)) return seedDefaultData()
+    return attachOrigin({
       version: typeof parsed.version === 'string' ? parsed.version : DATA_SCHEMA_VERSION,
-      groups: normalizeGroups(parsed.groups),
+      groups: normalizeGroups(parsed.groups).slice(0, IMPORT_LIMITS.groups),
       settings: normalizeSettings(parsed.settings),
-    }
+    }, DATA_KEY, raw)
   } catch {
-    return getDefaultData(detectBrowserLocale())
+    return seedDefaultData()
   }
 }
 
 export async function saveData(data: AppData): Promise<void> {
-  await chromeSet(DATA_KEY, JSON.stringify(data))
+  await writeJson(DATA_KEY, data)
 }
 
 export async function loadNotes(): Promise<NoteItem[]> {
   const raw = await chromeGet(NOTES_KEY)
   if (!raw) return []
   try {
-    return normalizeNotes(JSON.parse(raw))
+    return attachOrigin(normalizeNotes(JSON.parse(raw)), NOTES_KEY, raw)
   } catch {
     return []
   }
 }
 
 export async function saveNotes(notes: NoteItem[]): Promise<void> {
-  await chromeSet(NOTES_KEY, JSON.stringify(notes))
+  await writeJson(NOTES_KEY, notes)
 }
 
 /** Subscribe to note changes made in other pages (e.g. newtab <-> side panel). */
@@ -442,14 +742,14 @@ const DEFAULT_QUICK_LINKS: QuickLink[] = [
 
 export async function getQuickLinks(): Promise<QuickLink[]> {
   const raw = await chromeGet(QUICK_LINKS_KEY)
-  if (!raw) return DEFAULT_QUICK_LINKS
+  if (!raw) return DEFAULT_QUICK_LINKS.map(link => ({ ...link }))
   try {
-    return normalizeQuickLinks(JSON.parse(raw)) ?? DEFAULT_QUICK_LINKS
-  } catch { return DEFAULT_QUICK_LINKS }
+    return attachOrigin(normalizeQuickLinks(JSON.parse(raw)) ?? DEFAULT_QUICK_LINKS.map(link => ({ ...link })), QUICK_LINKS_KEY, raw)
+  } catch { return DEFAULT_QUICK_LINKS.map(link => ({ ...link })) }
 }
 
 export async function saveQuickLinks(links: QuickLink[]): Promise<void> {
-  await chromeSet(QUICK_LINKS_KEY, JSON.stringify(links))
+  await writeJson(QUICK_LINKS_KEY, links)
 }
 
 export async function getQuickLinksMode(): Promise<QuickLinksMode> {
@@ -616,6 +916,41 @@ async function pushRlRecords(data: ReadLaterData, cache: Map<string, ReadLaterSy
   }
 }
 
+/** Shared normalizer for locally stored and imported Read Later collections. */
+export function normalizeReadLaterData(value: unknown): ReadLaterData {
+  if (!value || typeof value !== 'object') return { ungrouped: [], groups: [] }
+  const parsed = value as Partial<ReadLaterData>
+  const ungrouped = Array.isArray(parsed.ungrouped)
+    ? parsed.ungrouped.slice(0, IMPORT_LIMITS.readLaterItems)
+      .filter((x): x is ReadLaterItem => !!x && typeof x.id === 'string' && typeof x.url === 'string' && typeof x.title === 'string')
+      .map(x => ({
+        id: x.id.slice(0, IMPORT_LIMITS.id),
+        url: x.url.slice(0, IMPORT_LIMITS.url),
+        title: x.title.slice(0, IMPORT_LIMITS.title),
+        addedAt: typeof x.addedAt === 'number' && Number.isFinite(x.addedAt) ? x.addedAt : 0,
+      }))
+    : []
+  const groups = Array.isArray(parsed.groups)
+    ? parsed.groups.slice(0, IMPORT_LIMITS.readLaterGroups)
+      .filter(g => !!g && typeof g.id === 'string' && Array.isArray(g.items))
+      .map(g => ({
+        id: g.id.slice(0, IMPORT_LIMITS.id),
+        ...(typeof g.name === 'string' ? { name: g.name.slice(0, IMPORT_LIMITS.name) } : {}),
+        addedAt: typeof g.addedAt === 'number' && Number.isFinite(g.addedAt) ? g.addedAt : 0,
+        items: g.items.slice(0, IMPORT_LIMITS.readLaterItems).filter((it: unknown) => !!it
+          && typeof (it as { id?: unknown }).id === 'string'
+          && typeof (it as { url?: unknown }).url === 'string'
+          && typeof (it as { title?: unknown }).title === 'string')
+          .map((it: { id: string; url: string; title: string }) => ({
+            id: it.id.slice(0, IMPORT_LIMITS.id),
+            url: it.url.slice(0, IMPORT_LIMITS.url),
+            title: it.title.slice(0, IMPORT_LIMITS.title),
+          })),
+      }))
+    : []
+  return { ungrouped, groups }
+}
+
 function parseLocalReadLater(raw: string | null): ReadLaterData {
   if (!raw) return { ...DEFAULT_READ_LATER, ungrouped: [], groups: [] }
   try {
@@ -651,24 +986,26 @@ export async function getReadLaterData(): Promise<ReadLaterData> {
     await pushRlRecords(data, cache)
   }
   if (JSON.stringify(data) !== JSON.stringify(localData)) {
-    await chromeSet(READ_LATER_KEY, JSON.stringify(data))
+    await writeJson(READ_LATER_KEY, data)
   }
-  return data
+  return attachOrigin(data, READ_LATER_KEY, JSON.stringify(data))
 }
 
 export async function saveReadLaterData(data: ReadLaterData): Promise<void> {
   const cache = await ensureRlSyncCache()
   await pushRlRecords(data, cache)
-  await chromeSet(READ_LATER_KEY, JSON.stringify(data))
+  await writeJson(READ_LATER_KEY, data)
 }
 
 /** Subscribe to read-later changes from local pages and from storage.sync. Returns unsubscribe function. */
 export function subscribeReadLaterStorage(callback: () => void): () => void {
+  ensureStorageListener()
   if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) return () => { }
 
   const onLocal = (changes: Record<string, unknown>, areaName: string) => {
     if (areaName !== 'local') return
-    if (changes[DATA_KEY]) rlSyncCache = null // settings may have toggled sync
+    // Cloud cache invalidation for remote `lancer_data` writes is handled by
+    // the shared listener; local writes must not invalidate it.
     if (changes[READ_LATER_KEY] || changes[DATA_KEY]) callback()
   }
 
@@ -699,7 +1036,7 @@ export function subscribeReadLaterStorage(callback: () => void): () => void {
     })
     const merged = rlDataFromRecords(rlMerge(localRecords, [...cache.values()]))
     if (JSON.stringify(merged) !== JSON.stringify(localData)) {
-      await chromeSet(READ_LATER_KEY, JSON.stringify(merged))
+      await writeJson(READ_LATER_KEY, merged)
       // The local onChanged listener above notifies the UI.
     }
   }
@@ -809,26 +1146,33 @@ async function pushCalRecords(notes: CalendarNote[], cache: Map<string, Calendar
   }
 }
 
-function parseLocalCalendarNotes(raw: string | null): CalendarNote[] {
-  if (!raw) return []
-  try {
-    const parsed = JSON.parse(raw) as CalendarNote[]
-    return Array.isArray(parsed)
-      ? parsed
-        .filter(n => n && typeof n.id === 'string' && typeof n.date === 'string' && ISO_DATE_RE.test(n.date) && typeof n.text === 'string')
-        .map(n => ({
-          ...n,
-          remindDays: Array.isArray(n.remindDays)
-            ? n.remindDays.filter(d => Number.isInteger(d) && d >= 0 && d <= 365).slice(0, 8)
-            : undefined,
-          recurring: n.recurring === 'weekly' || n.recurring === 'monthly' || n.recurring === 'yearly'
-            ? n.recurring
-            : undefined,
-        }))
-      : []
-  } catch {
-    return []
+/** Shared normalizer for locally stored and imported calendar notes. */
+export function normalizeCalendarNotes(value: unknown): CalendarNote[] {
+  if (!Array.isArray(value)) return []
+  const notes: CalendarNote[] = []
+  for (const raw of value.slice(0, IMPORT_LIMITS.calendarNotes)) {
+    if (!isRecord(raw)) continue
+    const date = normalizeIsoDate(raw.date)
+    if (!date || typeof raw.id !== 'string' || typeof raw.text !== 'string') continue
+    notes.push({
+      ...raw,
+      id: raw.id.slice(0, IMPORT_LIMITS.id),
+      date,
+      text: raw.text.slice(0, IMPORT_LIMITS.calendarText),
+      createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
+      remindDays: Array.isArray(raw.remindDays)
+        ? raw.remindDays.filter(d => Number.isInteger(d) && d >= 0 && d <= 365).slice(0, 8)
+        : undefined,
+      recurring: raw.recurring === 'weekly' || raw.recurring === 'monthly' || raw.recurring === 'yearly'
+        ? raw.recurring
+        : undefined,
+    } as CalendarNote)
   }
+  return notes
+}
+
+function parseLocalCalendarNotes(raw: string | null): CalendarNote[] {
+  return normalizeCalendarNotes(raw ? tryParse(raw) : [])
 }
 
 export async function getCalendarNotes(): Promise<CalendarNote[]> {
@@ -841,8 +1185,8 @@ export async function getCalendarNotes(): Promise<CalendarNote[]> {
   })
   const data = calNotesFromRecords(calMerge(localRecords, [...cache.values()]))
   if (firstLoad && data.length > 0 && await hasSync()) await pushCalRecords(data, cache)
-  if (JSON.stringify(data) !== JSON.stringify(local)) await chromeSet(CALENDAR_NOTES_KEY, JSON.stringify(data))
-  return data
+  if (JSON.stringify(data) !== JSON.stringify(local)) await writeJson(CALENDAR_NOTES_KEY, data)
+  return attachOrigin(data, CALENDAR_NOTES_KEY, JSON.stringify(data))
 }
 
 export function requestReminderReschedule(): void {
@@ -855,7 +1199,7 @@ export async function saveCalendarNotes(notes: CalendarNote[]): Promise<void> {
   const cache = await ensureCalSyncCache()
   const sorted = [...notes].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
   await pushCalRecords(sorted, cache)
-  await chromeSet(CALENDAR_NOTES_KEY, JSON.stringify(sorted))
+  await writeJson(CALENDAR_NOTES_KEY, sorted)
   requestReminderReschedule()
 }
 
@@ -884,21 +1228,22 @@ export async function getSeenReminders(): Promise<string[]> {
   if (!raw) return []
   try {
     const parsed = JSON.parse(raw) as unknown
-    return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string') : []
+    return attachOrigin(Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string') : [], CAL_BADGE_SEEN_KEY, raw)
   } catch {
     return []
   }
 }
 
 export async function saveSeenReminders(keys: string[]): Promise<void> {
-  await chromeSet(CAL_BADGE_SEEN_KEY, JSON.stringify(keys))
+  await writeJson(CAL_BADGE_SEEN_KEY, keys)
 }
 
 export function subscribeCalendarNotes(callback: () => void): () => void {
+  ensureStorageListener()
   if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) return () => { }
   const onLocal = (changes: Record<string, unknown>, areaName: string) => {
     if (areaName !== 'local') return
-    if (changes[DATA_KEY]) calSyncCache = null // settings may have toggled sync
+    // Remote `lancer_data` changes invalidate the cloud cache in the shared listener.
     if (changes[CALENDAR_NOTES_KEY] || changes[DATA_KEY]) callback()
   }
   const onSync = async (changes: Record<string, { newValue?: unknown }>, areaName: string) => {
@@ -927,7 +1272,7 @@ export function subscribeCalendarNotes(callback: () => void): () => void {
     })
     const merged = calNotesFromRecords(calMerge(localRecords, [...cache.values()]))
     if (JSON.stringify(merged) !== JSON.stringify(local)) {
-      await chromeSet(CALENDAR_NOTES_KEY, JSON.stringify(merged))
+      await writeJson(CALENDAR_NOTES_KEY, merged)
       requestReminderReschedule()
     }
   }
@@ -945,14 +1290,14 @@ export async function getWorkspaces(): Promise<Workspace[]> {
   const raw = await chromeGet(WORKSPACES_KEY)
   if (!raw) return []
   try {
-    return normalizeWorkspaces(JSON.parse(raw))
+    return attachOrigin(normalizeWorkspaces(JSON.parse(raw)), WORKSPACES_KEY, raw)
   } catch {
     return []
   }
 }
 
 export async function saveWorkspaces(workspaces: Workspace[]): Promise<void> {
-  await chromeSet(WORKSPACES_KEY, JSON.stringify(workspaces))
+  await writeJson(WORKSPACES_KEY, workspaces)
 }
 
 export async function getCurrentWorkspaceId(): Promise<string | null> {
@@ -964,18 +1309,19 @@ export async function setCurrentWorkspaceId(id: string): Promise<void> {
 }
 
 export async function loadWorkspaceData(workspaceId: string): Promise<WorkspaceData> {
-  const raw = await chromeGet(WORKSPACE_DATA_PREFIX + workspaceId)
+  const key = WORKSPACE_DATA_PREFIX + workspaceId
+  const raw = await chromeGet(key)
   if (!raw) return { groups: [] }
   try {
     const parsed: unknown = JSON.parse(raw)
-    return { groups: isRecord(parsed) ? normalizeGroups(parsed.groups) : [] }
+    return attachOrigin({ groups: isRecord(parsed) ? normalizeGroups(parsed.groups).slice(0, IMPORT_LIMITS.groups) : [] }, key, raw)
   } catch {
     return { groups: [] }
   }
 }
 
 export async function saveWorkspaceData(workspaceId: string, data: WorkspaceData): Promise<void> {
-  await chromeSet(WORKSPACE_DATA_PREFIX + workspaceId, JSON.stringify(data))
+  await writeJson(WORKSPACE_DATA_PREFIX + workspaceId, data)
 }
 
 export async function deleteWorkspaceData(workspaceId: string): Promise<void> {

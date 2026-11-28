@@ -1,6 +1,8 @@
 import { t } from '../i18n'
 import { genId } from '../store/storage'
 import type { CountdownItem } from '../types'
+import { escAttr } from '../utils/escHtml'
+import { focusDialog, handleDialogKeydown, restoreFocus } from './dialogA11y'
 
 export interface CountdownModalOptions {
   onSave: (item: CountdownItem) => void
@@ -24,21 +26,21 @@ export class CountdownModal {
     overlay.className = 'modal-overlay'
 
     overlay.innerHTML = `
-      <div class="modal-box countdown-modal-box" style="width: 480px;">
+      <div class="modal-box countdown-modal-box" role="dialog" aria-modal="true" aria-labelledby="cdModalTitle" style="width: 480px;">
         <div class="modal-header">
           <h3 id="cdModalTitle">${t('countdownAdd')}</h3>
-          <button type="button" class="modal-close" id="cdModalClose">
-            <i class="ri-close-line"></i>
+          <button type="button" class="modal-close" id="cdModalClose" aria-label="${escAttr(t('close'))}">
+            <i class="ri-close-line" aria-hidden="true"></i>
           </button>
         </div>
         <div class="modal-body">
           <div class="form-group">
-            <label>${t('countdownName')}</label>
-            <input type="text" id="cdNameInput" class="form-input" placeholder="${t('countdownNamePlaceholder')}" required />
+            <label for="cdNameInput">${t('countdownName')}</label>
+            <input type="text" id="cdNameInput" class="form-input" placeholder="${t('countdownNamePlaceholder')}" aria-describedby="cdNameHint" required />
             <small class="form-hint" id="cdNameHint"></small>
           </div>
           <div class="form-group">
-            <label>${t('countdownDate')}</label>
+            <label for="cdDateInput">${t('countdownDate')}</label>
             <input type="date" id="cdDateInput" class="form-input" required />
           </div>
         </div>
@@ -94,26 +96,21 @@ export class CountdownModal {
 
     this.previouslyFocused = document.activeElement as HTMLElement | null
     this.el.classList.add('visible')
-    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown)
-    this.onKeyDown = (e: KeyboardEvent) => {
-      if (!this.el.classList.contains('visible')) return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        this.close()
-      }
-    }
-    document.addEventListener('keydown', this.onKeyDown)
-    setTimeout(() => nameInput.focus(), 100)
+    const dialog = this.el.querySelector<HTMLElement>('[role="dialog"]')!
+    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown, true)
+    this.onKeyDown = (e: KeyboardEvent) => handleDialogKeydown(e, dialog, () => this.close())
+    document.addEventListener('keydown', this.onKeyDown, true)
+    focusDialog(dialog, nameInput)
   }
 
   close(): void {
     this.el.classList.remove('visible')
     this.editingItem = null
     if (this.onKeyDown) {
-      document.removeEventListener('keydown', this.onKeyDown)
+      document.removeEventListener('keydown', this.onKeyDown, true)
       this.onKeyDown = null
     }
-    this.previouslyFocused?.focus()
+    restoreFocus(this.previouslyFocused)
     this.previouslyFocused = null
   }
 

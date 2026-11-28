@@ -1,5 +1,6 @@
 import { t } from '../i18n'
 import { shouldConfirm } from '../utils/confirmPolicy'
+import { focusDialog, handleDialogKeydown, restoreFocus } from './dialogA11y'
 
 export interface ConfirmOptions {
   title?: string
@@ -58,23 +59,22 @@ export class ConfirmModal {
     this.previouslyFocused = document.activeElement as HTMLElement | null
     this.el.classList.add('visible')
 
-    // Focus the safe default (Cancel); Escape cancels.
-    this.onKeyDown = (e: KeyboardEvent) => {
-      if (!this.el.classList.contains('visible')) return
-      if (e.key === 'Escape') { e.preventDefault(); this.close(false) }
-    }
-    document.addEventListener('keydown', this.onKeyDown)
-    requestAnimationFrame(() => this.el.querySelector<HTMLButtonElement>('#confirmCancelBtn')?.focus())
+    // Focus the safe default (Cancel); Escape cancels only for the topmost dialog.
+    const dialog = this.el.querySelector<HTMLElement>('[role="dialog"]')!
+    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown, true)
+    this.onKeyDown = (e: KeyboardEvent) => handleDialogKeydown(e, dialog, () => this.close(false))
+    document.addEventListener('keydown', this.onKeyDown, true)
+    focusDialog(dialog, this.el.querySelector<HTMLButtonElement>('#confirmCancelBtn'))
     return new Promise(resolve => { this.resolve = resolve })
   }
 
   private close(ok: boolean): void {
     this.el.classList.remove('visible')
     if (this.onKeyDown) {
-      document.removeEventListener('keydown', this.onKeyDown)
+      document.removeEventListener('keydown', this.onKeyDown, true)
       this.onKeyDown = null
     }
-    this.previouslyFocused?.focus()
+    restoreFocus(this.previouslyFocused)
     this.previouslyFocused = null
     this.resolve?.(ok)
     this.resolve = null

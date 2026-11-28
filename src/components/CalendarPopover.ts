@@ -4,6 +4,7 @@ import type { HolidayLocale } from '../data/holidays'
 import type { CalendarNote } from '../types'
 import { genId, getCalendarNotes, saveCalendarNotes, subscribeCalendarNotes } from '../store/storage'
 import { escHtml, escAttr } from '../utils/escHtml'
+import { getTopmostDialog } from './dialogA11y'
 import { upcomingNotes } from '../utils/reminders'
 import { showUndoToast } from '../utils/toast'
 
@@ -67,6 +68,7 @@ export class CalendarPopover {
   }
 
   private render(): void {
+    const focusKey = this.captureFocusKey()
     const year = this.viewDate.getFullYear()
     const month = this.viewDate.getMonth()
     const today = new Date()
@@ -106,9 +108,15 @@ export class CalendarPopover {
         noteDates.has(dateStr) ? 'cal-has-note' : '',
         this.selectedDate === dateStr ? 'cal-selected' : '',
       ].filter(Boolean).join(' ')
-      const title = holiday ? ` title="${holiday.replace(/"/g, '&quot;')}"` : ''
+      const title = holiday ? ` title="${escAttr(holiday)}"` : ''
       const isSelected = this.selectedDate === dateStr
-      cells += `<button type="button" class="${cls}" data-date="${dateStr}"${title} aria-pressed="${isSelected}">${d}</button>`
+      const dateLabel = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(year, month, d))
+      const labelParts = [dateLabel]
+      if (holiday) labelParts.push(holiday.replace(/\n/g, ', '))
+      const dayNotes = this.notesFor(dateStr).length
+      if (dayNotes > 0) labelParts.push(`${t('calNoteTitle')}: ${dayNotes}`)
+      if (isToday) labelParts.push(t('calNoteToday'))
+      cells += `<button type="button" class="${cls}" data-date="${dateStr}"${title} aria-label="${escAttr(labelParts.join(', '))}" aria-pressed="${isSelected}">${d}</button>`
     }
 
     this.el.innerHTML = `
@@ -183,6 +191,27 @@ export class CalendarPopover {
         this.render()
       })
     })
+
+    this.restoreFocusKey(focusKey)
+  }
+
+  private captureFocusKey(): { id?: string; date?: string; noteId?: string } | null {
+    const active = document.activeElement as HTMLElement | null
+    if (!active || !this.el.contains(active)) return null
+    return {
+      id: active.id || undefined,
+      date: active.dataset.date,
+      noteId: active.closest<HTMLElement>('.cal-note-wrap')?.dataset.id,
+    }
+  }
+
+  private restoreFocusKey(key: { id?: string; date?: string; noteId?: string } | null): void {
+    if (!key) return
+    let target: HTMLElement | null = null
+    if (key.id) target = this.el.querySelector<HTMLElement>(`#${CSS.escape(key.id)}`)
+    if (!target && key.date) target = this.el.querySelector<HTMLElement>(`.cal-day[data-date="${CSS.escape(key.date)}"]`)
+    if (!target && key.noteId) target = this.el.querySelector<HTMLElement>(`.cal-note-wrap[data-id="${CSS.escape(key.noteId)}"] .cal-note-remind-btn`)
+    if (target && !target.hasAttribute('disabled')) target.focus()
   }
 
   private renderNotesSection(): string {
@@ -309,13 +338,16 @@ export class CalendarPopover {
     void this.loadNotes()
     this.render()
     const anchor = document.getElementById('dateMini')
-    if (anchor && !this.el.classList.contains('visible')) {
-      const rect = anchor.getBoundingClientRect()
-      this.el.style.top = `${rect.bottom + 8}px`
-      this.el.style.right = `${window.innerWidth - rect.right}px`
-      this.el.classList.add('visible')
-      this.options?.onOpen?.()
-    }
+    if (!anchor || this.el.classList.contains('visible')) return
+    const rect = anchor.getBoundingClientRect()
+    this.el.style.top = `${rect.bottom + 8}px`
+    this.el.style.right = `${window.innerWidth - rect.right}px`
+    this.el.classList.add('visible')
+    this.options?.onOpen?.()
+    this.registerDismissHandlers(anchor)
+    requestAnimationFrame(() => {
+      this.el.querySelector<HTMLElement>(`.cal-day[data-date="${CSS.escape(date)}"]`)?.focus()
+    })
   }
 
   toggle(anchor: HTMLElement): void {
@@ -335,12 +367,19 @@ export class CalendarPopover {
     this.el.style.right = `${window.innerWidth - rect.right}px`
     this.el.classList.add('visible')
     this.options?.onOpen?.()
+    this.registerDismissHandlers(anchor)
+  }
+
+  /** Shared Escape / outside-click lifecycle for toggle() and openAt(). */
+  private registerDismissHandlers(anchor: HTMLElement): void {
+    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown)
+    if (this.onClickOutside) document.removeEventListener('click', this.onClickOutside)
+    this.triggerElement = anchor
 
     this.onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        this.close()
-      }
+      if (e.key !== 'Escape' || getTopmostDialog()) return
+      e.preventDefault()
+      this.close()
     }
     document.addEventListener('keydown', this.onKeyDown)
 

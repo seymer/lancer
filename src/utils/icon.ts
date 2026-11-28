@@ -1,4 +1,5 @@
 import type { IconConfig, FaviconSource } from '../types'
+import { normalizeFaviconDomain } from '../validation'
 import { LOGO_BASES } from './icon-logos'
 // icon-remix-full.json is lazy-loaded only when icon search is triggered
 
@@ -12,18 +13,76 @@ export function randomColor(): string {
   return PALETTE[Math.floor(Math.random() * PALETTE.length)]
 }
 
+type Ipv4 = [number, number, number, number]
+
+function parseIpv4(host: string): Ipv4 | null {
+  const match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
+  if (!match) return null
+  const parts = match.slice(1).map(Number) as Ipv4
+  return parts.every(part => Number.isInteger(part) && part >= 0 && part <= 255) ? parts : null
+}
+
+function isPrivateIpv4(host: string): boolean {
+  const ip = parseIpv4(host)
+  if (!ip) return false
+  const [a, b] = ip
+  return (
+    a === 0 || a === 10 || a === 127 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 169 && b === 254) ||
+    // CGNAT shared address space (RFC 6598), often used for LANs.
+    (a === 100 && b >= 64 && b <= 127)
+  )
+}
+
+function isLoopbackOrLocalIpv6(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[/, '').replace(/\]$/, '')
+  if (!h.includes(':')) return false
+  if (h === '::' || h === '::1' || /^0+(?::0+){0,6}:1$/.test(h)) return true
+
+  // IPv4-mapped / IPv4-compatible forms must not bypass the IPv4 checks.
+  const dotted = h.match(/^::(?:ffff:)?(\d+\.\d+\.\d+\.\d+)$/i)
+  if (dotted) return isIntranetHost(dotted[1])
+  const hex = h.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i)
+  if (hex) {
+    const high = parseInt(hex[1], 16)
+    const low = parseInt(hex[2], 16)
+    return isIntranetHost(`${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`)
+  }
+  // Link-local (fe80::/10) and unique-local (fc00::/7) addresses.
+  return /^fe[89ab][0-9a-f]:/i.test(h) || /^f[cd][0-9a-f]{2}:/i.test(h)
+}
+
 export function isIntranetHost(hostname: string): boolean {
-  const h = hostname.toLowerCase()
+  const h = hostname.toLowerCase().trim()
+  if (!h) return true
+  const bare = h.replace(/^\[/, '').replace(/\]$/, '')
+  if (isPrivateIpv4(bare) || isLoopbackOrLocalIpv6(bare)) return true
+  // Public IPv6 addresses contain colons but no dots; don't treat every IPv6
+  // literal as a hostname-less intranet name.
+  if (bare.includes(':')) return false
   return (
     h === 'localhost' ||
-    h === '127.0.0.1' ||
-    h === '::1' ||
-    h === '[::1]' ||
-    h === '0.0.0.0' ||
+    h.endsWith('.localhost') ||
+    h.endsWith('.localdomain') ||
     !h.includes('.') ||
-    /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|127\.|169\.254\.)/.test(h) ||
     /\.(local|internal|intranet|lan|home|corp)$/i.test(h)
   )
+}
+
+/** Extract only a validated hostname; never pass a raw user string to a favicon service. */
+function resolveFaviconHost(url: string, domainOverride?: string): string | null {
+  if (domainOverride?.trim()) return normalizeFaviconDomain(domainOverride) ?? null
+  const trimmed = url.trim()
+  if (!trimmed) return null
+  try {
+    const parsed = new URL(trimmed)
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) return null
+    return normalizeFaviconDomain(parsed.hostname.replace(/^\[/, '').replace(/\]$/, '')) ?? null
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -35,42 +94,22 @@ export function getFaviconUrl(
   source: FaviconSource,
   domainOverride?: string,
 ): string | null {
-  try {
-    let hostname: string
-    if (domainOverride?.trim()) {
-      // Extract hostname from domainOverride (support both domain and full URL)
-      try {
-        hostname = new URL(domainOverride.trim().startsWith('http') ? domainOverride.trim() : `https://${domainOverride.trim()}`).hostname
-      } catch {
-        hostname = domainOverride.trim()
-      }
-    } else {
-      hostname = new URL(url).hostname
-    }
-    
-    const intranet = isIntranetHost(hostname)
-    const enc = encodeURIComponent(hostname)
-    switch (source) {
-      case 'iconhorse':
-        if (intranet) return null
-        return `https://icon.horse/icon/${enc}`
-      case 'google_s2':
-        if (intranet) return null
-        return `https://s2.googleusercontent.com/s2/favicons?domain=${enc}&sz=64`
-      case 'google_www':
-        if (intranet) return null
-        return `https://www.google.com/s2/favicons?domain=${enc}&sz=64`
-      case 'favicon_is':
-        if (intranet) return null
-        return `https://favicon.is/${enc}`
-      case 'favicon_im':
-        if (intranet) return null
-        return `https://favicon.im/${enc}`
-      default:
-        return null
-    }
-  } catch {
-    return null
+  const hostname = resolveFaviconHost(url, domainOverride)
+  if (!hostname || isIntranetHost(hostname)) return null
+  const enc = encodeURIComponent(hostname)
+  switch (source) {
+    case 'iconhorse':
+      return `https://icon.horse/icon/${enc}`
+    case 'google_s2':
+      return `https://s2.googleusercontent.com/s2/favicons?domain=${enc}&sz=64`
+    case 'google_www':
+      return `https://www.google.com/s2/favicons?domain=${enc}&sz=64`
+    case 'favicon_is':
+      return `https://favicon.is/${enc}`
+    case 'favicon_im':
+      return `https://favicon.im/${enc}`
+    default:
+      return null
   }
 }
 

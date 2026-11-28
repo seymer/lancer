@@ -43,6 +43,12 @@ export class WorkspaceSwipeGesture {
   
   private indicatorLeft: HTMLElement | null = null
   private indicatorRight: HTMLElement | null = null
+
+  /** Computed styles are expensive on every wheel tick; cache per element/class. */
+  private scrollableCache = new WeakMap<Element, { key: string; blocked: boolean }>()
+  private visualFrame: number | null = null
+  private cooldownTimer: ReturnType<typeof setTimeout> | null = null
+  private triggeredTimer: ReturnType<typeof setTimeout> | null = null
   
   constructor(callbacks: SwipeGestureCallbacks, config: Partial<SwipeGestureConfig> = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config }
@@ -105,8 +111,8 @@ export class WorkspaceSwipeGesture {
     // Start decay timer on demand
     this.ensureDecay()
     
-    // Update visual feedback
-    this.updateIndicators()
+    // Update visual feedback (coalesced to one paint per frame)
+    this.scheduleIndicators()
     
     // Check if threshold reached
     if (this.accumulator <= -this.config.threshold && canGoRight) {
@@ -123,18 +129,34 @@ export class WorkspaceSwipeGesture {
       if (el.classList.contains('modal-overlay') && el.classList.contains('visible')) return true
       if (el.classList.contains('settings-panel') && el.classList.contains('open')) return true
       if (el.classList.contains('sidebar')) return true
-      
-      // Check if element has horizontal scroll
-      const style = getComputedStyle(el)
-      if (style.overflowX === 'auto' || style.overflowX === 'scroll') {
-        if (el.scrollWidth > el.clientWidth) return true
+
+      // Cache computed style per element; the class string acts as an
+      // invalidation key (modals/panels toggle visibility via classes).
+      const key = `${el.className}|${el.scrollWidth > el.clientWidth}`
+      const cached = this.scrollableCache.get(el)
+      if (cached?.key === key) {
+        if (cached.blocked) return true
+      } else {
+        const style = getComputedStyle(el)
+        const blocked = (style.overflowX === 'auto' || style.overflowX === 'scroll')
+          && el.scrollWidth > el.clientWidth
+        this.scrollableCache.set(el, { key, blocked })
+        if (blocked) return true
       }
-      
+
       el = el.parentElement
     }
     return false
   }
-  
+
+  private scheduleIndicators(): void {
+    if (this.visualFrame !== null) return
+    this.visualFrame = requestAnimationFrame(() => {
+      this.visualFrame = null
+      this.updateIndicators()
+    })
+  }
+
   private updateIndicators(): void {
     const progress = Math.abs(this.accumulator) / this.config.threshold
     const opacity = Math.min(progress * 0.8, 0.8)
@@ -171,18 +193,22 @@ export class WorkspaceSwipeGesture {
       // Show success feedback
       const indicator = direction === 'left' ? this.indicatorLeft : this.indicatorRight
       indicator?.classList.add('triggered')
-      setTimeout(() => indicator?.classList.remove('triggered'), 300)
-      
+      this.triggeredTimer = setTimeout(() => {
+        indicator?.classList.remove('triggered')
+        this.triggeredTimer = null
+      }, 300)
+
       // Enter cooldown
       this.cooldownActive = true
-      setTimeout(() => {
+      this.cooldownTimer = setTimeout(() => {
         this.cooldownActive = false
+        this.cooldownTimer = null
       }, this.config.cooldown)
     }
     
     // Reset accumulator
     this.accumulator = 0
-    this.updateIndicators()
+    this.scheduleIndicators()
   }
   
   private ensureDecay(): void {
@@ -190,10 +216,10 @@ export class WorkspaceSwipeGesture {
     this.decayTimer = setInterval(() => {
       if (Math.abs(this.accumulator) > 0.5) {
         this.accumulator *= this.config.decayRate
-        this.updateIndicators()
+        this.scheduleIndicators()
       } else {
         this.accumulator = 0
-        this.updateIndicators()
+        this.scheduleIndicators()
         clearInterval(this.decayTimer!)
         this.decayTimer = null
       }
@@ -206,6 +232,12 @@ export class WorkspaceSwipeGesture {
       clearInterval(this.decayTimer)
       this.decayTimer = null
     }
+    if (this.visualFrame !== null) {
+      cancelAnimationFrame(this.visualFrame)
+      this.visualFrame = null
+    }
+    if (this.cooldownTimer) { clearTimeout(this.cooldownTimer); this.cooldownTimer = null }
+    if (this.triggeredTimer) { clearTimeout(this.triggeredTimer); this.triggeredTimer = null }
     this.indicatorLeft?.remove()
     this.indicatorRight?.remove()
   }
@@ -214,7 +246,7 @@ export class WorkspaceSwipeGesture {
     this.enabled = enabled
     if (!enabled) {
       this.accumulator = 0
-      this.updateIndicators()
+      this.scheduleIndicators()
     }
   }
 }

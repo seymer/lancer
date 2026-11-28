@@ -4,6 +4,7 @@
  */
 
 import type { NavGroup, NavItem } from '../types'
+import { normalizeHttpUrl } from '../validation'
 import { genId, getCurrentWorkspaceId, getWorkspaces, loadWorkspaceData, saveWorkspaceData } from '../store/storage'
 import { normalizeLinkForMatch } from './openLink'
 
@@ -21,10 +22,13 @@ function uniqueItems(items: TransferItem[], existing: Set<string>): TransferItem
   const seen = new Set<string>()
   const kept: TransferItem[] = []
   for (const item of items) {
-    const key = normalizeLinkForMatch(item.url)
+    // Only absolute http(s) links may become nav cards or bookmarks.
+    const url = normalizeHttpUrl(item.url)
+    if (!url) continue
+    const key = normalizeLinkForMatch(url)
     if (!key || seen.has(key) || existing.has(key)) continue
     seen.add(key)
-    kept.push(item)
+    kept.push({ ...item, url })
   }
   return kept
 }

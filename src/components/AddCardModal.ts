@@ -1,7 +1,9 @@
 import type { NavItem, AppSettings, FaviconSource } from '../types'
 import { randomColor, REMIX_ICON_OPTIONS, DEFAULT_REMIX_ICON, matchIconFromName, filterIconsBySearch, preloadFullIcons, getRemixClassForStyle, isDefaultChromeIcon, getFaviconUrl } from '../utils/icon'
 import { t } from '../i18n'
-import { escHtml } from '../utils/escHtml'
+import { escAttr, escHtml } from '../utils/escHtml'
+import { normalizeFaviconDomain, normalizeHttpUrl, normalizeNavItemUrl } from '../validation'
+import { focusDialog, handleDialogKeydown, restoreFocus } from './dialogA11y'
 
 type Mode = 'add' | 'edit'
 type IconStyle = 'line' | 'fill'
@@ -35,6 +37,10 @@ export class AddCardModal {
   private getSettings: () => AppSettings
   /** Generation counter to cancel stale favicon probes */
   private _faviconGeneration = 0
+  /** Pending debounce timer for favicon probes */
+  private faviconTimer: number | null = null
+  private onKeyDown: ((e: KeyboardEvent) => void) | null = null
+  private previouslyFocused: HTMLElement | null = null
 
   constructor(getSettings: () => AppSettings) {
     this.getSettings = getSettings
@@ -48,7 +54,7 @@ export class AddCardModal {
     overlay.className = 'modal-overlay'
     overlay.id = 'addCardOverlay'
     overlay.innerHTML = `
-      <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal-title" id="modalTitle">${t('addNav')}</div>
 
         <div class="form-row">
@@ -57,11 +63,15 @@ export class AddCardModal {
         </div>
         <div class="form-row">
           <label class="form-label" for="cardUrlInput">${t('urlLabel')}</label>
-          <input class="form-input" id="cardUrlInput" placeholder="${t('urlPlaceholder')}" autocomplete="off">
+          <input class="form-input" id="cardUrlInput" placeholder="${t('urlPlaceholder')}" autocomplete="off"
+            aria-invalid="false" aria-describedby="cardUrlHint">
+          <span class="settings-hint" id="cardUrlHint">${t('urlPlaceholder')}</span>
         </div>
         <div class="form-row">
           <label class="form-label" for="cardFaviconDomainInput">${t('faviconDomainLabel')}</label>
-          <input class="form-input" id="cardFaviconDomainInput" placeholder="${t('faviconDomainPlaceholder')}" autocomplete="off">
+          <input class="form-input" id="cardFaviconDomainInput" placeholder="${t('faviconDomainPlaceholder')}" autocomplete="off"
+            aria-invalid="false" aria-describedby="cardFaviconDomainHint">
+          <span class="settings-hint" id="cardFaviconDomainHint">${t('faviconDomainPlaceholder')}</span>
         </div>
         <div class="form-row">
           <label class="form-label" for="cardDescInput">${t('descLabel')}</label>
@@ -72,18 +82,21 @@ export class AddCardModal {
             <label class="form-label">${t('iconLabel')} <span class="icon-count" id="iconCountLabel"></span></label>
           </div>
           <div class="icon-preview-row">
-            <div class="icon-preview-option" id="remixPreviewOption" style="display: none;">
-              <div class="icon-preview" id="remixPreviewEl"><span class="icon-preview-fallback">?</span></div>
-              <div class="icon-preview-label">Remix Icon</div>
-            </div>
-            <div class="icon-preview-option" id="faviconPreviewOption" style="display: none;">
-              <div class="icon-preview" id="faviconPreviewEl"><span class="icon-preview-fallback">?</span></div>
-              <div class="icon-preview-label">Favicon</div>
-            </div>
-            <div class="icon-preview-option" id="uploadPreviewOption" style="display: none;">
-              <div class="icon-preview" id="uploadPreviewEl"></div>
-              <div class="icon-preview-label">${t('iconUploadLabel')}</div>
-            </div>
+            <button type="button" class="icon-preview-option" id="remixPreviewOption" style="display: none;" aria-pressed="false"
+              aria-label="${escAttr(t('iconLabel'))}: Remix Icon">
+              <span class="icon-preview" id="remixPreviewEl"><span class="icon-preview-fallback">?</span></span>
+              <span class="icon-preview-label">Remix Icon</span>
+            </button>
+            <button type="button" class="icon-preview-option" id="faviconPreviewOption" style="display: none;" aria-pressed="false"
+              aria-label="${escAttr(t('iconLabel'))}: Favicon">
+              <span class="icon-preview" id="faviconPreviewEl"><span class="icon-preview-fallback">?</span></span>
+              <span class="icon-preview-label">Favicon</span>
+            </button>
+            <button type="button" class="icon-preview-option" id="uploadPreviewOption" style="display: none;" aria-pressed="false"
+              aria-label="${escAttr(t('iconUploadLabel'))}">
+              <span class="icon-preview" id="uploadPreviewEl"></span>
+              <span class="icon-preview-label">${t('iconUploadLabel')}</span>
+            </button>
           </div>
           <div class="form-row">
             <label class="form-label" for="cardIconUpload">${t('iconUploadLabel')}</label>
@@ -94,7 +107,7 @@ export class AddCardModal {
             <input type="checkbox" id="remoteFaviconToggle">
             <span>${t('remoteFaviconNotice')}</span>
           </label>
-          <input class="form-input icon-search-input" id="iconSearchInput" placeholder="${t('iconSearchPlaceholder')}" autocomplete="off">
+          <input class="form-input icon-search-input" id="iconSearchInput" placeholder="${t('iconSearchPlaceholder')}" aria-label="${escAttr(t('iconSearchPlaceholder'))}" autocomplete="off">
           <div class="remix-icon-grid" id="remixIconGrid"></div>
         </div>
 
@@ -113,8 +126,9 @@ export class AddCardModal {
     overlay.querySelector('#modalCancelBtn')!.addEventListener('click', () => this.close(null))
     overlay.querySelector('#modalSaveBtn')!.addEventListener('click', () => this.save())
 
+    // Escape/Tab are handled by the capture-phase dialog helper; Enter still
+    // submits from text inputs.
     overlay.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') this.close(null)
       if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) this.save()
     })
 
@@ -123,14 +137,34 @@ export class AddCardModal {
     const countEl = overlay.querySelector('#iconCountLabel') as HTMLElement | null
     this.renderIconGridWithOptions(grid, countEl)
 
+    overlay.querySelector('#remixPreviewOption')!.addEventListener('click', () => {
+      if (!this.matchedRemixIcon) return
+      this.iconMode = 'remix'
+      this.selectedRemixIcon = this.matchedRemixIcon
+      this.updatePreview(this.selectedRemixIcon)
+      this.updateDualPreview()
+    })
+    overlay.querySelector('#faviconPreviewOption')!.addEventListener('click', () => {
+      if (!this.loadedFaviconUrl) return
+      this.iconMode = 'auto'
+      this.updateDualPreview()
+    })
+    overlay.querySelector('#uploadPreviewOption')!.addEventListener('click', () => {
+      if (!this.uploadedIconValue) return
+      this.iconMode = 'upload'
+      this.updateDualPreview()
+    })
+
     overlay.querySelector<HTMLInputElement>('#remoteFaviconToggle')!.addEventListener('change', e => {
       const enabled = (e.currentTarget as HTMLInputElement).checked
-      this._faviconGeneration++
+      this.cancelFaviconProbe()
       if (!enabled) {
         this.loadedFaviconUrl = null
         if (this.iconMode === 'auto') this.iconMode = 'remix'
         this.updateDualPreview()
       } else {
+        // The user explicitly opted in: probe immediately instead of waiting
+        // for the typing debounce.
         void this.tryAutoFetchFavicon(overlay)
       }
     })
@@ -157,6 +191,7 @@ export class AddCardModal {
 
     // Auto-match Remix Icon when name changes
     overlay.querySelector('#cardNameInput')!.addEventListener('input', () => {
+      this.setInputInvalid('cardNameInput', false)
       this.tryAutoMatchIcon(overlay)
       // If no Remix match, try favicon
       const nameInput = overlay.querySelector<HTMLInputElement>('#cardNameInput')
@@ -164,22 +199,46 @@ export class AddCardModal {
       if (name) {
         const matched = matchIconFromName(name)
         if (!matched) {
-          this.tryAutoFetchFavicon(overlay)
+          this.scheduleFaviconProbe(overlay)
         }
       }
     })
 
     // Auto-fetch favicon when URL changes
     overlay.querySelector('#cardUrlInput')!.addEventListener('input', () => {
-      this.tryAutoFetchFavicon(overlay)
+      this.setInputInvalid('cardUrlInput', false)
+      this.scheduleFaviconProbe(overlay)
     })
 
     // Auto-fetch favicon when domain override changes
     overlay.querySelector('#cardFaviconDomainInput')!.addEventListener('input', () => {
-      this.tryAutoFetchFavicon(overlay)
+      this.setInputInvalid('cardFaviconDomainInput', false)
+      this.scheduleFaviconProbe(overlay)
     })
 
     return overlay
+  }
+
+  private setInputInvalid(inputId: string, invalid: boolean): void {
+    this.el.querySelector<HTMLElement>(`#${inputId}`)?.setAttribute('aria-invalid', String(invalid))
+  }
+
+  /** Debounce favicon probes while the user is typing a URL or domain. */
+  private scheduleFaviconProbe(container: ParentNode): void {
+    if (this.faviconTimer !== null) window.clearTimeout(this.faviconTimer)
+    this.faviconTimer = window.setTimeout(() => {
+      this.faviconTimer = null
+      void this.tryAutoFetchFavicon(container)
+    }, 350)
+  }
+
+  /** Cancel both pending and in-flight favicon probes. */
+  private cancelFaviconProbe(): void {
+    if (this.faviconTimer !== null) {
+      window.clearTimeout(this.faviconTimer)
+      this.faviconTimer = null
+    }
+    this._faviconGeneration++
   }
 
   private tryAutoMatchIcon(container: ParentNode): void {
@@ -223,42 +282,57 @@ export class AddCardModal {
   private async tryAutoFetchFavicon(container: ParentNode): Promise<void> {
     const urlInput = container.querySelector<HTMLInputElement>('#cardUrlInput')
     const domainInput = container.querySelector<HTMLInputElement>('#cardFaviconDomainInput')
-    const nameInput = container.querySelector<HTMLInputElement>('#cardNameInput')
-    
-    if (!urlInput || !nameInput) return
+
+    if (!urlInput) return
     if (!container.querySelector<HTMLInputElement>('#remoteFaviconToggle')?.checked) return
 
     const url = urlInput.value.trim()
-    const domainOverride = domainInput?.value.trim() || undefined
+    const rawDomain = domainInput?.value.trim() || ''
+    this.cancelFaviconProbe()
 
-    if (!url) {
-      this._faviconGeneration++
+    // Only a validated hostname may be sent to a third-party favicon service.
+    const safeDomain = rawDomain ? normalizeFaviconDomain(rawDomain) : undefined
+    this.setInputInvalid('cardFaviconDomainInput', !!rawDomain && !safeDomain)
+    if (rawDomain && !safeDomain) {
       this.loadedFaviconUrl = null
       this.updateDualPreview()
       return
     }
-    
-    const faviconUrl = getFaviconUrl(url, 'favicon_im', domainOverride)
+
+    const safeUrl = normalizeHttpUrl(url)
+    const faviconUrl = safeUrl ? getFaviconUrl(safeUrl, 'favicon_im', safeDomain) : null
     if (!faviconUrl) {
       this.loadedFaviconUrl = null
       this.updateDualPreview()
       return
     }
-    
+
     // Increment generation to cancel any in-flight probes
     const gen = ++this._faviconGeneration
-    
+
     const success = await new Promise<boolean>((resolve) => {
       const img = new Image()
-      img.onload = () => resolve(true)
-      img.onerror = () => resolve(false)
+      let settled = false
+      const finish = (ok: boolean) => {
+        if (settled) return
+        settled = true
+        img.onload = null
+        img.onerror = null
+        window.clearTimeout(timeout)
+        resolve(ok)
+      }
+      const timeout = window.setTimeout(() => {
+        img.src = ''
+        finish(false)
+      }, 3000)
+      img.onload = () => finish(true)
+      img.onerror = () => finish(false)
       img.src = faviconUrl
-      setTimeout(() => { img.src = ''; resolve(false) }, 3000)
     })
-    
+
     // Stale probe — a newer one has started, discard result
     if (gen !== this._faviconGeneration) return
-    
+
     if (success) {
       this.selectedFaviconSource = 'favicon_im'
       this.loadedFaviconUrl = faviconUrl
@@ -341,11 +415,16 @@ export class AddCardModal {
       btn.className = 'remix-icon-opt' + (opt.value === current ? ' active' : '')
       btn.dataset.icon = opt.value
       btn.title = base
+      btn.setAttribute('aria-label', base)
+      btn.setAttribute('aria-pressed', String(opt.value === current))
       btn.innerHTML = `<i class="remix-icon ${opt.value}" aria-hidden="true"></i>`
       btn.addEventListener('click', () => {
         this.selectedRemixIcon = opt.value
-        this.el.querySelectorAll('.remix-icon-opt').forEach(b => b.classList.remove('active'))
-        btn.classList.add('active')
+        this.el.querySelectorAll<HTMLButtonElement>('.remix-icon-opt').forEach(b => {
+          const active = b === btn
+          b.classList.toggle('active', active)
+          b.setAttribute('aria-pressed', String(active))
+        })
         this.iconMode = 'remix'
         this.updatePreview(opt.value)
         this.updateDualPreview()
@@ -395,7 +474,9 @@ export class AddCardModal {
     if (iconClass !== undefined) {
       this.selectedRemixIcon = iconClass
       this.el.querySelectorAll<HTMLButtonElement>('.remix-icon-opt').forEach(b => {
-        b.classList.toggle('active', b.dataset.icon === iconClass)
+        const active = b.dataset.icon === iconClass
+        b.classList.toggle('active', active)
+        b.setAttribute('aria-pressed', String(active))
       })
     }
     const style = this.getSettings().iconStyle ?? 'line'
@@ -415,94 +496,68 @@ export class AddCardModal {
     const uploadOption = this.el.querySelector<HTMLElement>('#uploadPreviewOption')!
     const uploadPreview = this.el.querySelector<HTMLElement>('#uploadPreviewEl')!
 
+    const setOption = (option: HTMLElement, visible: boolean, selected: boolean): void => {
+      option.style.display = visible ? 'flex' : 'none'
+      option.classList.toggle('selected', selected)
+      option.setAttribute('aria-pressed', String(selected))
+    }
+    const appendImage = (container: HTMLElement, src: string): void => {
+      const img = document.createElement('img')
+      img.src = src
+      img.style.width = '28px'
+      img.style.height = '28px'
+      img.style.objectFit = 'contain'
+      container.innerHTML = ''
+      container.appendChild(img)
+    }
+
     if (this.iconMode === 'upload' && this.uploadedIconValue) {
-      remixOption.style.display = 'none'
-      faviconOption.style.display = 'none'
-      uploadOption.style.display = 'flex'
-      uploadOption.classList.add('selected')
-      uploadPreview.innerHTML = ''
-      const uploaded = document.createElement('img')
-      uploaded.src = this.uploadedIconValue
-      uploaded.style.width = '28px'
-      uploaded.style.height = '28px'
-      uploaded.style.objectFit = 'contain'
-      uploadPreview.appendChild(uploaded)
+      setOption(remixOption, false, false)
+      setOption(faviconOption, false, false)
+      setOption(uploadOption, true, true)
+      appendImage(uploadPreview, this.uploadedIconValue)
       return
     }
-    uploadOption.style.display = 'none'
+    setOption(uploadOption, false, false)
 
     // Show/hide options based on availability
     const hasRemix = !!this.matchedRemixIcon
     const hasFavicon = !!this.loadedFaviconUrl
 
     if (!hasRemix && !hasFavicon) {
-      // No options, hide both
-      remixOption.style.display = 'none'
-      faviconOption.style.display = 'none'
+      setOption(remixOption, false, false)
+      setOption(faviconOption, false, false)
       return
     }
 
     if (hasRemix && !hasFavicon) {
-      // Only Remix, show single
-      remixOption.style.display = 'flex'
-      faviconOption.style.display = 'none'
-      remixOption.classList.add('selected')
+      setOption(remixOption, true, true)
+      setOption(faviconOption, false, false)
       remixPreview.innerHTML = `<i class="remix-icon ${this.matchedRemixIcon}" aria-hidden="true"></i>`
       return
     }
 
     if (!hasRemix && hasFavicon) {
-      // Only favicon, show single
-      remixOption.style.display = 'none'
-      faviconOption.style.display = 'flex'
-      faviconOption.classList.add('selected')
-      const img = document.createElement('img')
-      img.src = this.loadedFaviconUrl!
-      img.style.width = '28px'
-      img.style.height = '28px'
-      img.style.objectFit = 'contain'
-      faviconPreview.innerHTML = ''
-      faviconPreview.appendChild(img)
+      setOption(remixOption, false, false)
+      setOption(faviconOption, true, true)
+      appendImage(faviconPreview, this.loadedFaviconUrl!)
       return
     }
 
     // Both available - show dual preview
-    remixOption.style.display = 'flex'
-    faviconOption.style.display = 'flex'
-
-    // Update Remix preview
+    setOption(remixOption, true, this.iconMode === 'remix')
+    setOption(faviconOption, true, this.iconMode === 'auto')
     remixPreview.innerHTML = `<i class="remix-icon ${this.matchedRemixIcon}" aria-hidden="true"></i>`
-    
-    // Update Favicon preview
-    const img = document.createElement('img')
-    img.src = this.loadedFaviconUrl!
-    img.style.width = '28px'
-    img.style.height = '28px'
-    img.style.objectFit = 'contain'
-    faviconPreview.innerHTML = ''
-    faviconPreview.appendChild(img)
-
-    // Update selection state
-    remixOption.classList.toggle('selected', this.iconMode === 'remix')
-    faviconOption.classList.toggle('selected', this.iconMode === 'auto')
-
-    // Add click handlers
-    remixOption.onclick = () => {
-      this.iconMode = 'remix'
-      this.selectedRemixIcon = this.matchedRemixIcon!
-      remixOption.classList.add('selected')
-      faviconOption.classList.remove('selected')
-    }
-
-    faviconOption.onclick = () => {
-      this.iconMode = 'auto'
-      remixOption.classList.remove('selected')
-      faviconOption.classList.add('selected')
-    }
+    appendImage(faviconPreview, this.loadedFaviconUrl!)
   }
 
   open(mode: Mode, prefill?: Partial<NavItem>): Promise<ModalResult | null> {
     preloadFullIcons()
+    this.cancelFaviconProbe()
+    this.setInputInvalid('cardNameInput', false)
+    this.setInputInvalid('cardUrlInput', false)
+    this.setInputInvalid('cardFaviconDomainInput', false)
+    this.previouslyFocused = document.activeElement as HTMLElement | null
     const title = this.el.querySelector<HTMLElement>('#modalTitle')!
     title.textContent = mode === 'add' ? t('addNav') : t('editNav')
 
@@ -534,36 +589,50 @@ export class AddCardModal {
     this.renderIconGridWithOptions(grid, countEl)
     
     this.updateDualPreview()
-    if (isAuto && urlInput.value) void this.tryAutoFetchFavicon(this.el)
+    if (isAuto && urlInput.value) this.scheduleFaviconProbe(this.el)
 
     this.resolve?.(null)
     this.el.classList.add('visible')
-    setTimeout(() => nameInput.focus(), 80)
+    const dialog = this.el.querySelector<HTMLElement>('[role="dialog"]')!
+    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown, true)
+    this.onKeyDown = (e: KeyboardEvent) => handleDialogKeydown(e, dialog, () => this.close(null))
+    document.addEventListener('keydown', this.onKeyDown, true)
+    focusDialog(dialog, nameInput)
 
     return new Promise(resolve => { this.resolve = resolve })
   }
 
   private save(): void {
     const name = this.el.querySelector<HTMLInputElement>('#cardNameInput')!.value.trim()
-    let url = this.el.querySelector<HTMLInputElement>('#cardUrlInput')!.value.trim()
+    const rawUrl = this.el.querySelector<HTMLInputElement>('#cardUrlInput')!.value.trim()
     const faviconDomain = this.el.querySelector<HTMLInputElement>('#cardFaviconDomainInput')!.value.trim()
     const desc = this.el.querySelector<HTMLInputElement>('#cardDescInput')!.value.trim()
 
-    if (!name) { this.shake('cardNameInput'); return }
-    if (!url) { this.shake('cardUrlInput'); return }
+    if (!name) { this.setInputInvalid('cardNameInput', true); this.shake('cardNameInput'); return }
+    this.setInputInvalid('cardNameInput', false)
+    if (!rawUrl) { this.setInputInvalid('cardUrlInput', true); this.shake('cardUrlInput'); return }
     // Auto-prefix https:// if user omitted protocol (e.g. "github.com")
-    if (!/^https?:\/\//i.test(url) && !url.startsWith('/') && !url.startsWith('#')) {
-      url = `https://${url}`
+    const candidate = !/^https?:\/\//i.test(rawUrl) && !rawUrl.startsWith('/') && !rawUrl.startsWith('#')
+      ? `https://${rawUrl}`
+      : rawUrl
+    const url = normalizeNavItemUrl(candidate)
+    if (!url) { this.setInputInvalid('cardUrlInput', true); this.shake('cardUrlInput'); return }
+    this.setInputInvalid('cardUrlInput', false)
+
+    const safeFaviconDomain = faviconDomain ? normalizeFaviconDomain(faviconDomain) : undefined
+    if (faviconDomain && !safeFaviconDomain) {
+      this.setInputInvalid('cardFaviconDomainInput', true)
+      this.shake('cardFaviconDomainInput')
+      return
     }
-    // Validate URL scheme (only allow http/https)
-    if (!/^https?:\/\//i.test(url)) { this.shake('cardUrlInput'); return }
+    this.setInputInvalid('cardFaviconDomainInput', false)
 
     if (this.iconMode === 'upload' && this.uploadedIconValue) {
       this.close({
         name, url, desc,
         icon: { type: 'upload', value: this.uploadedIconValue, color: randomColor() },
         faviconSource: this.selectedFaviconSource,
-        faviconDomain: faviconDomain || undefined,
+        faviconDomain: safeFaviconDomain,
       })
       return
     }
@@ -574,7 +643,7 @@ export class AddCardModal {
         name, url, desc,
         icon: { type: 'auto', value: letter, color: randomColor() },
         faviconSource: this.selectedFaviconSource,
-        faviconDomain: faviconDomain || undefined,
+        faviconDomain: safeFaviconDomain,
       })
       return
     }
@@ -583,7 +652,7 @@ export class AddCardModal {
       name, url, desc,
       icon: { type: 'remix', value: iconClass, color: randomColor() },
       faviconSource: this.selectedFaviconSource,
-      faviconDomain: faviconDomain || undefined,
+      faviconDomain: safeFaviconDomain,
     })
   }
 
@@ -595,7 +664,14 @@ export class AddCardModal {
   }
 
   private close(result: ModalResult | null): void {
+    this.cancelFaviconProbe()
+    if (this.onKeyDown) {
+      document.removeEventListener('keydown', this.onKeyDown, true)
+      this.onKeyDown = null
+    }
     this.el.classList.remove('visible')
+    restoreFocus(this.previouslyFocused)
+    this.previouslyFocused = null
     this.resolve?.(result)
     this.resolve = null
   }

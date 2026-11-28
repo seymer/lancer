@@ -1,15 +1,13 @@
-import type { AppData, AppSettings, NavItem, FaviconSource, CardSize, ConfirmPolicy, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId, NavGroup, Workspace, WorkspaceData, NoteItem, QuickLink, QuickLinksMode, CalendarNote, ReadLaterData, ReadLaterGroup } from '../../types'
+import type { AppData, AppSettings, NavItem, FaviconSource, NavGroup, Workspace, WorkspaceData, NoteItem, QuickLink, QuickLinksMode, CalendarNote, ReadLaterData, ReadLaterGroup } from '../../types'
 import {
-  VALID_CARD_SIZES,
-  VALID_CLOCK_FORMATS,
-  VALID_CONFIRM_POLICY,
+  BACKUP_VERSION_RE,
+  IMPORT_LIMITS,
   VALID_FAVICON_SOURCES,
-  VALID_ICON_STYLES,
-  VALID_LANGUAGES,
-  VALID_OPEN_LINK,
-  VALID_SEARCH_ENGINES,
-  VALID_THEMES,
-  VALID_WIDGET_IDS,
+  cleanString,
+  normalizeFaviconDomain,
+  normalizeHttpUrl,
+  normalizeNavItemUrl,
+  normalizeVersion,
   safeIconName,
 } from '../../validation'
 import {
@@ -20,32 +18,19 @@ import {
   getReadLaterData, saveReadLaterData,
   getCalendarNotes, saveCalendarNotes,
   getQuickLinks, saveQuickLinks, getQuickLinksMode, saveQuickLinksMode,
+  normalizeAppSettings, normalizeCalendarNotes, normalizeNotes,
+  normalizeQuickLinks, normalizeReadLaterData,
 } from '../../store/storage'
 import { t } from '../../i18n'
 import { ImportModeModal } from '../../components/ImportModeModal'
 
-function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): AppSettings {
-  return {
-    searchEngine: typeof raw.searchEngine === 'string' && VALID_SEARCH_ENGINES.includes(raw.searchEngine) ? raw.searchEngine : defaults.searchEngine,
-    theme: VALID_THEMES.includes(raw.theme as 'dark' | 'light' | 'auto') ? raw.theme as 'dark' | 'light' | 'auto' : defaults.theme,
-    gridBg: typeof raw.gridBg === 'boolean' ? raw.gridBg : defaults.gridBg,
-    cardSize: VALID_CARD_SIZES.includes(raw.cardSize as CardSize) ? raw.cardSize as CardSize : defaults.cardSize,
-    iconStyle: VALID_ICON_STYLES.includes(raw.iconStyle as RemixIconStyle) ? raw.iconStyle as RemixIconStyle : defaults.iconStyle,
-    language: VALID_LANGUAGES.includes(raw.language as LanguageSetting) ? raw.language as LanguageSetting : defaults.language,
-    openLinkIn: VALID_OPEN_LINK.includes(raw.openLinkIn as OpenLinkIn) ? raw.openLinkIn as OpenLinkIn : defaults.openLinkIn,
-    confirmPolicy: VALID_CONFIRM_POLICY.includes(raw.confirmPolicy as ConfirmPolicy) ? raw.confirmPolicy as ConfirmPolicy : defaults.confirmPolicy,
-    syncEnabled: typeof raw.syncEnabled === 'boolean' ? raw.syncEnabled : defaults.syncEnabled,
-    notificationsEnabled: typeof raw.notificationsEnabled === 'boolean' ? raw.notificationsEnabled : defaults.notificationsEnabled,
-    clockVisible: typeof raw.clockVisible === 'boolean' ? raw.clockVisible : defaults.clockVisible,
-    clockFormat: VALID_CLOCK_FORMATS.includes(raw.clockFormat as ClockFormat) ? raw.clockFormat as ClockFormat : defaults.clockFormat,
-    sidebarOrder: Array.isArray(raw.sidebarOrder) ? raw.sidebarOrder.filter((id): id is SidebarWidgetId => VALID_WIDGET_IDS.includes(id as SidebarWidgetId)) : defaults.sidebarOrder,
-    sidebarHidden: Array.isArray(raw.sidebarHidden) ? raw.sidebarHidden.filter((id): id is SidebarWidgetId => VALID_WIDGET_IDS.includes(id as SidebarWidgetId)) : defaults.sidebarHidden,
-    worldClocks: Array.isArray(raw.worldClocks) ? raw.worldClocks.filter(c => c && typeof c === 'object' && typeof c.id === 'string' && typeof c.label === 'string' && typeof c.timezone === 'string') : defaults.worldClocks,
-    worldClockViewMode: raw.worldClockViewMode === 'list' || raw.worldClockViewMode === 'grid' ? raw.worldClockViewMode : defaults.worldClockViewMode,
-    countdowns: Array.isArray(raw.countdowns) ? raw.countdowns.filter(c => c && typeof c === 'object' && typeof c.id === 'string' && typeof c.name === 'string' && typeof c.date === 'string') : defaults.countdowns,
-    countdownViewMode: raw.countdownViewMode === 'list' || raw.countdownViewMode === 'grid' ? raw.countdownViewMode : defaults.countdownViewMode,
-    countdownSortMode: raw.countdownSortMode === 'manual' || raw.countdownSortMode === 'date' ? raw.countdownSortMode : defaults.countdownSortMode,
-  }
+/**
+ * Settings from a backup are normalized with the same rules as stored data.
+ * `syncEnabled` is device-local and is never taken from a backup.
+ */
+export function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSettings): AppSettings {
+  const normalized = normalizeAppSettings(raw ?? {}, defaults)
+  return { ...normalized, syncEnabled: defaults.syncEnabled }
 }
 
 const SAFE_UPLOAD_PREFIX = ['data:image/', 'blob:']
@@ -81,14 +66,14 @@ function sanitizeIcon(raw: unknown): NavItem['icon'] {
 
 function sanitizeItem(raw: Partial<NavItem>): NavItem {
   return {
-    id: raw.id && typeof raw.id === 'string' ? raw.id : genId(),
-    name: typeof raw.name === 'string' ? raw.name : '',
-    url: typeof raw.url === 'string' ? raw.url : '',
-    desc: typeof raw.desc === 'string' ? raw.desc : '',
+    id: cleanString(raw.id, IMPORT_LIMITS.id) || genId(),
+    name: cleanString(raw.name, IMPORT_LIMITS.name) ?? '',
+    url: normalizeNavItemUrl(raw.url),
+    desc: cleanString(raw.desc, IMPORT_LIMITS.text) ?? '',
     icon: sanitizeIcon(raw.icon),
-    createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : Date.now(),
+    createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
     faviconSource: VALID_FAVICON_SOURCES.includes(raw.faviconSource as FaviconSource) ? raw.faviconSource as FaviconSource : undefined,
-    faviconDomain: typeof raw.faviconDomain === 'string' && raw.faviconDomain.trim() ? raw.faviconDomain.trim() : undefined,
+    faviconDomain: normalizeFaviconDomain(raw.faviconDomain),
   }
 }
 
@@ -117,87 +102,65 @@ interface BackupV2 {
 
 function sanitizeGroup(g: Partial<NavGroup>, index: number): NavGroup {
   return {
-    id: typeof g.id === 'string' && g.id ? g.id : `g_${Date.now()}_${index}`,
-    name: typeof g.name === 'string' ? g.name : '',
-    collapsed: typeof g.collapsed === 'boolean' ? g.collapsed : false,
-    order: typeof g.order === 'number' ? g.order : index,
-    items: Array.isArray(g.items) ? g.items.map(sanitizeItem) : [],
+    id: cleanString(g.id, IMPORT_LIMITS.id) || `g_${Date.now()}_${index}`,
+    name: cleanString(g.name, IMPORT_LIMITS.name) ?? '',
+    collapsed: g.collapsed === true,
+    order: typeof g.order === 'number' && Number.isFinite(g.order) ? g.order : index,
+    items: Array.isArray(g.items) ? g.items.slice(0, IMPORT_LIMITS.groupItems).map(sanitizeItem) : [],
   }
 }
 
+/** Notes are capped in count and length by the shared storage normalizer. */
 function sanitizeNotes(raw: unknown): NoteItem[] {
-  if (!Array.isArray(raw)) return []
-  return raw
-    .filter(n => n && typeof n === 'object' && typeof n.id === 'string' && typeof n.text === 'string')
-    .map(n => ({
-      id: n.id,
-      text: n.text.slice(0, 2000),
-      done: n.done === true,
-      createdAt: typeof n.createdAt === 'number' ? n.createdAt : Date.now(),
-    }))
+  return normalizeNotes(raw).map(n => ({
+    ...n,
+    done: n.done === true,
+    createdAt: Number.isFinite(n.createdAt) ? n.createdAt : Date.now(),
+  }))
 }
 
-function sanitizeReadLater(raw: unknown): ReadLaterData {
-  const empty: ReadLaterData = { ungrouped: [], groups: [] }
-  if (!raw || typeof raw !== 'object') return empty
-  const o = raw as Partial<ReadLaterData>
-  const ungrouped = Array.isArray(o.ungrouped)
-    ? o.ungrouped.filter(x => x && typeof x.id === 'string' && typeof x.url === 'string' && typeof x.title === 'string')
-      .map(x => ({ id: x.id, url: x.url, title: x.title, addedAt: typeof x.addedAt === 'number' ? x.addedAt : 0 }))
-    : []
-  const groups = Array.isArray(o.groups)
-    ? o.groups.filter(g => g && typeof g.id === 'string' && Array.isArray(g.items)).map(g => ({
-      id: g.id,
-      name: typeof g.name === 'string' ? g.name : undefined,
-      addedAt: typeof g.addedAt === 'number' ? g.addedAt : 0,
-      items: g.items
-        .filter(it => it && typeof it.id === 'string' && typeof it.url === 'string' && typeof it.title === 'string')
-        .map(it => ({ id: it.id, url: it.url, title: it.title })),
-    }))
-    : []
+/**
+ * Imported Read Later links must be absolute http(s) URLs: they can later be
+ * handed to the transfer helpers that create nav cards/bookmarks.
+ */
+export function sanitizeReadLater(raw: unknown): ReadLaterData {
+  const normalized = normalizeReadLaterData(raw)
+  const ungrouped = normalized.ungrouped
+    .map(item => ({ ...item, url: normalizeHttpUrl(item.url) ?? '' }))
+    .filter(item => !!item.url)
+  const groups = normalized.groups.map(group => ({
+    ...group,
+    items: group.items
+      .map(item => ({ ...item, url: normalizeHttpUrl(item.url) ?? '' }))
+      .filter(item => !!item.url),
+  }))
   return { ungrouped, groups }
 }
 
 function sanitizeCalendarNotes(raw: unknown): CalendarNote[] {
-  if (!Array.isArray(raw)) return []
-  return raw
-    .filter(n => n && typeof n === 'object' && typeof n.id === 'string'
-      && typeof n.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(n.date) && typeof n.text === 'string')
-    .map(n => ({
-      id: n.id,
-      date: n.date,
-      text: n.text.slice(0, 500),
-      createdAt: typeof n.createdAt === 'number' ? n.createdAt : Date.now(),
-      ...(Array.isArray(n.remindDays)
-        ? { remindDays: (n.remindDays as unknown[]).filter((d): d is number => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 365).slice(0, 8) }
-        : {}),
-      ...(n.recurring === 'weekly' || n.recurring === 'monthly' || n.recurring === 'yearly'
-        ? { recurring: n.recurring as CalendarNote['recurring'] } : {}),
-    }))
+  return normalizeCalendarNotes(raw)
 }
 
 function sanitizeQuickLinks(raw: unknown): QuickLink[] {
-  if (!Array.isArray(raw)) return []
-  return raw
-    .filter(l => l && typeof l === 'object' && typeof l.id === 'string' && typeof l.name === 'string' && typeof l.url === 'string')
-    .map(l => ({
-      id: l.id,
-      name: l.name.slice(0, 200),
-      url: l.url.slice(0, 2000),
-      icon: safeIconName(l.icon),
-      favorite: l.favorite === true,
-    }))
+  return (normalizeQuickLinks(raw) ?? []).map(link => ({
+    ...link,
+    id: link.id.slice(0, IMPORT_LIMITS.id),
+    name: link.name.slice(0, IMPORT_LIMITS.name),
+    url: normalizeNavItemUrl(link.url),
+    icon: safeIconName(link.icon),
+    favorite: link.favorite === true,
+  }))
 }
 
 function sanitizeWorkspaces(raw: unknown): Workspace[] {
   if (!Array.isArray(raw)) return []
-  return raw
+  return raw.slice(0, IMPORT_LIMITS.workspaces)
     .filter(w => w && typeof w === 'object' && typeof w.id === 'string' && typeof w.name === 'string')
     .map(w => ({
-      id: w.id,
-      name: w.name.slice(0, 100),
-      ...(typeof w.icon === 'string' ? { icon: w.icon.slice(0, 100) } : {}),
-      createdAt: typeof w.createdAt === 'number' ? w.createdAt : Date.now(),
+      id: w.id.slice(0, IMPORT_LIMITS.id),
+      name: w.name.slice(0, IMPORT_LIMITS.name),
+      ...(typeof w.icon === 'string' ? { icon: w.icon.slice(0, IMPORT_LIMITS.label) } : {}),
+      createdAt: typeof w.createdAt === 'number' && Number.isFinite(w.createdAt) ? w.createdAt : Date.now(),
     }))
 }
 
@@ -232,9 +195,11 @@ export async function exportData(deps: DataIODeps): Promise<void> {
   deps.showToast(t('toastExported'))
 }
 
-async function importFullBackup(b: BackupV2, mode: 'overwrite' | 'merge', deps: DataIODeps): Promise<void> {
+export async function importFullBackup(b: BackupV2, mode: 'overwrite' | 'merge', deps: DataIODeps): Promise<void> {
   if (!b.appData || typeof b.appData !== 'object' || !Array.isArray(b.appData.groups)) throw new Error('Invalid backup')
   const current = deps.getAppData()
+  // Reject malformed schema versions rather than persisting them.
+  const version = normalizeVersion(b.appData.version, current.version)
 
   // Settings: overwrite with imported (sanitized), merge keeps current.
   const settings = mode === 'overwrite'
@@ -268,10 +233,10 @@ async function importFullBackup(b: BackupV2, mode: 'overwrite' | 'merge', deps: 
   const currentGroups = workspaceData[currentWorkspaceId ?? '']?.groups ?? []
   const newGroups = mode === 'overwrite'
     ? currentGroups
-    : mergeGroups(current.groups, b.appData.groups.map((g, i) => sanitizeGroup(g, i)))
+    : mergeGroups(current.groups, b.appData.groups.slice(0, IMPORT_LIMITS.groups).map((g, i) => sanitizeGroup(g, i)))
 
   if (mode === 'overwrite') {
-    deps.setAppData({ version: b.appData.version ?? current.version, settings, groups: newGroups })
+    deps.setAppData({ version, settings, groups: newGroups })
     await saveWorkspaces(workspaces)
     if (currentWorkspaceId) await setCurrentWorkspaceId(currentWorkspaceId)
     for (const ws of workspaces) await saveWorkspaceData(ws.id, workspaceData[ws.id])
@@ -362,9 +327,11 @@ export async function importData(deps: DataIODeps): Promise<void> {
       return
     }
     try {
-      const imported = JSON.parse(text) as BackupV2
-      if (imported.version !== 2) throw new Error('Invalid backup version')
-      await importFullBackup(imported, mode, deps)
+      const imported: unknown = JSON.parse(text)
+      if (!imported || typeof imported !== 'object') throw new Error('Invalid backup')
+      const version = (imported as { version?: unknown }).version
+      if (!BACKUP_VERSION_RE.test(String(version)) || Number(version) !== 2) throw new Error('Invalid backup version')
+      await importFullBackup(imported as BackupV2, mode, deps)
       deps.onDataChanged()
       deps.showToast(t('toastImported'))
     } catch {

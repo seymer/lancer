@@ -1,4 +1,5 @@
 import { t } from '../i18n'
+import { focusDialog, handleDialogKeydown, restoreFocus } from './dialogA11y'
 
 export class GroupModal {
   private el: HTMLElement
@@ -16,7 +17,7 @@ export class GroupModal {
     overlay.className = 'modal-overlay group-modal-overlay'
     overlay.id = 'groupModalOverlay'
     overlay.innerHTML = `
-      <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="groupModalTitle">
         <div class="modal-title" id="groupModalTitle">${t('newGroup')}</div>
         <div class="form-row">
           <label class="form-label" for="groupNameInput">${t('groupName')}</label>
@@ -34,9 +35,7 @@ export class GroupModal {
     overlay.querySelector('#groupModalCancelBtn')!.addEventListener('click', () => this.close(null))
     overlay.querySelector('#groupModalOkBtn')!.addEventListener('click', () => this.save())
     overlay.querySelector('#groupNameInput')!.addEventListener('keydown', (e: Event) => {
-      const ke = e as KeyboardEvent
-      if (ke.key === 'Enter') this.save()
-      if (ke.key === 'Escape') this.close(null)
+      if ((e as KeyboardEvent).key === 'Enter') this.save()
     })
     return overlay
   }
@@ -49,19 +48,12 @@ export class GroupModal {
     this.resolve?.(null)
     this.previouslyFocused = document.activeElement as HTMLElement | null
     this.el.classList.add('visible')
-    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown)
-    this.onKeyDown = (e: KeyboardEvent) => {
-      if (!this.el.classList.contains('visible')) return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        this.close(null)
-      }
-    }
-    document.addEventListener('keydown', this.onKeyDown)
-    setTimeout(() => {
-      input.focus()
-      input.select()
-    }, 80)
+    const dialog = this.el.querySelector<HTMLElement>('[role="dialog"]')!
+    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown, true)
+    this.onKeyDown = (e: KeyboardEvent) => handleDialogKeydown(e, dialog, () => this.close(null))
+    document.addEventListener('keydown', this.onKeyDown, true)
+    focusDialog(dialog, input)
+    requestAnimationFrame(() => input.select())
     return new Promise(resolve => { this.resolve = resolve })
   }
 
@@ -79,10 +71,10 @@ export class GroupModal {
   private close(name: string | null): void {
     this.el.classList.remove('visible')
     if (this.onKeyDown) {
-      document.removeEventListener('keydown', this.onKeyDown)
+      document.removeEventListener('keydown', this.onKeyDown, true)
       this.onKeyDown = null
     }
-    this.previouslyFocused?.focus()
+    restoreFocus(this.previouslyFocused)
     this.previouslyFocused = null
     this.resolve?.(name)
     this.resolve = null

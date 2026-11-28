@@ -23,7 +23,7 @@ describe('keyboard-accessible widget controls', () => {
     document.body.innerHTML = ''
   })
 
-  it('renders note completion as a labeled, stateful native button', () => {
+  it('renders note completion as a labeled, stateful native button', async () => {
     const note: NoteItem = { id: 'n1', text: 'Pay rent', done: false, createdAt: 1 }
     noteWidget = new NoteWidget([note])
     noteWidget.mount(document.body)
@@ -36,7 +36,9 @@ describe('keyboard-accessible widget controls', () => {
     checkbox?.click()
     const toggled = document.querySelector<HTMLButtonElement>('.note-checkbox')
     expect(toggled?.getAttribute('aria-pressed')).toBe('true')
-    expect(JSON.parse(localStorage.getItem('lancer_notes') ?? '[]')[0].done).toBe(true)
+    await vi.waitFor(() => {
+      expect(JSON.parse(localStorage.getItem('lancer_notes') ?? '[]')[0].done).toBe(true)
+    })
   })
 
   it('gives note deletion a native button and an accessible name', () => {

@@ -1,6 +1,7 @@
 import Sortable from 'sortablejs'
 import { t, getTranslatedCity } from '../i18n'
 import { escHtml as escapeHtml } from '../utils/escHtml'
+import { createReorderHandle } from './reorderA11y'
 import type { TimezoneConfig } from '../types'
 
 export interface WorldClockWidgetOptions {
@@ -88,6 +89,28 @@ export class WorldClockWidget {
         </div>
         ${this.options.onDelete ? `<button type="button" class="world-clock-delete" data-tz-id="${escapeHtml(tz.id)}" title="${t('delete')}"><i class="ri-close-line"></i></button>` : ''}
       `
+            if (this.options.onReorder) {
+                clockItem.prepend(createReorderHandle('world-clock-drag-handle', t('dragToReorder'), {
+                    getIndex: () => index,
+                    getCount: () => this.options.clocks.length,
+                    onMove: (from, to) => {
+                        const [moved] = this.options.clocks.splice(from, 1)
+                        this.options.clocks.splice(to, 0, moved)
+                        const parent = clockItem.parentElement
+                        if (parent) {
+                            const items = Array.from(parent.querySelectorAll<HTMLElement>('.world-clock-item'))
+                            const reference = to > from ? items[to + 1] ?? null : items[to]
+                            parent.insertBefore(clockItem, reference)
+                            Array.from(parent.children).forEach((node, i) => {
+                                (node as HTMLElement).dataset.index = String(i)
+                            })
+                        }
+                        this.options.onReorder!(this.options.clocks)
+                        clockItem.querySelector<HTMLElement>('.world-clock-drag-handle')?.focus()
+                    },
+                }))
+            }
+
             clocksContainer.appendChild(clockItem)
 
             // Capture element refs via constant class selectors (no user data in the

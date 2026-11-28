@@ -1,7 +1,8 @@
 import { t } from '../i18n'
-import { escHtml } from '../utils/escHtml'
+import { escAttr, escHtml } from '../utils/escHtml'
 import { genId } from '../store/storage'
 import type { TimezoneConfig } from '../types'
+import { handleDialogKeydown, restoreFocus } from './dialogA11y'
 
 interface City {
   name: string
@@ -130,17 +131,17 @@ export class CityPickerModal {
     overlay.className = 'modal-overlay'
 
     overlay.innerHTML = `
-      <div class="modal-box city-picker-modal">
+      <div class="modal-box city-picker-modal" role="dialog" aria-modal="true" aria-labelledby="cityPickerTitle">
         <div class="modal-header">
-          <h3>${t('worldClockAddCity')}</h3>
-          <button type="button" class="modal-close" id="cityPickerClose">
-            <i class="ri-close-line"></i>
+          <h3 id="cityPickerTitle">${t('worldClockAddCity')}</h3>
+          <button type="button" class="modal-close" id="cityPickerClose" aria-label="${escAttr(t('close'))}">
+            <i class="ri-close-line" aria-hidden="true"></i>
           </button>
         </div>
         <div class="modal-body">
           <div class="city-picker-search">
-            <i class="ri-search-line"></i>
-            <input type="text" id="citySearchInput" placeholder="${t('worldClockSearchCity')}" />
+            <i class="ri-search-line" aria-hidden="true"></i>
+            <input type="text" id="citySearchInput" aria-label="${escAttr(t('worldClockSearchCity'))}" placeholder="${escAttr(t('worldClockSearchCity'))}" />
           </div>
           <div class="city-picker-list" id="cityList"></div>
         </div>
@@ -179,13 +180,10 @@ export class CityPickerModal {
     this.el.style.display = 'flex'
     if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown)
     this.onKeyDown = (e: KeyboardEvent) => {
-      if (this.el.style.display === 'none') return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        this.close()
-      }
+      const dialog = this.el.querySelector<HTMLElement>('.city-picker-modal')
+      if (dialog) handleDialogKeydown(e, dialog, () => this.close())
     }
-    document.addEventListener('keydown', this.onKeyDown)
+    document.addEventListener('keydown', this.onKeyDown, true)
     setTimeout(() => {
       const input = this.el.querySelector<HTMLInputElement>('#citySearchInput')
       input?.focus()
@@ -197,10 +195,10 @@ export class CityPickerModal {
     const input = this.el.querySelector<HTMLInputElement>('#citySearchInput')
     if (input) input.value = ''
     if (this.onKeyDown) {
-      document.removeEventListener('keydown', this.onKeyDown)
+      document.removeEventListener('keydown', this.onKeyDown, true)
       this.onKeyDown = null
     }
-    this.previouslyFocused?.focus()
+    restoreFocus(this.previouslyFocused)
     this.previouslyFocused = null
   }
 
@@ -227,13 +225,13 @@ export class CityPickerModal {
     list.innerHTML = filtered.map(city => {
       const offset = city.offset || getDynamicOffset(city.timezone)
       return `
-      <div class="city-picker-item" data-timezone="${escHtml(city.timezone)}" data-label="${escHtml(city.nameEn)}">
+      <button type="button" class="city-picker-item" data-timezone="${escAttr(city.timezone)}" data-label="${escAttr(city.nameEn)}" aria-label="${escAttr(`${city.name}, ${city.country}, ${city.timezone}, ${offset}`)}">
         <div class="city-picker-item-main">
           <span class="city-picker-city">${escHtml(city.name)}</span>
           <span class="city-picker-country">${escHtml(city.country)}</span>
         </div>
         <span class="city-picker-offset">${escHtml(offset)}</span>
-      </div>
+      </button>
     `}).join('')
   }
 

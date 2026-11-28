@@ -71,6 +71,18 @@ let allTabs: TabInfo[] = []
 let tabGroups: TabGroup[] = []
 let selectedIds = new Set<number>()
 let existingUrls = new Set<string>()
+let selectViewTrigger: HTMLElement | null = null
+
+function setDisabled(button: HTMLButtonElement | null, disabled: boolean): void {
+  if (!button) return
+  button.disabled = disabled
+  button.classList.toggle('is-disabled', disabled)
+}
+
+/** Compare saved/tab URLs with the same normalization used for duplicate grouping. */
+function normalizedUrlSet(urls: string[]): Set<string> {
+  return new Set(urls.map(url => normalizeLinkForMatch(url)))
+}
 
 /* ── Retry wrapper for tab operations ── */
 async function retryTabOperation<T>(fn: () => Promise<T>, maxRetries = 3, delay = 100): Promise<T> {
@@ -117,8 +129,11 @@ async function init() {
     ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
     : themeSetting
   document.documentElement.dataset.theme = resolvedTheme
-  document.documentElement.lang = data.settings.language === 'auto' ? navigator.language : data.settings.language ?? 'en'
 
+  setDisabled(btnCurrent, true)
+  setDisabled(btnRestore, true)
+  setDisabled(btnSaveSelected, true)
+  setDisabled(btnCloseSelected, true)
   await applyLabels()
   await showCurrentTab()
   await showRestoreButton()
@@ -138,9 +153,13 @@ async function applyLabels() {
   if (lblDedupe) lblDedupe.textContent = t('popupDedupeLabel')
   if (lblSaveSelected) lblSaveSelected.textContent = t('popupSaveSelectedShort', { count: 0 })
   if (lblCloseSelected) lblCloseSelected.textContent = t('popupCloseSelected')
+  if (btnBack) btnBack.setAttribute('aria-label', t('back'))
   if (btnGroupNameToggle) btnGroupNameToggle.textContent = t('popupGroupNameToggle')
   if (lblGroupName) lblGroupName.textContent = t('readLaterGroupName')
-  if (groupNameInput) groupNameInput.placeholder = t('readLaterGroupNamePlaceholder')
+  if (groupNameInput) {
+    groupNameInput.placeholder = t('readLaterGroupNamePlaceholder')
+    groupNameInput.setAttribute('aria-labelledby', 'lblGroupName')
+  }
 
   if (typeof chrome !== 'undefined' && chrome.tabs) {
     const tabs = await chrome.tabs.query({ currentWindow: true })
@@ -159,7 +178,7 @@ async function showCurrentTab() {
     if (tabTitle) tabTitle.textContent = t('popupTabPreview')
     if (tabUrl) tabUrl.textContent = t('popupExtensionOnly')
     tabCard?.classList.add('is-invalid')
-    btnCurrent?.classList.add('is-disabled')
+    setDisabled(btnCurrent, true)
     return
   }
   try {
@@ -191,9 +210,9 @@ async function showCurrentTab() {
       showFaviconFallback(tab.url || '')
     }
 
+    setDisabled(btnCurrent, !isValid)
     if (!isValid) {
       tabCard?.classList.add('is-invalid')
-      btnCurrent?.classList.add('is-disabled')
       showToast(t('popupNoValidTab'), 'error')
     }
   } catch {
@@ -240,10 +259,11 @@ async function showRestoreButton() {
 
   if (!last) {
     if (lblRestoreSub) lblRestoreSub.textContent = t('popupRestoreNoData')
-    btnRestore?.classList.add('is-disabled')
+    setDisabled(btnRestore, true)
     return
   }
 
+  setDisabled(btnRestore, false)
   const time = timeAgo(last.addedAt)
   if (last.type === 'group') {
     if (lblRestoreSub) lblRestoreSub.textContent = t('popupRestoreLastSub', { count: last.group.items.length, time })
@@ -253,7 +273,7 @@ async function showRestoreButton() {
 }
 
 async function restoreLast() {
-  if (btnRestore?.classList.contains('is-disabled')) return
+  if (btnRestore?.disabled) return
 
   const data = await getReadLaterData()
   const last = findLastSaved(data)
@@ -291,14 +311,17 @@ function showToast(msg: string, type: 'success' | 'error' = 'success') {
 
 /* ── Save current tab ── */
 async function saveCurrent() {
-  if (btnCurrent?.classList.contains('is-disabled')) return
-  btnCurrent?.classList.add('is-disabled')
+  if (btnCurrent?.disabled) return
+  setDisabled(btnCurrent, true)
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
   if (!tab?.id || !tab.url || isBlockedUrl(tab.url)) return
 
   const data = await getReadLaterData()
-  const alreadySaved = data.ungrouped.some(x => x.url === tab.url)
-    || data.groups.some(g => g.items.some(x => x.url === tab.url))
+  const currentUrl = normalizeLinkForMatch(tab.url)
+  const alreadySaved = normalizedUrlSet([
+    ...data.ungrouped.map(x => x.url),
+    ...data.groups.flatMap(g => g.items.map(x => x.url)),
+  ]).has(currentUrl)
 
   btnCurrent?.classList.add('is-success')
   const icon = btnCurrent?.querySelector('i')
@@ -325,8 +348,8 @@ async function saveCurrent() {
 
 /* ── Save all tabs ── */
 async function saveAll() {
-  if (btnAll?.classList.contains('is-disabled')) return
-  btnAll?.classList.add('is-disabled')
+  if (btnAll?.disabled) return
+  setDisabled(btnAll, true)
   const tabs = await chrome.tabs.query({ currentWindow: true })
   const valid = tabs.filter(tab => tab.url && !isBlockedUrl(tab.url))
   if (valid.length === 0) {
@@ -339,15 +362,16 @@ async function saveAll() {
   }
 
   const data = await getReadLaterData()
-  const existingUrls = new Set([
+  const savedUrls = normalizedUrlSet([
     ...data.ungrouped.map(x => x.url),
     ...data.groups.flatMap(g => g.items.map(x => x.url)),
   ])
-  const toSave = valid.filter(tab => !existingUrls.has(tab.url!))
+  const toSave = valid.filter(tab => !savedUrls.has(normalizeLinkForMatch(tab.url!)))
   const seenUrls = new Set<string>()
   const dedupedToSave = toSave.filter(tab => {
-    if (seenUrls.has(tab.url!)) return false
-    seenUrls.add(tab.url!)
+    const key = normalizeLinkForMatch(tab.url!)
+    if (seenUrls.has(key)) return false
+    seenUrls.add(key)
     return true
   })
 
@@ -387,11 +411,12 @@ async function saveAll() {
 
 /* ── Select tabs view ── */
 async function openSelectView() {
+  selectViewTrigger = document.activeElement as HTMLElement | null
   const [tabs, data] = await Promise.all([
     chrome.tabs.query({ currentWindow: true }),
     getReadLaterData(),
   ])
-  existingUrls = new Set([
+  existingUrls = normalizedUrlSet([
     ...data.ungrouped.map(x => x.url),
     ...data.groups.flatMap(g => g.items.map(x => x.url)),
   ])
@@ -430,6 +455,7 @@ async function openSelectView() {
   groupNameWrap?.classList.add('hidden')
   btnGroupNameToggle?.classList.remove('hidden')
   if (groupNameInput) groupNameInput.value = ''
+  btnBack?.focus()
 }
 
 function updateSummary(): void {
@@ -446,6 +472,7 @@ function groupChecked(group: TabGroup): boolean {
 
 function renderTabList() {
   if (!tabList) return
+  const focusedKey = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('.popup-select-row')?.dataset.groupKey
   tabList.innerHTML = ''
   for (const group of tabGroups) {
     const tab = group.representative
@@ -460,19 +487,21 @@ function renderTabList() {
     li.innerHTML = `
       <span class="popup-select-cb"><i class="ri-check-line"></i></span>
       ${tab.favIconUrl ? `<img class="popup-select-row-favicon" width="14" height="14" src="${escAttr(tab.favIconUrl)}" alt="">` : ''}
-      <span class="popup-select-row-title" title="${escAttr(t('popupGoToTab'))}: ${escAttr(tab.title)}">${escHtml(tab.title)}</span>
+      <button type="button" class="popup-select-row-title" title="${escAttr(t('popupGoToTab'))}: ${escAttr(tab.title)}" aria-label="${escAttr(t('popupGoToTab'))}: ${escAttr(tab.title)}">${escHtml(tab.title)}</button>
       ${group.count > 1 ? `<span class="popup-select-dupe-badge">${group.count}x</span>` : ''}
-      ${existingUrls.has(tab.url) ? `<span class="popup-select-saved-badge">${escHtml(t('popupSavedBadge'))}</span>` : ''}
+      ${existingUrls.has(normalizeLinkForMatch(tab.url)) ? `<span class="popup-select-saved-badge">${escHtml(t('popupSavedBadge'))}</span>` : ''}
     `
     const favicon = li.querySelector<HTMLElement>('.popup-select-row-favicon')
     if (favicon) favicon.addEventListener('error', () => { favicon.style.display = 'none' })
-    li.querySelector('.popup-select-row-title')?.addEventListener('click', async (e) => {
+    const titleButton = li.querySelector<HTMLButtonElement>('.popup-select-row-title')
+    titleButton?.addEventListener('click', async (e) => {
       e.stopPropagation()
       try {
         await chrome.tabs.update(tab.id, { active: true })
         await chrome.windows.update(tab.windowId, { focused: true })
       } catch { /* tab may have closed */ }
     })
+    titleButton?.addEventListener('keydown', e => e.stopPropagation())
     li.addEventListener('click', () => toggleGroup(group, li))
     li.addEventListener('keydown', (e) => {
       if (e.key === ' ' || e.key === 'Enter') {
@@ -481,6 +510,9 @@ function renderTabList() {
       }
     })
     tabList.appendChild(li)
+  }
+  if (focusedKey) {
+    tabList.querySelector<HTMLElement>(`.popup-select-row[data-group-key="${CSS.escape(focusedKey)}"]`)?.focus()
   }
 }
 
@@ -518,16 +550,19 @@ function invertSelection(): void {
 
 function updateSaveLabel() {
   const selected = allTabs.filter(tab => selectedIds.has(tab.id))
-  const toSave = chkDedupe?.checked ? selected.filter(tab => !existingUrls.has(tab.url)) : selected
+  const toSave = chkDedupe?.checked
+    ? selected.filter(tab => !existingUrls.has(normalizeLinkForMatch(tab.url)))
+    : selected
   const count = new Set(toSave.map(tab => normalizeLinkForMatch(tab.url))).size
   if (lblSaveSelected) lblSaveSelected.textContent = t('popupSaveSelectedShort', { count })
-  btnSaveSelected?.classList.toggle('is-disabled', selectedIds.size === 0)
+  setDisabled(btnSaveSelected, selectedIds.size === 0)
+  setDisabled(btnCloseSelected, selectedIds.size === 0)
 }
 
 async function saveSelected() {
   if (selectedIds.size === 0) return
-  if (btnSaveSelected?.classList.contains('is-disabled')) return
-  btnSaveSelected?.classList.add('is-disabled')
+  if (btnSaveSelected?.disabled) return
+  setDisabled(btnSaveSelected, true)
 
   const selected = allTabs.filter(tab => selectedIds.has(tab.id))
   const data = await getReadLaterData()
@@ -535,13 +570,14 @@ async function saveSelected() {
 
   let toSave = selected
   if (chkDedupe?.checked) {
-    toSave = selected.filter(tab => !existingUrls.has(tab.url))
+    toSave = selected.filter(tab => !existingUrls.has(normalizeLinkForMatch(tab.url)))
   }
   // 当前 tabs 去重（总是执行）
   const seenUrls = new Set<string>()
   const dedupedToSave = toSave.filter(tab => {
-    if (seenUrls.has(tab.url)) return false
-    seenUrls.add(tab.url)
+    const key = normalizeLinkForMatch(tab.url)
+    if (seenUrls.has(key)) return false
+    seenUrls.add(key)
     return true
   })
 
@@ -571,7 +607,7 @@ async function saveSelected() {
 }
 
 async function closeSelected(): Promise<void> {
-  if (selectedIds.size === 0) return
+  if (selectedIds.size === 0 || btnCloseSelected?.disabled) return
   const count = selectedIds.size
   const ids = [...selectedIds]
   await retryTabOperation(() => chrome.tabs.remove(ids))
@@ -583,6 +619,8 @@ async function closeSelected(): Promise<void> {
 function goBack() {
   viewSelect?.classList.add('hidden')
   viewMain?.classList.remove('hidden')
+  selectViewTrigger?.focus()
+  selectViewTrigger = null
 }
 
 /* ── Events ── */

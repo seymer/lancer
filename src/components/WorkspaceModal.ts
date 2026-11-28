@@ -3,6 +3,8 @@ import { t } from '../i18n'
 import { genId } from '../store/storage'
 import { escHtml, escAttr } from '../utils/escHtml'
 import { shouldConfirm } from '../utils/confirmPolicy'
+import { escAttr as escapeAttr } from '../utils/escHtml'
+import { DialogFocusScope, focusDialog, handleDialogKeydown, restoreFocus } from './dialogA11y'
 
 const MAX_WIDTH = 20
 const strWidth = (s: string) => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 0x2E7F ? 2 : 1), 0)
@@ -29,12 +31,19 @@ export class WorkspaceModal {
   private manageModal: HTMLElement | null = null
   private onKeyDown: ((e: KeyboardEvent) => void) | null = null
   private previouslyFocused: HTMLElement | null = null
+  private editOverlay: HTMLElement | null = null
+  private editScope: DialogFocusScope | null = null
+  private confirmOverlay: HTMLElement | null = null
+  private confirmScope: DialogFocusScope | null = null
 
   constructor(options: WorkspaceModalOptions) {
     this.options = options
     this.overlay = document.createElement('div')
     this.overlay.className = 'modal-overlay'
     this.render()
+    this.overlay.addEventListener('click', (e) => {
+      if (e.target === this.overlay && this.overlay.classList.contains('visible')) this.close()
+    })
   }
 
   private render(): void {
@@ -63,23 +72,26 @@ export class WorkspaceModal {
     
     const modal = document.createElement('div')
     modal.className = 'modal workspace-modal'
-    
+    modal.setAttribute('role', 'dialog')
+    modal.setAttribute('aria-modal', 'true')
+    modal.setAttribute('aria-labelledby', 'workspaceCreateTitle')
+
     const iconStyle = this.options.getIconStyle?.() || 'line'
     const iconButtons = iconOptions.map(name => 
-      `<button class="icon-option" data-icon="${name}" title="${name}">
-        <i class="ri-${name}-${iconStyle}"></i>
+      `<button type="button" class="icon-option" data-icon="${name}" title="${name}" aria-label="${name}" aria-pressed="false">
+        <i class="ri-${name}-${iconStyle}" aria-hidden="true"></i>
       </button>`
     ).join('')
     
     modal.innerHTML = `
       <div class="modal-header">
-        <h3>${t('workspace.createTitle')}</h3>
-        <button class="modal-close"><i class="ri-close-line"></i></button>
+        <h3 id="workspaceCreateTitle">${t('workspace.createTitle')}</h3>
+        <button type="button" class="modal-close" aria-label="${escapeAttr(t('close'))}"><i class="ri-close-line" aria-hidden="true"></i></button>
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label>${t('workspace.name')}</label>
-          <input type="text" class="workspace-name-input" placeholder="${t('workspace.namePlaceholder')}" maxlength="20" />
+          <label for="workspaceCreateName">${t('workspace.name')}</label>
+          <input type="text" id="workspaceCreateName" class="workspace-name-input" placeholder="${t('workspace.namePlaceholder')}" maxlength="20" />
         </div>
         <div class="form-group">
           <label>${t('workspace.icon')}</label>
@@ -89,8 +101,8 @@ export class WorkspaceModal {
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn-cancel">${t('cancel')}</button>
-        <button class="btn-primary">${t('save')}</button>
+        <button type="button" class="btn-cancel">${t('cancel')}</button>
+        <button type="button" class="btn-primary">${t('save')}</button>
       </div>
     `
 
@@ -110,14 +122,15 @@ export class WorkspaceModal {
     counter.textContent = `0 / ${MAX_LEN}`
     nameInput.insertAdjacentElement('afterend', counter)
 
-    nameInput.focus()
-
     // Icon selection
-    modal.querySelectorAll('.icon-option').forEach(btn => {
+    modal.querySelectorAll<HTMLButtonElement>('.icon-option').forEach(btn => {
       btn.addEventListener('click', () => {
-        modal.querySelectorAll('.icon-option').forEach(b => b.classList.remove('selected'))
-        btn.classList.add('selected')
-        selectedIcon = (btn as HTMLElement).dataset.icon!
+        modal.querySelectorAll<HTMLButtonElement>('.icon-option').forEach(b => {
+          const active = b === btn
+          b.classList.toggle('selected', active)
+          b.setAttribute('aria-pressed', String(active))
+        })
+        selectedIcon = btn.dataset.icon!
       })
     })
 
@@ -166,7 +179,10 @@ export class WorkspaceModal {
   private renderManageMode(): void {
     const modal = document.createElement('div')
     modal.className = 'modal workspace-modal manage-mode'
-    
+    modal.setAttribute('role', 'dialog')
+    modal.setAttribute('aria-modal', 'true')
+    modal.setAttribute('aria-labelledby', 'workspaceManageTitle')
+
     const workspaceItems = this.options.workspaces.map(ws => {
       const isCurrent = ws.id === this.options.currentId
       const icon = ws.icon?.startsWith('ri-') 
@@ -178,11 +194,11 @@ export class WorkspaceModal {
           <span class="workspace-name">${escHtml(ws.name)}</span>
           ${isCurrent ? `<span class="current-badge">${t('workspace.current')}</span>` : ''}
           <div class="workspace-actions">
-            <button class="btn-icon btn-rename" data-id="${escAttr(ws.id)}" title="${t('renameGroup')}">
-              <i class="ri-edit-line"></i>
+            <button type="button" class="btn-icon btn-rename" data-id="${escAttr(ws.id)}" title="${escapeAttr(t('renameGroup'))}" aria-label="${escapeAttr(t('renameGroup'))}">
+              <i class="ri-edit-line" aria-hidden="true"></i>
             </button>
-            <button class="btn-icon btn-delete" data-id="${escAttr(ws.id)}" title="${t('delete')}" ${this.options.workspaces.length === 1 ? 'disabled' : ''}>
-              <i class="ri-delete-bin-line"></i>
+            <button type="button" class="btn-icon btn-delete" data-id="${escAttr(ws.id)}" title="${escapeAttr(t('delete'))}" aria-label="${escapeAttr(t('delete'))}" ${this.options.workspaces.length === 1 ? 'disabled' : ''}>
+              <i class="ri-delete-bin-line" aria-hidden="true"></i>
             </button>
           </div>
         </div>
@@ -191,17 +207,17 @@ export class WorkspaceModal {
 
     modal.innerHTML = `
       <div class="modal-header">
-        <h3>${t('workspace.manageTitle')}</h3>
-        <button class="modal-close"><i class="ri-close-line"></i></button>
+        <h3 id="workspaceManageTitle">${t('workspace.manageTitle')}</h3>
+        <button type="button" class="modal-close" aria-label="${escapeAttr(t('close'))}"><i class="ri-close-line" aria-hidden="true"></i></button>
       </div>
       <div class="modal-body">
         <div class="workspace-manage-toolbar">
-          <button class="btn-create-workspace"><i class="ri-add-line"></i> ${t('workspace.createTitle') || 'New Workspace'}</button>
+          <button type="button" class="btn-create-workspace"><i class="ri-add-line" aria-hidden="true"></i> ${t('workspace.createTitle') || 'New Workspace'}</button>
         </div>
         ${workspaceItems || `<div class="empty-state">${t('workspace.empty')}</div>`}
       </div>
       <div class="modal-footer">
-        <button class="btn-cancel">${t('close')}</button>
+        <button type="button" class="btn-cancel">${t('close')}</button>
       </div>
     `
 
@@ -238,6 +254,7 @@ export class WorkspaceModal {
   }
 
   private showEditDialog(workspace: Workspace): void {
+    this.closeEditOverlay()
     const iconOptions = [
       'home',
       'briefcase',
@@ -257,22 +274,26 @@ export class WorkspaceModal {
     const currentIconName = workspace.icon?.replace(`-${iconStyle}`, '').replace('ri-', '') || 'folder'
     
     const iconButtons = iconOptions.map(name => 
-      `<button class="icon-option ${name === currentIconName ? 'selected' : ''}" data-icon="${name}" title="${name}">
-        <i class="ri-${name}-${iconStyle}"></i>
+      `<button type="button" class="icon-option ${name === currentIconName ? 'selected' : ''}" data-icon="${name}" title="${name}"
+        aria-label="${name}" aria-pressed="${name === currentIconName}">
+        <i class="ri-${name}-${iconStyle}" aria-hidden="true"></i>
       </button>`
     ).join('')
     
     const editModal = document.createElement('div')
     editModal.className = 'modal workspace-modal'
+    editModal.setAttribute('role', 'dialog')
+    editModal.setAttribute('aria-modal', 'true')
+    editModal.setAttribute('aria-labelledby', 'workspaceEditTitle')
     editModal.innerHTML = `
       <div class="modal-header">
-        <h3>${t('workspace.editTitle') || 'Edit Workspace'}</h3>
-        <button class="modal-close"><i class="ri-close-line"></i></button>
+        <h3 id="workspaceEditTitle">${t('workspace.editTitle') || 'Edit Workspace'}</h3>
+        <button type="button" class="modal-close" aria-label="${escapeAttr(t('close'))}"><i class="ri-close-line" aria-hidden="true"></i></button>
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label>${t('workspace.name')}</label>
-          <input type="text" class="workspace-name-input" value="${escAttr(workspace.name)}" maxlength="20" />
+          <label for="workspaceEditName">${t('workspace.name')}</label>
+          <input type="text" id="workspaceEditName" class="workspace-name-input" value="${escAttr(workspace.name)}" maxlength="20" />
         </div>
         <div class="form-group">
           <label>${t('workspace.icon')}</label>
@@ -282,17 +303,18 @@ export class WorkspaceModal {
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-cancel">${t('cancel')}</button>
-        <button class="btn btn-primary">${t('save')}</button>
+        <button type="button" class="btn btn-cancel">${t('cancel')}</button>
+        <button type="button" class="btn btn-primary">${t('save')}</button>
       </div>
     `
-    
+
     const editOverlay = document.createElement('div')
     editOverlay.className = 'modal-overlay'
     editOverlay.appendChild(editModal)
     document.body.appendChild(editOverlay)
     editOverlay.classList.add('visible')
-    
+    this.editOverlay = editOverlay
+
     const nameInput = editModal.querySelector('.workspace-name-input') as HTMLInputElement
     let selectedIcon = currentIconName
 
@@ -303,14 +325,18 @@ export class WorkspaceModal {
     counter.textContent = `${strWidth(nameInput.value)} / ${MAX_LEN}`
     nameInput.insertAdjacentElement('afterend', counter)
 
-    nameInput.focus()
-    nameInput.select()
-    
-    editModal.querySelectorAll('.icon-option').forEach(btn => {
+    this.editScope = new DialogFocusScope(editModal, () => this.closeEditOverlay(), () => nameInput)
+    this.editScope.activate()
+    requestAnimationFrame(() => nameInput.select())
+
+    editModal.querySelectorAll<HTMLButtonElement>('.icon-option').forEach(btn => {
       btn.addEventListener('click', () => {
-        editModal.querySelectorAll('.icon-option').forEach(b => b.classList.remove('selected'))
-        btn.classList.add('selected')
-        selectedIcon = (btn as HTMLElement).dataset.icon!
+        editModal.querySelectorAll<HTMLButtonElement>('.icon-option').forEach(b => {
+          const active = b === btn
+          b.classList.toggle('selected', active)
+          b.setAttribute('aria-pressed', String(active))
+        })
+        selectedIcon = btn.dataset.icon!
       })
     })
     
@@ -318,10 +344,7 @@ export class WorkspaceModal {
     const cancelBtn = editModal.querySelector('.btn-cancel') as HTMLButtonElement
     const closeBtn = editModal.querySelector('.modal-close') as HTMLButtonElement
     
-    const closeEditModal = () => {
-      editOverlay.classList.remove('visible')
-      setTimeout(() => editOverlay.remove(), 200)
-    }
+    const closeEditModal = () => this.closeEditOverlay()
     
     const showNameError = () => {
       nameInput.classList.add('input-error')
@@ -363,23 +386,27 @@ export class WorkspaceModal {
   }
 
   private showDeleteConfirm(workspace: Workspace): void {
+    this.closeConfirmOverlay()
     if (!shouldConfirm(true)) {
       this.options.onDelete?.(workspace.id)
       return
     }
     const confirmModal = document.createElement('div')
     confirmModal.className = 'modal confirm-modal'
+    confirmModal.setAttribute('role', 'dialog')
+    confirmModal.setAttribute('aria-modal', 'true')
+    confirmModal.setAttribute('aria-labelledby', 'workspaceDeleteTitle')
     confirmModal.innerHTML = `
       <div class="modal-header">
-        <h3>${t('delete')}</h3>
-        <button class="modal-close"><i class="ri-close-line"></i></button>
+        <h3 id="workspaceDeleteTitle">${t('delete')}</h3>
+        <button type="button" class="modal-close" aria-label="${escapeAttr(t('close'))}"><i class="ri-close-line" aria-hidden="true"></i></button>
       </div>
       <div class="modal-body">
         <p>${t('workspace.deleteConfirm').replace('{name}', `<strong>${escHtml(workspace.name)}</strong>`)}</p>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-cancel">${t('cancel')}</button>
-        <button class="btn btn-delete">${t('delete')}</button>
+        <button type="button" class="btn btn-cancel">${t('cancel')}</button>
+        <button type="button" class="btn btn-delete">${t('delete')}</button>
       </div>
     `
     
@@ -388,15 +415,16 @@ export class WorkspaceModal {
     confirmOverlay.appendChild(confirmModal)
     document.body.appendChild(confirmOverlay)
     confirmOverlay.classList.add('visible')
-    
+    this.confirmOverlay = confirmOverlay
+
     const deleteBtn = confirmModal.querySelector('.btn-delete') as HTMLButtonElement
     const cancelBtn = confirmModal.querySelector('.btn-cancel') as HTMLButtonElement
     const closeBtn = confirmModal.querySelector('.modal-close') as HTMLButtonElement
-    
-    const closeConfirmModal = () => {
-      confirmOverlay.classList.remove('visible')
-      setTimeout(() => confirmOverlay.remove(), 200)
-    }
+
+    this.confirmScope = new DialogFocusScope(confirmModal, () => this.closeConfirmOverlay(), () => cancelBtn)
+    this.confirmScope.activate()
+
+    const closeConfirmModal = () => this.closeConfirmOverlay()
     
     deleteBtn.addEventListener('click', () => {
       this.options.onDelete?.(workspace.id)
@@ -414,18 +442,14 @@ export class WorkspaceModal {
     document.body.appendChild(this.overlay)
     this.previouslyFocused = document.activeElement as HTMLElement | null
     this.overlay.classList.add('visible')
-    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown)
-    this.onKeyDown = (e: KeyboardEvent) => {
-      if (!this.overlay.classList.contains('visible')) return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        this.close()
-      }
-    }
-    document.addEventListener('keydown', this.onKeyDown)
-    this.overlay.addEventListener('click', (e) => {
-      if (e.target === this.overlay) this.close()
-    })
+    const dialog = this.overlay.querySelector<HTMLElement>('[role="dialog"]')!
+    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown, true)
+    this.onKeyDown = (e: KeyboardEvent) => handleDialogKeydown(e, dialog, () => this.close())
+    document.addEventListener('keydown', this.onKeyDown, true)
+    const preferred = this.options.mode === 'create'
+      ? this.overlay.querySelector<HTMLElement>('#workspaceCreateName')
+      : this.overlay.querySelector<HTMLElement>('.btn-create-workspace')
+    focusDialog(dialog, preferred)
   }
 
   refreshManageList(): void {
@@ -442,11 +466,11 @@ export class WorkspaceModal {
           <span class="workspace-name">${escHtml(ws.name)}</span>
           ${isCurrent ? `<span class="current-badge">${t('workspace.current')}</span>` : ''}
           <div class="workspace-actions">
-            <button class="btn-icon btn-rename" data-id="${escAttr(ws.id)}" title="${t('renameGroup')}">
-              <i class="ri-edit-line"></i>
+            <button type="button" class="btn-icon btn-rename" data-id="${escAttr(ws.id)}" title="${escapeAttr(t('renameGroup'))}" aria-label="${escapeAttr(t('renameGroup'))}">
+              <i class="ri-edit-line" aria-hidden="true"></i>
             </button>
-            <button class="btn-icon btn-delete" data-id="${escAttr(ws.id)}" title="${t('delete')}" ${this.options.workspaces.length === 1 ? 'disabled' : ''}>
-              <i class="ri-delete-bin-line"></i>
+            <button type="button" class="btn-icon btn-delete" data-id="${escAttr(ws.id)}" title="${escapeAttr(t('delete'))}" aria-label="${escapeAttr(t('delete'))}" ${this.options.workspaces.length === 1 ? 'disabled' : ''}>
+              <i class="ri-delete-bin-line" aria-hidden="true"></i>
             </button>
           </div>
         </div>
@@ -484,13 +508,33 @@ export class WorkspaceModal {
   }
 
   close(): void {
+    this.closeNestedDialogs()
     this.overlay.classList.remove('visible')
     if (this.onKeyDown) {
-      document.removeEventListener('keydown', this.onKeyDown)
+      document.removeEventListener('keydown', this.onKeyDown, true)
       this.onKeyDown = null
     }
-    this.previouslyFocused?.focus()
+    restoreFocus(this.previouslyFocused)
     this.previouslyFocused = null
-    setTimeout(() => this.overlay.remove(), 200)
+    this.overlay.remove()
+  }
+
+  private closeNestedDialogs(): void {
+    this.closeEditOverlay()
+    this.closeConfirmOverlay()
+  }
+
+  private closeEditOverlay(): void {
+    this.editScope?.deactivate()
+    this.editScope = null
+    this.editOverlay?.remove()
+    this.editOverlay = null
+  }
+
+  private closeConfirmOverlay(): void {
+    this.confirmScope?.deactivate()
+    this.confirmScope = null
+    this.confirmOverlay?.remove()
+    this.confirmOverlay = null
   }
 }

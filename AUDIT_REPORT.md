@@ -37,5 +37,43 @@ All identified findings across accessibility, lifecycle cleanup, privacy safegua
 ## Verification
 
 - Automated test suites: `tests/audit-regressions.test.ts`, `tests/dev-cors.test.ts`, `tests/widgets.test.ts`, `tests/icon-upload.test.ts`, `tests/import-injection.test.ts`, and `tests/share-codec.test.ts`.
-- Locale key parity: 425 keys in each of the four locales (`zh-CN`, `zh-TW`, `en`, `ja`) with 100% key parity.
+- Locale key parity: 457 keys in each of the four locales (`zh-CN`, `zh-TW`, `en`, `ja`) with 100% key parity.
 - Version parity: `package.json` and `manifest.json` matched at `1.0.8`.
+
+## 2026-11-27 Follow-up Fixes
+
+Scope: new tab, popup, side panel, shared components, storage, import/export, URL privacy and responsive layout.
+
+### Cross-page data consistency
+
+- Replaced timer-based "self write" guesses in the new tab and side panel with `subscribeDataStorage()`.
+- `storage.ts` now serializes writes per key, recognizes its own `onChanged` events, re-merges optimistic concurrent writes, and syncs the final persisted value back into the caller's object.
+- Global settings saves no longer copy the active workspace's groups into the legacy global record, so workspace data cannot be contaminated by a settings change.
+- Workspace switches are queued and generation-guarded; user-initiated switches use `pushState` while hash/back-forward navigation does not create duplicate history entries.
+
+### Accessibility & keyboard ergonomics
+
+- Added a localized skip link, a native calendar button with `aria-expanded`, localized icon-button labels, and a focus trap for the topmost visible overlay.
+- Global shortcuts are suppressed while a dialog or settings panel is open, and the date label updates on wall-clock minute boundaries with proper teardown.
+- Popup uses a semantic `<main>`, real disabled buttons, an associated group-name label, keyboard-accessible title buttons, focus restoration between views, and a body-level live toast.
+- Components share `dialogA11y.ts` for stacked-dialog focus handling; selection rows and drag/reorder controls expose correct roles and labels.
+
+### Import, URL & privacy hardening
+
+- Backup import uses shared allowlists and collection limits; `syncEnabled` remains device-local and is never restored from a backup.
+- URL normalization strips control characters, rejects script/data URLs, and centralizes file-scheme access checks before programmatic navigation or bulk opening.
+- Favicon lookups only receive validated hostnames; intranet, loopback, CGNAT and raw domain-override values are never forwarded to third-party services.
+
+### Performance & responsive layout
+
+- Duplicate-newtab checks are debounced, and redundant full re-renders were removed from routine storage updates.
+- Preserved the quick-links `1fr auto 1fr` grid contract, fluid `clamp()` sizing and ellipsis chain for long Read Later titles.
+- Tokenized z-index and contrast colors, added 44px touch targets, and made toasts wrap within the viewport.
+
+### Verification
+
+- `npx tsc --noEmit`, `npm run build`, `npm run check`, and `git diff --check`: all passed.
+- `npm test`: 18 files / 77 tests passed.
+- Headless Brave/CDP checks at 320, 400, 600, 901, 1065, and 1280px: no horizontal overflow, no topbar overlap, and the quick-links menu was hit-testable at every width.
+- Computed quick-links grid stayed `1fr auto 1fr` with the center in column 2, actions in column 3 (`justify-self: end`), and no `position: relative` / custom `z-index` on the menu button.
+- Long Read Later titles remained ellipsized (`scrollWidth > clientWidth`, `text-overflow: ellipsis`, `overflow: hidden`), and long toasts wrapped without widening the page.

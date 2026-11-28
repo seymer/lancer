@@ -1,9 +1,13 @@
 import Sortable from 'sortablejs'
 import { t } from '../i18n'
-import { escHtml as escapeHtml } from '../utils/escHtml'
+import { escAttr, escHtml as escapeHtml } from '../utils/escHtml'
+import { cleanString, IMPORT_LIMITS } from '../validation'
 import { pickIndexByDate } from '../data/dailyWisdom'
 import { showUndoToast } from '../utils/toast'
 import type { ConfirmOptions } from './ConfirmModal'
+import { DialogFocusScope, focusDialog, handleDialogKeydown, restoreFocus } from './dialogA11y'
+
+const MAX_IMPORTED_QUOTES = 500
 
 export interface Quote {
   text: string
@@ -24,6 +28,7 @@ export class QuotesModal {
   private onKeyDown: ((e: KeyboardEvent) => void) | null = null
   private previouslyFocused: HTMLElement | null = null
   private importChoiceOverlay: HTMLElement | null = null
+  private importChoiceScope: DialogFocusScope | null = null
 
   constructor(options: QuotesModalOptions | ((quotes: Quote[]) => void)) {
     this.options = typeof options === 'function' ? { onSave: options } : options
@@ -35,11 +40,11 @@ export class QuotesModal {
     const overlay = document.createElement('div')
     overlay.className = 'modal-overlay quotes-modal-overlay'
     overlay.innerHTML = `
-      <div class="modal-box quotes-modal-box">
+      <div class="modal-box quotes-modal-box" role="dialog" aria-modal="true" aria-labelledby="quotesModalTitle">
         <div class="modal-header">
-          <h3>${t('quotesManagement')}</h3>
-          <button type="button" class="modal-close" id="quotesModalClose" aria-label="${t('close')}">
-            <i class="remix-icon ri-close-line"></i>
+          <h3 id="quotesModalTitle">${t('quotesManagement')}</h3>
+          <button type="button" class="modal-close" id="quotesModalClose" aria-label="${escAttr(t('close'))}">
+            <i class="remix-icon ri-close-line" aria-hidden="true"></i>
           </button>
         </div>
         <div class="modal-body">
@@ -89,28 +94,25 @@ export class QuotesModal {
     this.updateTodayPreview()
     this.previouslyFocused = document.activeElement as HTMLElement | null
     this.el.style.display = 'flex'
-    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown)
-    this.onKeyDown = (e: KeyboardEvent) => {
-      if (this.el.style.display === 'none') return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        this.close()
-      }
-    }
-    document.addEventListener('keydown', this.onKeyDown)
+    const dialog = this.el.querySelector<HTMLElement>('[role="dialog"]')!
+    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown, true)
+    this.onKeyDown = (e: KeyboardEvent) => handleDialogKeydown(e, dialog, () => this.close())
+    document.addEventListener('keydown', this.onKeyDown, true)
+    focusDialog(dialog, this.el.querySelector<HTMLElement>('#addQuoteBtn'))
   }
 
   close(): void {
+    this.closeImportChoice()
     this.el.style.display = 'none'
     if (this.sortable) {
       this.sortable.destroy()
       this.sortable = null
     }
     if (this.onKeyDown) {
-      document.removeEventListener('keydown', this.onKeyDown)
+      document.removeEventListener('keydown', this.onKeyDown, true)
       this.onKeyDown = null
     }
-    this.previouslyFocused?.focus()
+    restoreFocus(this.previouslyFocused)
     this.previouslyFocused = null
   }
 
@@ -152,11 +154,11 @@ export class QuotesModal {
           <textarea class="form-input quote-text" placeholder="${t('quoteText')}" rows="2">${escapeHtml(q.text)}</textarea>
           <input type="text" class="form-input quote-author" placeholder="${t('quoteAuthor')}" value="${escapeHtml(q.author || '')}">
         </div>
-        <button type="button" class="btn-icon" data-action="duplicate" data-index="${i}" title="${t('quoteDuplicate')}">
-          <i class="remix-icon ri-file-copy-line"></i>
+        <button type="button" class="btn-icon" data-action="duplicate" data-index="${i}" title="${t('quoteDuplicate')}" aria-label="${escAttr(t('quoteDuplicate'))}">
+          <i class="remix-icon ri-file-copy-line" aria-hidden="true"></i>
         </button>
-        <button type="button" class="btn-icon btn-danger" data-action="delete" data-index="${i}" title="${t('delete')}">
-          <i class="remix-icon ri-delete-bin-line"></i>
+        <button type="button" class="btn-icon btn-danger" data-action="delete" data-index="${i}" title="${t('delete')}" aria-label="${escAttr(t('delete'))}">
+          <i class="remix-icon ri-delete-bin-line" aria-hidden="true"></i>
         </button>
       </div>
     `).join('')
@@ -243,6 +245,8 @@ export class QuotesModal {
   }
 
   private closeImportChoice(): void {
+    this.importChoiceScope?.deactivate()
+    this.importChoiceScope = null
     this.importChoiceOverlay?.remove()
     this.importChoiceOverlay = null
   }
@@ -255,7 +259,7 @@ export class QuotesModal {
       <div class="modal-box quotes-import-choice" role="dialog" aria-modal="true" aria-labelledby="quotesImportChoiceTitle">
         <div class="modal-header">
           <h3 id="quotesImportChoiceTitle">${t('quotesImport')}</h3>
-          <button type="button" class="modal-close" data-action="cancel" aria-label="${t('close')}"><i class="remix-icon ri-close-line"></i></button>
+          <button type="button" class="modal-close" data-action="cancel" aria-label="${escAttr(t('close'))}"><i class="remix-icon ri-close-line" aria-hidden="true"></i></button>
         </div>
         <div class="modal-body">
           <p>${t('quotesImportChoiceMessage', { count: String(parsed.length) })}</p>
@@ -280,8 +284,14 @@ export class QuotesModal {
       this.updateTodayPreview()
     })
     document.body.appendChild(overlay)
-    requestAnimationFrame(() => overlay.classList.add('visible'))
     this.importChoiceOverlay = overlay
+    requestAnimationFrame(() => overlay.classList.add('visible'))
+    this.importChoiceScope = new DialogFocusScope(
+      overlay,
+      () => this.closeImportChoice(),
+      () => overlay.querySelector<HTMLElement>('.modal-footer [data-action="cancel"]'),
+    )
+    this.importChoiceScope.activate()
   }
 
   private onImportFile(e: Event): void {
@@ -297,8 +307,12 @@ export class QuotesModal {
         const arr = Array.isArray(data) ? data : [data]
         const parsed: Quote[] = arr
           .filter((x): x is Record<string, unknown> => x != null && typeof x === 'object')
-          .map(x => ({ text: String(x.text ?? ''), author: x.author ? String(x.author) : undefined }))
-          .filter(q => q.text.trim())
+          .map(x => ({
+            text: cleanString(x.text, IMPORT_LIMITS.text) ?? '',
+            author: x.author == null ? undefined : cleanString(x.author, IMPORT_LIMITS.title) || undefined,
+          }))
+          .filter(q => !!q.text)
+          .slice(0, MAX_IMPORTED_QUOTES)
         if (parsed.length === 0) return
         this.showImportChoice(parsed)
       } catch {

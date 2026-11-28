@@ -9,7 +9,7 @@
 </head>
 <body>
   <!-- Main view -->
-  <div class="popup-main" id="viewMain">
+  <main class="popup-main" id="viewMain">
     <header class="popup-header">
       <span class="popup-title">LANCER</span>
       <span class="popup-tab-count" id="tabCount"></span>
@@ -25,14 +25,14 @@
       </div>
 
       <div class="popup-row">
-        <button type="button" class="popup-action primary" id="btnCurrent">
+        <button type="button" class="popup-action primary" id="btnCurrent" disabled>
           <span class="popup-action-icon"><i class="ri-bookmark-line"></i></span>
           <span class="popup-action-body">
             <span class="popup-action-title" id="lblCurrent"></span>
             <span class="popup-action-sub" id="lblCurrentSub"></span>
           </span>
         </button>
-        <button type="button" class="popup-action" id="btnRestore">
+        <button type="button" class="popup-action" id="btnRestore" disabled>
           <span class="popup-action-icon"><i class="ri-history-line"></i></span>
           <span class="popup-action-body">
             <span class="popup-action-title" id="lblRestore"></span>
@@ -58,14 +58,12 @@
         </button>
       </div>
     </div>
-
-    <div class="popup-toast" id="toast" role="status" aria-live="polite"></div>
-  </div>
+  </main>
 
   <!-- Select tabs view -->
   <div class="popup-select hidden" id="viewSelect">
     <header class="popup-select-head">
-      <button type="button" class="popup-select-back" id="btnBack">
+      <button type="button" class="popup-select-back" id="btnBack" aria-label="Back">
         <i class="ri-arrow-left-s-line"></i>
       </button>
       <span class="popup-select-title" id="lblSelectTitle"></span>
@@ -80,7 +78,7 @@
     <div class="popup-group-toggle-wrap">
       <button type="button" class="popup-group-toggle" id="btnGroupNameToggle"></button>
       <div class="popup-select-group-name hidden" id="groupNameWrap">
-        <label class="popup-group-label" id="lblGroupName"></label>
+        <label class="popup-group-label" id="lblGroupName" for="groupNameInput"></label>
         <input class="popup-select-input" id="groupNameInput" type="text" autocomplete="off" spellcheck="false">
       </div>
     </div>
@@ -93,14 +91,16 @@
     <ul class="popup-select-list" id="tabList"></ul>
 
     <footer class="popup-select-footer">
-      <button type="button" class="popup-action primary popup-action--sm" id="btnSaveSelected">
+      <button type="button" class="popup-action primary popup-action--sm" id="btnSaveSelected" disabled>
         <span class="popup-action-title" id="lblSaveSelected"></span>
       </button>
-      <button type="button" class="popup-action popup-action--sm" id="btnCloseSelected">
+      <button type="button" class="popup-action popup-action--sm" id="btnCloseSelected" disabled>
         <span class="popup-action-title" id="lblCloseSelected"></span>
       </button>
     </footer>
   </div>
+
+  <div class="popup-toast" id="toast" role="status" aria-live="polite"></div>
 
   <script type="module" src="./popup.ts"></script>
 </body>

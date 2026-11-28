@@ -4,10 +4,11 @@ import { t } from '../i18n'
 import { escHtml, escAttr, sanitizeHref, validateUrl } from '../utils/escHtml'
 import { decodeReadLaterShare, encodeReadLaterShare } from '../utils/readLaterShare'
 import { closeExtraNewTabs, resolveNewTabKeepId, retryTabOperation } from '../utils/tabCleanup'
-import { focusExistingTab } from '../utils/openLink'
+import { filterOpenableUrls, focusExistingTab } from '../utils/openLink'
 import { saveAsBookmarkFolder, saveAsNavGroup, type TransferItem } from '../utils/readLaterTransfer'
 import { showUndoToast } from '../utils/toast'
 import type { ConfirmOptions } from './ConfirmModal'
+import { DialogFocusScope } from './dialogA11y'
 
 /** Sentinel for selection mode when source is ungrouped items */
 const UNGROUPED_ID = '__ungrouped__'
@@ -24,10 +25,15 @@ export class ReadLaterWidget {
   private options: ReadLaterWidgetOptions
   private selectOverlay: HTMLElement | null = null
   private selectOverlayCleanup: (() => void) | null = null
+  private selectScope: DialogFocusScope | null = null
   private addAllOverlay: HTMLElement | null = null
+  private addAllScope: DialogFocusScope | null = null
   private regroupOverlay: HTMLElement | null = null
+  private regroupScope: DialogFocusScope | null = null
   private importOverlay: HTMLElement | null = null
+  private importScope: DialogFocusScope | null = null
   private shareOverlay: HTMLElement | null = null
+  private shareScope: DialogFocusScope | null = null
   private groupMenu: HTMLElement | null = null
   private groupCollapsed = new Map<string, boolean>()
   /** Group id currently in selection mode */
@@ -48,6 +54,11 @@ export class ReadLaterWidget {
   destroy(): void {
     this.unsubscribeStorage()
     this.closeGroupMenu()
+    this.closeSelectOverlay()
+    this.closeAddAllOverlay()
+    this.closeRegroupOverlay()
+    this.closeImportOverlay()
+    this.closeShareOverlay()
   }
 
   private build(): HTMLElement {
@@ -152,6 +163,19 @@ export class ReadLaterWidget {
   private formatAddedAt(ts: number): string {
     const d = new Date(ts)
     return d.toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  }
+
+  /** Native buttons are preferred; these legacy spans keep their markup and gain keyboard support. */
+  private enableKeyboardButtons(root: ParentNode): void {
+    root.querySelectorAll<HTMLElement>('[role="button"][tabindex="0"]').forEach(el => {
+      if (el.classList.contains('read-later-item-cb')) return
+      if (!el.hasAttribute('aria-label') && el.title) el.setAttribute('aria-label', el.title)
+      el.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return
+        e.preventDefault()
+        el.click()
+      })
+    })
   }
 
   private closeGroupMenu(): void {
@@ -425,6 +449,7 @@ export class ReadLaterWidget {
       })
       list.appendChild(section)
     })
+    this.enableKeyboardButtons(list)
   }
 
   private static readonly DOMAIN_LABELS: Record<string, string> = {
@@ -574,6 +599,7 @@ export class ReadLaterWidget {
       })
       list.appendChild(section)
     }
+    this.enableKeyboardButtons(list)
   }
 
   private enterSelectMode(groupId: string): void {
@@ -613,13 +639,13 @@ export class ReadLaterWidget {
       })
       .join('')
     overlay.innerHTML = `
-      <div class="read-later-select-modal read-later-regroup-modal">
+      <div class="read-later-select-modal read-later-regroup-modal" role="dialog" aria-modal="true" aria-labelledby="rlRegroupTitle">
         <div class="read-later-select-head">
-          <span>${t('readLaterRegroupTitle')}</span>
-          <button type="button" class="read-later-select-close" id="rlRegroupClose"><i class="ri-close-line"></i></button>
+          <span id="rlRegroupTitle">${t('readLaterRegroupTitle')}</span>
+          <button type="button" class="read-later-select-close" id="rlRegroupClose" aria-label="${escAttr(t('close'))}"><i class="ri-close-line" aria-hidden="true"></i></button>
         </div>
         <div class="read-later-regroup-new">
-          <label class="read-later-select-label">${t('readLaterNewGroupName')}</label>
+          <label class="read-later-select-label" for="rlRegroupNewName">${t('readLaterNewGroupName')}</label>
           <div class="read-later-regroup-new-row">
             <input type="text" class="form-input read-later-select-input" id="rlRegroupNewName" placeholder="${t('readLaterGroupNamePlaceholder')}" autocomplete="off">
             <button type="button" class="widget-action read-later-regroup-new-btn" id="rlRegroupToNew">${t('readLaterMoveToNewGroup')}</button>
@@ -658,9 +684,17 @@ export class ReadLaterWidget {
     })
     document.body.appendChild(overlay)
     this.regroupOverlay = overlay
+    this.regroupScope = new DialogFocusScope(
+      this.regroupOverlay.querySelector<HTMLElement>('[role="dialog"]')!,
+      () => this.closeRegroupOverlay(),
+      () => this.regroupOverlay?.querySelector<HTMLElement>('#rlRegroupNewName') ?? null,
+    )
+    this.regroupScope.activate()
   }
 
   private closeRegroupOverlay(): void {
+    this.regroupScope?.deactivate()
+    this.regroupScope = null
     this.regroupOverlay?.remove()
     this.regroupOverlay = null
   }
@@ -726,11 +760,18 @@ export class ReadLaterWidget {
     const title = ReadLaterWidget.displayTitle(item.url, item.title)
     if (selectMode) {
       li.innerHTML = `
-        <span class="read-later-item-cb" role="button" tabindex="0" aria-pressed="${selectMode.isSelected}"><i class="ri-${selectMode.isSelected ? 'checkbox' : 'checkbox-blank'}-line" aria-hidden="true"></i></span>
+        <span class="read-later-item-cb" role="button" tabindex="0" aria-pressed="${selectMode.isSelected}"
+          aria-label="${escAttr(`${t('readLaterSelectMode')}: ${title}`)}"><i class="ri-${selectMode.isSelected ? 'checkbox' : 'checkbox-blank'}-line" aria-hidden="true"></i></span>
         <span class="read-later-link read-later-link-static">${escHtml(title)}</span>
       `
       li.addEventListener('click', (e) => {
         e.preventDefault()
+        selectMode.onToggle()
+      })
+      li.querySelector<HTMLElement>('.read-later-item-cb')?.addEventListener('keydown', (e: KeyboardEvent) => {
+        if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return
+        e.preventDefault()
+        e.stopPropagation()
         selectMode.onToggle()
       })
     } else {
@@ -751,7 +792,9 @@ export class ReadLaterWidget {
   }
 
   private async openUrls(urls: string[]): Promise<number[]> {
-    const safe = urls.map(u => validateUrl(u)).filter((u): u is string => u !== null)
+    const safe = await filterOpenableUrls(urls)
+    const filteredFileUrl = urls.some(u => /^file:\/\//i.test(u) && !safe.includes(u))
+    if (filteredFileUrl) this.options.onToast?.(t('readLaterFileAccessRequired'))
     if (typeof chrome !== 'undefined' && chrome.tabs) {
       const tabs = await retryTabOperation(() => Promise.all(safe.map(url => chrome.tabs.create({ url, active: false }))))
       return tabs.map(tab => tab.id).filter((id): id is number => id != null)
@@ -856,14 +899,14 @@ export class ReadLaterWidget {
     const overlay = document.createElement('div')
     overlay.className = 'read-later-select-overlay read-later-addall-overlay'
     overlay.innerHTML = `
-      <div class="read-later-select-modal read-later-addall-modal">
+      <div class="read-later-select-modal read-later-addall-modal" role="dialog" aria-modal="true" aria-labelledby="rlAddAllTitle">
         <div class="read-later-select-head">
-          <span>${t('readLaterAddAll')}</span>
-          <button type="button" class="read-later-select-close" id="rlAddAllClose"><i class="ri-close-line"></i></button>
+          <span id="rlAddAllTitle">${t('readLaterAddAll')}</span>
+          <button type="button" class="read-later-select-close" id="rlAddAllClose" aria-label="${escAttr(t('close'))}"><i class="ri-close-line" aria-hidden="true"></i></button>
         </div>
         <p class="read-later-addall-msg">${t('readLaterAddAllConfirmMessage', { count: String(tabs.length) })}</p>
         <div class="read-later-select-group-name">
-          <label class="read-later-select-label">${t('readLaterGroupName')}</label>
+          <label class="read-later-select-label" for="rlAddAllGroupName">${t('readLaterGroupName')}</label>
           <input type="text" class="form-input read-later-select-input" id="rlAddAllGroupName" placeholder="${t('readLaterGroupNamePlaceholder')}" autocomplete="off">
         </div>
         <label class="read-later-addall-dedupe">
@@ -961,9 +1004,17 @@ export class ReadLaterWidget {
     })
     document.body.appendChild(overlay)
     this.addAllOverlay = overlay
+    this.addAllScope = new DialogFocusScope(
+      this.addAllOverlay.querySelector<HTMLElement>('[role="dialog"]')!,
+      () => this.closeAddAllOverlay(),
+      () => this.addAllOverlay?.querySelector<HTMLElement>('#rlAddAllGroupName') ?? null,
+    )
+    this.addAllScope.activate()
   }
 
   private closeAddAllOverlay(): void {
+    this.addAllScope?.deactivate()
+    this.addAllScope = null
     this.addAllOverlay?.remove()
     this.addAllOverlay = null
   }
@@ -985,19 +1036,20 @@ export class ReadLaterWidget {
       .map(
         (tab, i) =>
           `<label class="read-later-select-row">
-            <input type="checkbox" class="read-later-select-cb" data-i="${i}" checked>
+            <input type="checkbox" class="read-later-select-cb" data-i="${i}" checked
+              aria-label="${escAttr(tab.title || tab.url || '—')}">
             <span class="read-later-select-title">${escHtml(tab.title || tab.url || '—')}</span>
           </label>`
       )
       .join('')
     overlay.innerHTML = `
-      <div class="read-later-select-modal">
+      <div class="read-later-select-modal" role="dialog" aria-modal="true" aria-labelledby="rlSelectTitle">
         <div class="read-later-select-head">
-          <span>${t('readLaterSelectTabsTitle')}</span>
-          <button type="button" class="read-later-select-close" id="rlSelectClose"><i class="ri-close-line"></i></button>
+          <span id="rlSelectTitle">${t('readLaterSelectTabsTitle')}</span>
+          <button type="button" class="read-later-select-close" id="rlSelectClose" aria-label="${escAttr(t('close'))}"><i class="ri-close-line" aria-hidden="true"></i></button>
         </div>
         <div class="read-later-select-group-name">
-          <label class="read-later-select-label">${t('readLaterGroupName')}</label>
+          <label class="read-later-select-label" for="rlSelectGroupName">${t('readLaterGroupName')}</label>
           <input type="text" class="form-input read-later-select-input" id="rlSelectGroupName" placeholder="${t('readLaterGroupNamePlaceholder')}" autocomplete="off">
         </div>
         <label class="read-later-addall-dedupe">
@@ -1027,11 +1079,6 @@ export class ReadLaterWidget {
     overlay.querySelector('#rlSelectInvertBtn')!.addEventListener('click', selectInvert)
 
     const handleKeydown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        this.closeSelectOverlay()
-        e.preventDefault()
-        return
-      }
       const mod = e.metaKey || e.ctrlKey
       if (!mod) return
       const inInput = document.activeElement && ['INPUT', 'TEXTAREA'].includes((document.activeElement as HTMLElement).tagName)
@@ -1131,9 +1178,17 @@ export class ReadLaterWidget {
     })
     document.body.appendChild(overlay)
     this.selectOverlay = overlay
+    this.selectScope = new DialogFocusScope(
+      this.selectOverlay.querySelector<HTMLElement>('[role="dialog"]')!,
+      () => this.closeSelectOverlay(),
+      () => this.selectOverlay?.querySelector<HTMLElement>('#rlSelectGroupName') ?? null,
+    )
+    this.selectScope.activate()
   }
 
   private closeSelectOverlay(): void {
+    this.selectScope?.deactivate()
+    this.selectScope = null
     this.selectOverlayCleanup?.()
     this.selectOverlayCleanup = null
     this.selectOverlay?.remove()
@@ -1187,10 +1242,10 @@ export class ReadLaterWidget {
     const overlay = document.createElement('div')
     overlay.className = 'read-later-select-overlay'
     overlay.innerHTML = `
-      <div class="read-later-select-modal">
+      <div class="read-later-select-modal" role="dialog" aria-modal="true" aria-labelledby="rlShareTitle">
         <div class="read-later-select-head">
-          <span>${t('readLaterShareAll')}</span>
-          <button type="button" class="read-later-select-close" id="rlShareClose"><i class="ri-close-line"></i></button>
+          <span id="rlShareTitle">${t('readLaterShareAll')}</span>
+          <button type="button" class="read-later-select-close" id="rlShareClose" aria-label="${escAttr(t('close'))}"><i class="ri-close-line" aria-hidden="true"></i></button>
         </div>
         <p class="read-later-addall-msg">${t('readLaterShareHint')}</p>
         <div class="read-later-select-group-name">
@@ -1207,9 +1262,18 @@ export class ReadLaterWidget {
     overlay.querySelector('#rlShareDone')!.addEventListener('click', () => this.closeShareOverlay())
     document.body.appendChild(overlay)
     this.shareOverlay = overlay
+    this.shareScope = new DialogFocusScope(
+      this.shareOverlay.querySelector<HTMLElement>('[role="dialog"]')!,
+      () => this.closeShareOverlay(),
+      () => this.shareOverlay?.querySelector<HTMLElement>('#rlShareCode') ?? null,
+    )
+    this.shareScope.activate()
+    requestAnimationFrame(() => this.shareOverlay?.querySelector<HTMLTextAreaElement>('#rlShareCode')?.select())
   }
 
   private closeShareOverlay(): void {
+    this.shareScope?.deactivate()
+    this.shareScope = null
     this.shareOverlay?.remove()
     this.shareOverlay = null
   }
@@ -1219,17 +1283,17 @@ export class ReadLaterWidget {
     const overlay = document.createElement('div')
     overlay.className = 'read-later-select-overlay'
     overlay.innerHTML = `
-      <div class="read-later-select-modal read-later-import-modal">
+      <div class="read-later-select-modal read-later-import-modal" role="dialog" aria-modal="true" aria-labelledby="rlImportTitle">
         <div class="read-later-select-head">
-          <span>${t('readLaterImportTitle')}</span>
-          <button type="button" class="read-later-select-close" id="rlImportClose"><i class="ri-close-line"></i></button>
+          <span id="rlImportTitle">${t('readLaterImportTitle')}</span>
+          <button type="button" class="read-later-select-close" id="rlImportClose" aria-label="${escAttr(t('close'))}"><i class="ri-close-line" aria-hidden="true"></i></button>
         </div>
         <p class="read-later-addall-msg">${t('readLaterImportHint')}</p>
         <div class="read-later-select-group-name">
           <label class="read-later-select-label" for="rlImportCode">${t('readLaterImportTitle')}</label>
-          <textarea class="form-input read-later-import-code" id="rlImportCode" placeholder="${t('readLaterImportPlaceholder')}" spellcheck="false"></textarea>
+          <textarea class="form-input read-later-import-code" id="rlImportCode" placeholder="${t('readLaterImportPlaceholder')}" aria-describedby="rlImportStatus" spellcheck="false"></textarea>
         </div>
-        <p class="read-later-import-status" id="rlImportStatus">${t('readLaterImportInvalid')}</p>
+        <p class="read-later-import-status" id="rlImportStatus" role="status" aria-live="polite">${t('readLaterImportInvalid')}</p>
         <details class="read-later-import-links" id="rlImportDetails" hidden>
           <summary class="read-later-import-links-head" id="rlImportListLabel"></summary>
           <div class="read-later-import-tools">
@@ -1280,6 +1344,7 @@ export class ReadLaterWidget {
         cb.className = 'read-later-import-cb'
         cb.dataset.index = String(i)
         cb.checked = checked.has(i)
+        cb.setAttribute('aria-label', `${item.title} — ${item.url}`)
         const text = document.createElement('span')
         text.className = 'read-later-import-item-text'
         const title = document.createElement('button')
@@ -1366,10 +1431,17 @@ export class ReadLaterWidget {
 
     document.body.appendChild(overlay)
     this.importOverlay = overlay
-    codeEl.focus()
+    this.importScope = new DialogFocusScope(
+      this.importOverlay.querySelector<HTMLElement>('[role="dialog"]')!,
+      () => this.closeImportOverlay(),
+      () => this.importOverlay?.querySelector<HTMLElement>('#rlImportCode') ?? null,
+    )
+    this.importScope.activate()
   }
 
   private closeImportOverlay(): void {
+    this.importScope?.deactivate()
+    this.importScope = null
     this.importOverlay?.remove()
     this.importOverlay = null
   }

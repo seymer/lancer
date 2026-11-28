@@ -1,6 +1,7 @@
 import type { AppSettings, CardSize, ConfirmPolicy, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId } from '../types'
 import { t } from '../i18n'
 import { clearSyncedCloudData, getQuickLinksMode, requestReminderReschedule, saveQuickLinksMode } from '../store/storage'
+import { getTopmostDialog, trapDialogTab } from './dialogA11y'
 
 export interface SettingsPanelCallbacks {
   onExport: () => void
@@ -22,6 +23,7 @@ export class SettingsPanel {
 
   private overlay: HTMLElement
   private focusTrapHandler: ((e: KeyboardEvent) => void) | null = null
+  private returnFocus: HTMLElement | null = null
   private static readonly SIDEBAR_WIDGET_IDS: SidebarWidgetId[] = ['clock', 'worldClock', 'countdown', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater']
 
   constructor(settings: AppSettings, cbs: SettingsPanelCallbacks) {
@@ -98,9 +100,13 @@ export class SettingsPanel {
     const panel = document.createElement('div')
     panel.className = 'settings-panel'
     panel.id = 'settingsPanel'
+    panel.setAttribute('role', 'dialog')
+    panel.setAttribute('aria-modal', 'true')
+    panel.setAttribute('aria-labelledby', 'settingsPanelTitle')
+    this.setPanelInteractivity(panel, false)
     const lang = this.settings.language ?? 'auto'
     panel.innerHTML = `
-      <div class="settings-title">
+      <div class="settings-title" id="settingsPanelTitle">
         ${t('settings')}
         <button type="button" class="settings-close" id="settingsCloseBtn" aria-label="${t('close')}"><i class="ri-close-line" aria-hidden="true"></i></button>
       </div>
@@ -135,8 +141,8 @@ export class SettingsPanel {
           </div>
         </div>
         <div class="settings-row">
-          <span class="settings-row-label">${t('language')}</span>
-          <select class="form-input" id="languageSelect" style="padding:6px 10px;font-size:12px">
+          <span class="settings-row-label" id="languageSelectLabel">${t('language')}</span>
+          <select class="form-input" id="languageSelect" aria-labelledby="languageSelectLabel" style="padding:6px 10px;font-size:12px">
             <option value="auto" ${lang === 'auto' ? 'selected' : ''}>${t('languageAuto')}</option>
             <option value="zh-CN" ${lang === 'zh-CN' ? 'selected' : ''}>简体中文</option>
             <option value="zh-TW" ${lang === 'zh-TW' ? 'selected' : ''}>繁體中文</option>
@@ -145,8 +151,8 @@ export class SettingsPanel {
           </select>
         </div>
         <div class="settings-row">
-          <span class="settings-row-label">${t('searchEngine')}</span>
-          <select class="form-input" id="searchEngineSelect" style="padding:6px 10px;font-size:12px">
+          <span class="settings-row-label" id="searchEngineSelectLabel">${t('searchEngine')}</span>
+          <select class="form-input" id="searchEngineSelect" aria-labelledby="searchEngineSelectLabel" style="padding:6px 10px;font-size:12px">
             <option value="https://www.google.com/search?q=" ${this.settings.searchEngine.includes('google.com') ? 'selected' : ''}>Google</option>
             <option value="https://www.bing.com/search?q=" ${this.settings.searchEngine.includes('bing.com') ? 'selected' : ''}>Bing</option>
             <option value="https://duckduckgo.com/?q=" ${this.settings.searchEngine.includes('duckduckgo.com') ? 'selected' : ''}>DuckDuckGo</option>
@@ -176,8 +182,8 @@ export class SettingsPanel {
           </div>
         </div>
         <div class="settings-row">
-          <span class="settings-row-label">${t('clockFormat')}</span>
-          <select class="form-input" id="clockFormatSelect" style="padding:6px 10px;font-size:12px">
+          <span class="settings-row-label" id="clockFormatSelectLabel">${t('clockFormat')}</span>
+          <select class="form-input" id="clockFormatSelect" aria-labelledby="clockFormatSelectLabel" style="padding:6px 10px;font-size:12px">
             <option value="auto" ${this.settings.clockFormat === 'auto' ? 'selected' : ''}>${t('clockFormatAuto')}</option>
             <option value="12h" ${this.settings.clockFormat === '12h' ? 'selected' : ''}>${t('clockFormat12h')}</option>
             <option value="24h" ${this.settings.clockFormat === '24h' ? 'selected' : ''}>${t('clockFormat24h')}</option>
@@ -228,6 +234,10 @@ export class SettingsPanel {
       </div>
     `
 
+    panel.querySelectorAll<HTMLButtonElement>('.card-size-btn').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.classList.contains('active')))
+    })
+
     overlay.appendChild(panel)
     panel.querySelector('#settingsCloseBtn')!.addEventListener('click', () => this.toggle())
     panel.querySelector('#exportBtn')!.addEventListener('click', () => this.cbs.onExport())
@@ -236,8 +246,9 @@ export class SettingsPanel {
 
     panel.querySelectorAll<HTMLButtonElement>('.card-size-btn[data-theme]').forEach(btn => {
       btn.addEventListener('click', () => {
-        panel.querySelectorAll('.card-size-btn[data-theme]').forEach(b => b.classList.remove('active'))
+        panel.querySelectorAll('.card-size-btn[data-theme]').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false') })
         btn.classList.add('active')
+        btn.setAttribute('aria-pressed', 'true')
         this.settings.theme = btn.dataset.theme as 'dark' | 'light' | 'auto'
         this.cbs.onSettingsChange(this.settings)
       })
@@ -293,8 +304,9 @@ export class SettingsPanel {
 
     panel.querySelectorAll<HTMLButtonElement>('.card-size-btn[data-size]').forEach(btn => {
       btn.addEventListener('click', () => {
-        panel.querySelectorAll('.card-size-btn[data-size]').forEach(b => b.classList.remove('active'))
+        panel.querySelectorAll('.card-size-btn[data-size]').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false') })
         btn.classList.add('active')
+        btn.setAttribute('aria-pressed', 'true')
         this.settings.cardSize = btn.dataset.size as CardSize
         this.cbs.onSettingsChange(this.settings)
       })
@@ -302,8 +314,9 @@ export class SettingsPanel {
 
     panel.querySelectorAll<HTMLButtonElement>('.card-size-btn[data-icon-style]').forEach(btn => {
       btn.addEventListener('click', () => {
-        panel.querySelectorAll('.card-size-btn[data-icon-style]').forEach(b => b.classList.remove('active'))
+        panel.querySelectorAll('.card-size-btn[data-icon-style]').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false') })
         btn.classList.add('active')
+        btn.setAttribute('aria-pressed', 'true')
         this.settings.iconStyle = btn.dataset.iconStyle as RemixIconStyle
         this.cbs.onSettingsChange(this.settings)
       })
@@ -311,8 +324,9 @@ export class SettingsPanel {
 
     panel.querySelectorAll<HTMLButtonElement>('.card-size-btn[data-open-link]').forEach(btn => {
       btn.addEventListener('click', () => {
-        panel.querySelectorAll('.card-size-btn[data-open-link]').forEach(b => b.classList.remove('active'))
+        panel.querySelectorAll('.card-size-btn[data-open-link]').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false') })
         btn.classList.add('active')
+        btn.setAttribute('aria-pressed', 'true')
         this.settings.openLinkIn = (btn.dataset.openLink as OpenLinkIn)
         this.cbs.onSettingsChange(this.settings)
       })
@@ -320,8 +334,9 @@ export class SettingsPanel {
 
     panel.querySelectorAll<HTMLButtonElement>('.card-size-btn[data-confirm-policy]').forEach(btn => {
       btn.addEventListener('click', () => {
-        panel.querySelectorAll('.card-size-btn[data-confirm-policy]').forEach(b => b.classList.remove('active'))
+        panel.querySelectorAll('.card-size-btn[data-confirm-policy]').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false') })
         btn.classList.add('active')
+        btn.setAttribute('aria-pressed', 'true')
         this.settings.confirmPolicy = btn.dataset.confirmPolicy as ConfirmPolicy
         this.cbs.onSettingsChange(this.settings)
       })
@@ -348,12 +363,21 @@ export class SettingsPanel {
     return { overlay, panel }
   }
 
+  /** Keep the closed panel out of the tab order and the accessibility tree. */
+  private setPanelInteractivity(panel: HTMLElement, open: boolean): void {
+    panel.toggleAttribute('inert', !open)
+    panel.setAttribute('aria-hidden', String(!open))
+    panel.style.visibility = open ? '' : 'hidden'
+  }
+
   toggle(): void {
     const wasOpen = this.overlay.classList.contains('open')
     this.overlay.classList.toggle('open')
     this.el.classList.toggle('open')
-    
-    if (this.el.classList.contains('open')) {
+    this.setPanelInteractivity(this.el, !wasOpen)
+
+    if (!wasOpen) {
+      this.returnFocus = document.activeElement as HTMLElement | null
       const tgl = this.el.querySelector('#quickLinksBarToggle') as HTMLElement | null
       if (tgl) {
         getQuickLinksMode().then(mode => {
@@ -366,47 +390,37 @@ export class SettingsPanel {
           }
         })
       }
-      // Enable focus trap
       this.enableFocusTrap()
-      // Focus the close button
       const closeBtn = this.el.querySelector('#settingsCloseBtn') as HTMLElement | null
       closeBtn?.focus()
-    } else if (wasOpen) {
-      // Disable focus trap
+    } else {
       this.disableFocusTrap()
+      const focusTarget = this.returnFocus
+      this.returnFocus = null
+      if (focusTarget?.isConnected) focusTarget.focus()
     }
   }
 
   private enableFocusTrap(): void {
     this.focusTrapHandler = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab') return
-      
-      const focusable = this.el.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      )
-      if (focusable.length === 0) return
-      
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      
-      if (e.shiftKey) {
-        if (document.activeElement === first) {
-          e.preventDefault()
-          last.focus()
-        }
-      } else {
-        if (document.activeElement === last) {
-          e.preventDefault()
-          first.focus()
-        }
+      // A confirm dialog or other modal may be stacked above the settings panel.
+      const topmost = getTopmostDialog()
+      if (topmost && !this.el.contains(topmost)) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        this.toggle()
+        return
       }
+      if (e.key !== 'Tab') return
+      if (trapDialogTab(e, this.el)) e.stopPropagation()
     }
-    document.addEventListener('keydown', this.focusTrapHandler)
+    document.addEventListener('keydown', this.focusTrapHandler, true)
   }
 
   private disableFocusTrap(): void {
     if (this.focusTrapHandler) {
-      document.removeEventListener('keydown', this.focusTrapHandler)
+      document.removeEventListener('keydown', this.focusTrapHandler, true)
       this.focusTrapHandler = null
     }
   }
@@ -430,7 +444,9 @@ export class SettingsPanel {
     if (wasOpen) {
       this.overlay.classList.add('open')
       this.el.classList.add('open')
+      this.setPanelInteractivity(this.el, true)
       this.enableFocusTrap()
+      this.el.querySelector<HTMLElement>('#settingsCloseBtn')?.focus()
     }
   }
 }

@@ -1,5 +1,5 @@
 import '../../styles/remixicon.css'
-import { loadData, saveData, getPresetGroups, genId, getWorkspaces, saveWorkspaces, getCurrentWorkspaceId, setCurrentWorkspaceId, loadWorkspaceData, saveWorkspaceData, deleteWorkspaceData, migrateToWorkspaces, isFirstRun, markFirstRunComplete, getCalendarNotes, subscribeCalendarNotes, getSeenReminders, saveSeenReminders } from '../../store/storage'
+import { loadData, saveData, subscribeDataStorage, getPresetGroups, genId, getWorkspaces, saveWorkspaces, getCurrentWorkspaceId, setCurrentWorkspaceId, loadWorkspaceData, saveWorkspaceData, deleteWorkspaceData, migrateToWorkspaces, isFirstRun, markFirstRunComplete, getCalendarNotes, subscribeCalendarNotes, getSeenReminders, saveSeenReminders } from '../../store/storage'
 import { upcomingNotes } from '../../utils/reminders'
 import { escAttr, escHtml } from '../../utils/escHtml'
 import { initLocale, t, getLocale, resolveLocale } from '../../i18n'
@@ -10,7 +10,7 @@ import { setConfirmPolicy } from '../../utils/confirmPolicy'
 import { showUndoToast } from '../../utils/toast'
 import { filterNavItems } from '../../components/SearchBar'
 import { createGroupBlock, destroyGroupSortables, refreshGroupBlock } from '../../components/GroupBlock'
-import { createNavCard } from '../../components/NavCard'
+import { createNavCard, closeActiveMenu } from '../../components/NavCard'
 import { AddCardModal } from '../../components/AddCardModal'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { GroupModal } from '../../components/GroupModal'
@@ -39,6 +39,9 @@ let workspaceSelector: WorkspaceSelector | null = null
 let swipeGesture: WorkspaceSwipeGesture | null = null
 let isInitializing = true
 let sidePanelOpen = false
+let dateTimer: ReturnType<typeof setTimeout> | null = null
+let dupeCheckTimer: ReturnType<typeof setTimeout> | null = null
+let applyingRemoteData = false
 
 function updateSidePanelBtnIcon(open: boolean): void {
   sidePanelOpen = open
@@ -46,6 +49,39 @@ function updateSidePanelBtnIcon(open: boolean): void {
   if (!icon) return
   const style = appData?.settings.iconStyle === 'fill' ? 'fill' : 'line'
   icon.className = open ? `ri-sidebar-unfold-${style}` : `ri-sidebar-fold-${style}`
+}
+
+/**
+ * Persist global settings without writing the active workspace's groups into
+ * the legacy global record. storage.ts serializes the write and suppresses our
+ * own change event.
+ */
+async function writeGlobalData(settings: AppData['settings'], base?: AppData): Promise<void> {
+  const fresh = base ?? await loadData()
+  // Mutate the freshly loaded object instead of spreading it: storage.ts marks
+  // the merge origin as non-enumerable, and a spread would drop it.
+  fresh.settings = settings
+  await saveData(fresh)
+}
+
+/** Keep the mini calendar aligned to wall-clock minutes instead of boot time. */
+function scheduleDateUpdate(): void {
+  if (dateTimer !== null) clearTimeout(dateTimer)
+  updateDateMini()
+  const now = new Date()
+  const delay = 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 20
+  dateTimer = setTimeout(() => {
+    dateTimer = null
+    scheduleDateUpdate()
+  }, delay)
+}
+
+function scheduleDupeCheck(): void {
+  if (dupeCheckTimer !== null) clearTimeout(dupeCheckTimer)
+  dupeCheckTimer = setTimeout(() => {
+    dupeCheckTimer = null
+    void checkNewTabDupes()
+  }, 200)
 }
 
 // ── Boot ──────────────────────────────────────────────────────────
@@ -89,13 +125,7 @@ async function init(): Promise<void> {
   
   await initLocale(appData.settings.language ?? 'auto')
   updateUILocale()
-  updateDateMini()
-  const now = new Date()
-  const msToNextMinute = 60000 - (now.getSeconds() * 1000 + now.getMilliseconds())
-  setTimeout(() => {
-    updateDateMini()
-    setInterval(updateDateMini, 60000)
-  }, msToNextMinute)
+  scheduleDateUpdate()
 
   renderQuickLinksBar()
   renderWorkspaceSelector()
@@ -110,15 +140,25 @@ async function init(): Promise<void> {
     onToast: showToast,
     onOpen: markUpcomingSeen,
   })
-  document.getElementById('dateMini')!.addEventListener('click', () => {
-    calendarPopover.toggle(document.getElementById('dateMini')!)
+  const dateButton = document.getElementById('dateMini') as HTMLButtonElement
+  const syncCalendarExpanded = (): void => {
+    requestAnimationFrame(() => {
+      dateButton.setAttribute('aria-expanded', String(document.querySelector('.calendar-popover.visible') !== null))
+    })
+  }
+  dateButton.addEventListener('click', () => {
+    calendarPopover.toggle(dateButton)
+    syncCalendarExpanded()
   })
+  document.addEventListener('click', syncCalendarExpanded)
+  document.addEventListener('keydown', syncCalendarExpanded)
   updateCalendarBadge()
   subscribeCalendarNotes(() => updateCalendarBadge())
   const notifyParams = new URLSearchParams(location.search)
   const notifyDate = notifyParams.get('date')
   if (notifyParams.has('calnote') && notifyDate && /^\d{4}-\d{2}-\d{2}$/.test(notifyDate)) {
     calendarPopover.openAt(notifyDate)
+    dateButton.setAttribute('aria-expanded', 'true')
   }
 
   await initSidebar(document.getElementById('sidebar')!, {
@@ -196,11 +236,51 @@ async function init(): Promise<void> {
     }).catch(() => {})
   })
 
+  // Keep settings in sync when sidepanel/popup changes global data.
+  subscribeDataStorage(() => { void applyExternalDataChange() })
+
   // Offer cleanup only when other dashboards are also open (across windows)
-  void checkNewTabDupes()
+  scheduleDupeCheck()
   if (typeof chrome !== 'undefined' && chrome.tabs?.onCreated && chrome.tabs?.onRemoved) {
-    chrome.tabs.onCreated.addListener(() => { void checkNewTabDupes() })
-    chrome.tabs.onRemoved.addListener(() => { void checkNewTabDupes() })
+    chrome.tabs.onCreated.addListener(scheduleDupeCheck)
+    chrome.tabs.onRemoved.addListener(scheduleDupeCheck)
+  }
+  window.addEventListener('pagehide', () => {
+    if (dateTimer !== null) clearTimeout(dateTimer)
+    if (dupeCheckTimer !== null) clearTimeout(dupeCheckTimer)
+  })
+}
+
+/** Apply global settings written by another extension page without losing the active workspace. */
+async function applyExternalDataChange(): Promise<void> {
+  if (isInitializing || applyingRemoteData) return
+  applyingRemoteData = true
+  try {
+    const fresh = await loadData()
+    const previous = appData.settings
+    // Keep the storage origin on the freshly loaded object; spreading would
+    // discard its non-enumerable metadata and break later saves.
+    fresh.groups = appData.groups
+    appData = fresh
+    setConfirmPolicy(appData.settings.confirmPolicy)
+
+    const languageChanged = previous.language !== appData.settings.language
+    if (languageChanged) {
+      await initLocale(appData.settings.language ?? 'auto')
+      updateUILocale()
+      updateDateMini()
+      settingsPanel?.rebuildContent()
+      await remountAllWidgets()
+    } else {
+      settingsPanel?.refresh(appData.settings)
+      mountSidebarWidgets()
+    }
+
+    applyTheme()
+    renderQuickLinksBar()
+    renderGroups()
+  } finally {
+    applyingRemoteData = false
   }
 }
 
@@ -308,38 +388,46 @@ function renderWorkspaceIndicator(): void {
   })
 }
 
-async function switchWorkspace(id: string): Promise<void> {
+let workspaceSwitchChain: Promise<void> = Promise.resolve()
+let workspaceSwitchGeneration = 0
+
+function switchWorkspace(id: string, fromHistory = false): Promise<void> {
+  if (!workspaces.some(w => w.id === id) || id === currentWorkspaceId) return Promise.resolve()
+  const run = workspaceSwitchChain.then(() => performWorkspaceSwitch(id, fromHistory))
+  workspaceSwitchChain = run.catch(() => { /* keep the queue alive after a failed switch */ })
+  return run
+}
+
+async function performWorkspaceSwitch(id: string, fromHistory: boolean): Promise<void> {
   if (id === currentWorkspaceId) return
-  
-  // Add transition class
+  const generation = ++workspaceSwitchGeneration
+  const previousId = currentWorkspaceId
   const groupsArea = document.getElementById('groupsArea')
   if (groupsArea) {
     groupsArea.style.opacity = '0'
     groupsArea.style.transform = 'translateX(-20px)'
   }
-  
-  // Save current workspace data
-  await saveWorkspaceData(currentWorkspaceId, { groups: appData.groups })
-  
-  // Load new workspace data
-  currentWorkspaceId = id
-  await setCurrentWorkspaceId(id)
-  const wsData = await loadWorkspaceData(id)
-  appData.groups = wsData.groups
-  
-  // Update URL hash (creates history entry)
-  history.replaceState(null, '', `#ws-${id}`)
-  
-  // Re-render
-  renderGroups()
-  renderWorkspaceSelector()
-  
-  // Fade in
-  if (groupsArea) {
-    setTimeout(() => {
-      groupsArea.style.opacity = '1'
-      groupsArea.style.transform = 'translateX(0)'
-    }, 50)
+
+  try {
+    if (previousId) await saveWorkspaceData(previousId, { groups: appData.groups })
+    if (generation !== workspaceSwitchGeneration) return
+
+    currentWorkspaceId = id
+    await setCurrentWorkspaceId(id)
+    const wsData = await loadWorkspaceData(id)
+    if (generation !== workspaceSwitchGeneration) return
+    appData.groups = wsData.groups
+
+    if (!fromHistory) history.pushState(null, '', `#ws-${id}`)
+    renderGroups()
+    renderWorkspaceSelector()
+  } finally {
+    if (generation === workspaceSwitchGeneration && groupsArea) {
+      requestAnimationFrame(() => {
+        groupsArea.style.opacity = '1'
+        groupsArea.style.transform = 'translateX(0)'
+      })
+    }
   }
 }
 
@@ -411,38 +499,11 @@ function switchToNextWorkspace(): void {
 }
 
 function initWorkspaceHistory(): void {
-  window.addEventListener('hashchange', async () => {
+  window.addEventListener('hashchange', () => {
     if (isInitializing) return
-    
     const hash = location.hash.slice(1)
     if (!hash.startsWith('ws-')) return
-    
-    const targetId = hash.slice(3)
-    if (!workspaces.some(w => w.id === targetId)) return
-    if (targetId === currentWorkspaceId) return
-    
-    // Load workspace without creating new history entry
-    const groupsArea = document.getElementById('groupsArea')
-    if (groupsArea) {
-      groupsArea.style.opacity = '0'
-      groupsArea.style.transform = 'translateX(-20px)'
-    }
-    
-    await saveWorkspaceData(currentWorkspaceId, { groups: appData.groups })
-    currentWorkspaceId = targetId
-    await setCurrentWorkspaceId(targetId)
-    const wsData = await loadWorkspaceData(targetId)
-    appData.groups = wsData.groups
-    
-    renderGroups()
-    renderWorkspaceSelector()
-    
-    if (groupsArea) {
-      setTimeout(() => {
-        groupsArea.style.opacity = '1'
-        groupsArea.style.transform = 'translateX(0)'
-      }, 50)
-    }
+    void switchWorkspace(hash.slice(3), true)
   })
 }
 
@@ -482,14 +543,21 @@ function initWorkspaceSwipeGesture(): void {
 // ── Settings ──────────────────────────────────────────────────────
 
 async function handleSettingsChange(settings: typeof appData.settings): Promise<void> {
-  const langChanged = settings.language !== appData.settings.language
-  const prev = appData.settings
+  const prev = {
+    ...appData.settings,
+    sidebarOrder: [...(appData.settings.sidebarOrder ?? [])],
+    sidebarHidden: [...(appData.settings.sidebarHidden ?? [])],
+  }
+  // Re-read immediately before writing so a change from sidepanel/popup is not lost.
+  const fresh = await loadData()
   appData.settings = {
+    ...fresh.settings,
     ...settings,
-    sidebarOrder: [...(settings.sidebarOrder ?? appData.settings.sidebarOrder)],
+    sidebarOrder: [...(settings.sidebarOrder ?? fresh.settings.sidebarOrder ?? [])],
     sidebarHidden: [...(settings.sidebarHidden ?? [])],
   }
-  await saveData(appData) // Only save global settings
+  const langChanged = prev.language !== appData.settings.language
+  await writeGlobalData(appData.settings, fresh)
   setConfirmPolicy(appData.settings.confirmPolicy)
 
   if (langChanged) {
@@ -547,7 +615,10 @@ async function restoreFromPreset(): Promise<void> {
 
 async function saveCurrentWorkspace(): Promise<void> {
   await saveWorkspaceData(currentWorkspaceId, { groups: appData.groups })
-  await saveData(appData) // Save global settings
+  // Refresh global settings before writing; groups belong to the active workspace.
+  const fresh = await loadData()
+  appData.settings = fresh.settings
+  await writeGlobalData(fresh.settings, fresh)
 }
 
 // ── Search ────────────────────────────────────────────────────────
@@ -604,9 +675,56 @@ function initKeyboardShortcuts(): void {
   const searchInput = document.getElementById('searchInput') as HTMLInputElement
   enableRoleKeyboardActivation()
 
+  const isOverlayActive = (el: HTMLElement): boolean =>
+    el.classList.contains('visible') || el.classList.contains('open') ||
+    (el.style.display !== '' && el.style.display !== 'none')
+
+  const activeOverlay = (): HTMLElement | null => {
+    const overlays = Array.from(document.querySelectorAll<HTMLElement>(
+      '.modal-overlay, .settings-overlay, .calendar-popover, .read-later-select-overlay, .quick-links-dropdown, .workspace-dropdown'
+    ))
+      .filter(isOverlayActive)
+    return overlays[overlays.length - 1] ?? null
+  }
+
+  const isTypingTarget = (): boolean => {
+    const active = document.activeElement as HTMLElement | null
+    if (!active) return false
+    const tag = active.tagName
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' ||
+      active.isContentEditable || !!active.closest('[role="checkbox"], [role="menuitem"], [contenteditable="true"]')
+  }
+
   document.addEventListener('keydown', e => {
-    const tag = (document.activeElement as HTMLElement).tagName
-    const isInputFocused = tag === 'INPUT' || tag === 'TEXTAREA'
+    // Trap focus inside the topmost dialog when dialogs are stacked.
+    if (e.key === 'Tab') {
+      const overlay = activeOverlay()
+      if (!overlay) return
+      const focusable = Array.from(overlay.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      ))
+      if (focusable.length === 0) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (e.shiftKey) {
+        if (document.activeElement === first) { e.preventDefault(); last.focus() }
+      } else {
+        if (document.activeElement === last) { e.preventDefault(); first.focus() }
+      }
+      return
+    }
+
+    // Never let global shortcuts steal keys from an open dialog or settings panel.
+    if (activeOverlay()) return
+
+    const typing = isTypingTarget()
+    if (typing) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault()
+        searchInput.focus()
+      }
+      return
+    }
 
     // Workspace navigation: Alt + Arrow Left/Right
     if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
@@ -622,76 +740,48 @@ function initKeyboardShortcuts(): void {
       }
     }
 
-    // Skip shortcuts when typing in input
-    if (!isInputFocused) {
-      // Quick links: 1-9 opens quick links
-      if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault()
-        openQuickLinkByIndex(parseInt(e.key) - 1)
-        return
-      }
-
-      // G + number: open first card in group N
-      if (e.key.toLowerCase() === 'g' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault()
-        const handleGroupKey = (ev: KeyboardEvent) => {
-          document.removeEventListener('keydown', handleGroupKey)
-          if (/^[1-9]$/.test(ev.key)) {
-            ev.preventDefault()
-            openFirstCardInGroup(parseInt(ev.key) - 1)
-          }
-        }
-        document.addEventListener('keydown', handleGroupKey, { once: true })
-        setTimeout(() => document.removeEventListener('keydown', handleGroupKey), 1000)
-        return
-      }
-
-      // N: add new link (focus add button in first group)
-      if (e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault()
-        const firstAddBtn = document.querySelector<HTMLButtonElement>('.group-add-btn')
-        if (firstAddBtn) firstAddBtn.click()
-        return
-      }
-
-      // S: toggle settings
-      if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault()
-        settingsPanel.refresh(appData.settings)
-        settingsPanel.toggle()
-        return
-      }
-
-      // Focus search
-      if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key === 'k')) {
-        e.preventDefault()
-        searchInput.focus()
-        return
-      }
-    } else {
-      // Only search shortcut works in input
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-        e.preventDefault()
-        searchInput.focus()
-        return
-      }
+    // Quick links: 1-9 opens quick links
+    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault()
+      openQuickLinkByIndex(parseInt(e.key) - 1)
+      return
     }
 
-    // Modal focus trap
-    if (e.key === 'Tab') {
-      const overlay = document.querySelector('.modal-overlay.visible') as HTMLElement | null
-      if (!overlay) return
-      const focusable = overlay.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      )
-      if (focusable.length === 0) return
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      if (e.shiftKey) {
-        if (document.activeElement === first) { e.preventDefault(); last.focus() }
-      } else {
-        if (document.activeElement === last) { e.preventDefault(); first.focus() }
+    // G + number: open first card in group N
+    if (e.key.toLowerCase() === 'g' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault()
+      const handleGroupKey = (ev: KeyboardEvent) => {
+        document.removeEventListener('keydown', handleGroupKey)
+        if (/^[1-9]$/.test(ev.key)) {
+          ev.preventDefault()
+          openFirstCardInGroup(parseInt(ev.key) - 1)
+        }
       }
+      document.addEventListener('keydown', handleGroupKey, { once: true })
+      setTimeout(() => document.removeEventListener('keydown', handleGroupKey), 1000)
+      return
+    }
+
+    // N: add new link (focus add button in first group)
+    if (e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault()
+      const firstAddBtn = document.querySelector<HTMLButtonElement>('.group-add-btn')
+      if (firstAddBtn) firstAddBtn.click()
+      return
+    }
+
+    // S: toggle settings
+    if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault()
+      settingsPanel.refresh(appData.settings)
+      settingsPanel.toggle()
+      return
+    }
+
+    // Focus search
+    if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key === 'k')) {
+      e.preventDefault()
+      searchInput.focus()
     }
   })
 }
@@ -741,6 +831,7 @@ async function cardDeleteCallback(item: NavItem): Promise<void> {
 let groupsAreaSortable: Sortable | null = null
 
 function renderGroups(): void {
+  closeActiveMenu()
   destroyGroupSortables()
   if (groupsAreaSortable) {
     try { groupsAreaSortable.destroy() } catch { /* already destroyed */ }
@@ -797,6 +888,7 @@ function getSearchEngineName(url: string): string {
 }
 
 function renderSearchResults(q: string): void {
+  closeActiveMenu()
   destroyGroupSortables()
   const area = document.getElementById('groupsArea')!
   area.innerHTML = ''
@@ -976,12 +1068,22 @@ function updateUILocale(): void {
     searchInput.placeholder = t('searchPlaceholder')
     searchInput.setAttribute('aria-label', t('searchAriaLabel'))
   }
+  const skipLink = document.getElementById('skipLink')
+  if (skipLink) skipLink.textContent = t('skipToContent')
   const addGroupBtn = document.getElementById('addGroupBtn')
   if (addGroupBtn) addGroupBtn.innerHTML = `<i class="ri-add-line" aria-hidden="true"></i> ${t('newGroup')}`
   const settingsBtn = document.getElementById('settingsBtn')
-  if (settingsBtn) settingsBtn.setAttribute('title', t('settings'))
+  if (settingsBtn) {
+    settingsBtn.setAttribute('title', t('settings'))
+    settingsBtn.setAttribute('aria-label', t('settings'))
+  }
   const sidePanelBtn = document.getElementById('sidePanelBtn')
-  if (sidePanelBtn) sidePanelBtn.setAttribute('title', t('sidePanel'))
+  if (sidePanelBtn) {
+    sidePanelBtn.setAttribute('title', t('sidePanel'))
+    sidePanelBtn.setAttribute('aria-label', t('sidePanel'))
+  }
+  const dateButton = document.getElementById('dateMini')
+  if (dateButton) dateButton.setAttribute('aria-label', t('openCalendar'))
 }
 
 function updateDateMini(): void {

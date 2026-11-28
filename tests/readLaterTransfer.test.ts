@@ -50,6 +50,19 @@ describe('read later transfer', () => {
     expect(created.items[0].icon.type).toBe('auto')
   })
 
+  it('drops non-http(s) links before creating a nav group', async () => {
+    const store = installStorage()
+    const result = await saveAsNavGroup([
+      { url: 'javascript:alert(1)', title: 'Script' },
+      { url: 'file:///etc/passwd', title: 'Local file' },
+      { url: 'https://good.example/page', title: 'Good' },
+    ], 'Safe links')
+
+    expect(result).toEqual({ ok: true, count: 1 })
+    const data = JSON.parse(store.lancer_workspace_ws1 as string)
+    expect(data.groups[0].items.map((item: { url: string }) => item.url)).toEqual(['https://good.example/page'])
+  })
+
   it('returns ok=false when every link already exists', async () => {
     installStorage(['https://example.com/a'])
     expect(await saveAsNavGroup([{ url: 'https://example.com/a', title: 'A' }], 'dup')).toEqual({ ok: false, count: 0 })

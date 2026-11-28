@@ -2,6 +2,7 @@ import type { QuickLink } from '../types'
 import { t } from '../i18n'
 import { matchIconFromName } from '../utils/icon'
 import { genId } from '../store/storage'
+import { focusDialog, handleDialogKeydown, restoreFocus } from './dialogA11y'
 
 export class QuickLinkModal {
   private el: HTMLElement
@@ -19,7 +20,7 @@ export class QuickLinkModal {
     overlay.className = 'modal-overlay quick-link-modal-overlay'
     overlay.id = 'quickLinkModalOverlay'
     overlay.innerHTML = `
-      <div class="modal quick-link-modal" role="dialog" aria-modal="true">
+      <div class="modal quick-link-modal" role="dialog" aria-modal="true" aria-labelledby="quickLinkModalTitle">
         <div class="modal-title" id="quickLinkModalTitle">${t('quickLinkAddTitle')}</div>
         <div class="form-row">
           <label class="form-label" for="quickLinkName">${t('nameLabel')}</label>
@@ -64,16 +65,11 @@ export class QuickLinkModal {
     this.resolve?.(null)
     this.previouslyFocused = document.activeElement as HTMLElement | null
     this.el.classList.add('visible')
-    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown)
-    this.onKeyDown = (e: KeyboardEvent) => {
-      if (!this.el.classList.contains('visible')) return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        this.close(null)
-      }
-    }
-    document.addEventListener('keydown', this.onKeyDown)
-    setTimeout(() => nameEl.focus(), 80)
+    const dialog = this.el.querySelector<HTMLElement>('[role="dialog"]')!
+    if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown, true)
+    this.onKeyDown = (e: KeyboardEvent) => handleDialogKeydown(e, dialog, () => this.close(null))
+    document.addEventListener('keydown', this.onKeyDown, true)
+    focusDialog(dialog, nameEl)
     return new Promise((resolve) => { this.resolve = resolve })
   }
 
@@ -103,10 +99,10 @@ export class QuickLinkModal {
   private close(result: QuickLink | null): void {
     this.el.classList.remove('visible')
     if (this.onKeyDown) {
-      document.removeEventListener('keydown', this.onKeyDown)
+      document.removeEventListener('keydown', this.onKeyDown, true)
       this.onKeyDown = null
     }
-    this.previouslyFocused?.focus()
+    restoreFocus(this.previouslyFocused)
     this.previouslyFocused = null
     this.resolve?.(result)
     this.resolve = null

@@ -1,5 +1,5 @@
 import type { QuickLink, OpenLinkIn, AppSettings } from '../types'
-import { getQuickLinks, saveQuickLinks, getQuickLinksMode, saveQuickLinksMode, getQuickLinksEditMode, saveQuickLinksEditMode } from '../store/storage'
+import { getQuickLinks, saveQuickLinks, getQuickLinksMode, saveQuickLinksMode, getQuickLinksEditMode, saveQuickLinksEditMode, subscribeQuickLinksStorage } from '../store/storage'
 import { t } from '../i18n'
 import { escHtml as escapeHtml, sanitizeHref } from '../utils/escHtml'
 import { openLinkByMode } from '../utils/openLink'
@@ -13,6 +13,36 @@ let lastOpenLinkIn: OpenLinkIn | undefined
 let lastSettings: AppSettings | undefined
 let _docClickHandler: ((e: Event) => void) | null = null
 let _sortableInstance: Sortable | null = null
+let activeQuickLinksContainer: HTMLElement | null = null
+let quickLinksStorageUnsubscribe: (() => void) | null = null
+
+/** Re-render the live quick-links bar when another context changes quick links. */
+function ensureQuickLinksStorageSubscription(): void {
+  if (quickLinksStorageUnsubscribe) return
+  quickLinksStorageUnsubscribe = subscribeQuickLinksStorage(() => {
+    const container = activeQuickLinksContainer
+    if (container?.isConnected) void renderQuickLinks(container)
+  })
+}
+
+/** Keep keyboard focus on the equivalent element when render() rebuilds the bar. */
+interface FocusSnapshot { id?: string; dataId?: string; cls?: string }
+
+function snapshotFocus(container: HTMLElement): FocusSnapshot | null {
+  const active = document.activeElement as HTMLElement | null
+  if (!active || !container.contains(active)) return null
+  return { id: active.id || undefined, dataId: active.dataset.id, cls: Array.from(active.classList)[0] }
+}
+
+function restoreFocusSnapshot(container: HTMLElement, snapshot: FocusSnapshot | null): void {
+  if (!snapshot) return
+  let target: HTMLElement | null = null
+  if (snapshot.id) target = container.querySelector<HTMLElement>(`#${CSS.escape(snapshot.id)}`)
+  if (!target && snapshot.dataId && snapshot.cls) {
+    target = container.querySelector<HTMLElement>(`.${CSS.escape(snapshot.cls)}[data-id="${CSS.escape(snapshot.dataId)}"]`)
+  }
+  if (target && !target.hasAttribute('disabled')) target.focus()
+}
 
 function getModal(): QuickLinkModal {
   if (!quickLinkModal) quickLinkModal = new QuickLinkModal()
@@ -20,6 +50,8 @@ function getModal(): QuickLinkModal {
 }
 
 export async function renderQuickLinks(container: HTMLElement, options?: { openLinkIn?: OpenLinkIn; settings?: AppSettings }): Promise<void> {
+  activeQuickLinksContainer = container
+  ensureQuickLinksStorageSubscription()
   if (options?.openLinkIn !== undefined) lastOpenLinkIn = options.openLinkIn
   if (options?.settings !== undefined) lastSettings = options.settings
   const openLinkIn = lastOpenLinkIn ?? 'newTab'
@@ -53,6 +85,7 @@ export async function renderQuickLinks(container: HTMLElement, options?: { openL
     const editMode = await getQuickLinksEditMode()
 
     const menuId = 'quickLinksMenu'
+    const focusSnapshot = snapshotFocus(container)
     container.className = 'quick-links-wrap' + (editMode ? ' quick-links-editing' : '')
     const cellsHtml = visibleLinks.map((link: QuickLink) => {
       const iconBase = link.icon.replace(/^ri-/, '')
@@ -82,10 +115,10 @@ export async function renderQuickLinks(container: HTMLElement, options?: { openL
       </div>
       <div class="quick-links-actions">
         ${editMode ? `<button type="button" class="quick-links-done-btn" id="quickLinksDoneBtn" title="${t('quickLinksEditDone')}">${t('quickLinksEditDone')}</button>` : ''}
-        <button type="button" class="quick-links-menu-btn" id="quickLinksMenuBtn" aria-haspopup="true" aria-expanded="false" title="${t('settings')}">
-          <i class="remix-icon ri-more-2-fill"></i>
+        <button type="button" class="quick-links-menu-btn" id="quickLinksMenuBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="${menuId}" aria-label="${escapeHtml(t('settings'))}" title="${escapeHtml(t('settings'))}">
+          <i class="remix-icon ri-more-2-fill" aria-hidden="true"></i>
         </button>
-        <div class="quick-links-dropdown" id="${menuId}" role="menu" hidden>
+        <div class="quick-links-dropdown" id="${menuId}" role="menu" aria-labelledby="quickLinksMenuBtn" hidden>
           <button type="button" role="menuitem" data-action="toggle-edit">${editMode ? t('quickLinksEditDone') : t('quickLinksEditMode')}</button>
           <button type="button" role="menuitem" data-mode="hidden">${t('quickLinksHidden')}</button>
         </div>
@@ -157,35 +190,68 @@ export async function renderQuickLinks(container: HTMLElement, options?: { openL
       await saveQuickLinksEditMode(false)
       render()
     })
+    const closeDropdown = (restoreTrigger = false): void => {
+      dropdown.hidden = true
+      menuBtn?.setAttribute('aria-expanded', 'false')
+      if (restoreTrigger) menuBtn?.focus()
+    }
+    const openDropdown = (): void => {
+      dropdown.hidden = false
+      menuBtn?.setAttribute('aria-expanded', 'true')
+      requestAnimationFrame(() => dropdown.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus())
+    }
     menuBtn?.addEventListener('click', (e) => {
       e.stopPropagation()
-      const open = dropdown.hidden
-      dropdown.hidden = !open
-      menuBtn.setAttribute('aria-expanded', String(!open))
+      if (dropdown.hidden) openDropdown()
+      else closeDropdown()
+    })
+    menuBtn?.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' && dropdown.hidden) {
+        e.preventDefault()
+        openDropdown()
+      }
+    })
+    dropdown?.addEventListener('keydown', (e) => {
+      const items = Array.from(dropdown.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        closeDropdown(true)
+        return
+      }
+      if (e.key === 'Tab') {
+        closeDropdown()
+        return
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+        e.preventDefault()
+        if (items.length === 0) return
+        const current = items.indexOf(document.activeElement as HTMLButtonElement)
+        const next = e.key === 'Home' ? 0
+          : e.key === 'End' ? items.length - 1
+            : e.key === 'ArrowDown' ? (current + 1) % items.length
+              : (current - 1 + items.length) % items.length
+        items[next]?.focus()
+      }
     })
     dropdown?.querySelector('button[data-action="toggle-edit"]')?.addEventListener('click', async () => {
       await saveQuickLinksEditMode(!(await getQuickLinksEditMode()))
-      dropdown.hidden = true
-      menuBtn?.setAttribute('aria-expanded', 'false')
+      closeDropdown()
       render()
     })
     dropdown?.querySelectorAll('button[data-mode]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const modeVal = (btn as HTMLElement).dataset.mode as 'hidden'
         await saveQuickLinksMode(modeVal)
-        dropdown.hidden = true
-        menuBtn?.setAttribute('aria-expanded', 'false')
+        closeDropdown()
         renderQuickLinks(container)
       })
     })
     if (_docClickHandler) document.removeEventListener('click', _docClickHandler)
-    _docClickHandler = () => {
-      if (!dropdown?.hidden) {
-        dropdown.hidden = true
-        menuBtn?.setAttribute('aria-expanded', 'false')
-      }
-    }
+    _docClickHandler = () => closeDropdown()
     document.addEventListener('click', _docClickHandler)
+
+    restoreFocusSnapshot(container, focusSnapshot)
   }
 
   await render()

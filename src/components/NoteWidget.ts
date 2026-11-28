@@ -2,6 +2,7 @@ import type { NoteItem } from '../types'
 import { loadNotes, saveNotes, genId, subscribeNotesStorage } from '../store/storage'
 import { t } from '../i18n'
 import { escHtml } from '../utils/escHtml'
+import { createReorderHandle } from './reorderA11y'
 import Sortable from 'sortablejs'
 
 export class NoteWidget {
@@ -9,6 +10,9 @@ export class NoteWidget {
   private notes: NoteItem[]
   private sortable: Sortable | null = null
   private unsubscribeStorage: () => void = () => {}
+  /** Ignore our own storage writes, and edits in progress, while reloading. */
+  private writing = 0
+  private dirty = false
 
   constructor(notes: NoteItem[]) {
     this.notes = notes
@@ -18,6 +22,7 @@ export class NoteWidget {
   }
 
   private async reload(): Promise<void> {
+    if (this.writing > 0 || this.dirty) return
     const notes = await loadNotes()
     if (JSON.stringify(notes) === JSON.stringify(this.notes)) return
     this.notes = notes
@@ -43,10 +48,12 @@ export class NoteWidget {
         <button class="note-submit" id="noteSubmitBtn" type="button"><i class="ri-add-line" aria-hidden="true"></i></button>
       </div>
     `
-    el.querySelector('#clearDoneBtn')!.addEventListener('click', () => this.clearDone())
-    el.querySelector('#noteSubmitBtn')!.addEventListener('click', () => this.add())
+    el.querySelector('#clearDoneBtn')!.addEventListener('click', () => void this.clearDone())
+    el.querySelector('#noteSubmitBtn')!.addEventListener('click', () => void this.add())
     el.querySelector<HTMLInputElement>('#noteInputField')!
-      .addEventListener('keydown', e => { if (e.key === 'Enter') this.add() })
+      .addEventListener('keydown', e => { if (e.key === 'Enter') void this.add() })
+    el.querySelector<HTMLInputElement>('#noteInputField')!
+      .addEventListener('input', e => { this.dirty = !!(e.target as HTMLInputElement).value.trim() })
     return el
   }
 
@@ -70,8 +77,20 @@ export class NoteWidget {
         : `<button type="button" class="note-checkbox${note.done ? ' done' : ''}" data-idx="${i}" aria-pressed="${note.done}" aria-label="${escHtml(`${t(note.done ? 'markUndone' : 'markDone')}: ${displayText}`)}"></button>
            <span class="note-text${note.done ? ' done' : ''}">${escHtml(displayText)}</span>
            <button type="button" class="note-del" data-idx="${i}" aria-label="${deleteLabel}"><i class="ri-close-line" aria-hidden="true"></i></button>`
-      item.querySelector<HTMLButtonElement>('.note-checkbox')?.addEventListener('click', () => this.toggle(i))
-      item.querySelector<HTMLButtonElement>('.note-del')!.addEventListener('click', () => this.delete(i))
+      item.querySelector<HTMLButtonElement>('.note-checkbox')?.addEventListener('click', () => void this.toggle(i))
+      item.querySelector<HTMLButtonElement>('.note-del')!.addEventListener('click', () => void this.delete(i))
+      item.prepend(createReorderHandle('note-drag-handle', t('dragToReorder'), {
+        getIndex: () => i,
+        getCount: () => this.notes.length,
+        onMove: (from, to) => {
+          const [moved] = this.notes.splice(from, 1)
+          this.notes.splice(to, 0, moved)
+          void this.persist().then(() => {
+            this.renderItems()
+            this.el.querySelectorAll<HTMLElement>('.note-drag-handle')[to]?.focus()
+          })
+        },
+      }))
       container.appendChild(item)
     })
     this.sortable = Sortable.create(container, {
@@ -97,42 +116,47 @@ export class NoteWidget {
         }
         const items = container.querySelectorAll<HTMLElement>('.note-item')
         this.notes = Array.from(items).map((el) => this.notes[Number(el.dataset.idx)]).filter(Boolean)
-        this.persist()
-        this.renderItems()
+        void this.persist().then(() => this.renderItems())
       },
     })
   }
 
-  private add(): void {
+  private async add(): Promise<void> {
     const input = this.el.querySelector<HTMLInputElement>('#noteInputField')!
     const text = input.value.trim()
     if (!text) return
     this.notes.unshift({ id: genId(), text, done: false, createdAt: Date.now() })
-    this.persist()
-    this.renderItems()
     input.value = ''
+    this.dirty = false
+    await this.persist()
+    this.renderItems()
   }
 
-  private toggle(i: number): void {
+  private async toggle(i: number): Promise<void> {
     this.notes[i].done = !this.notes[i].done
-    this.persist()
     this.renderItems()
+    await this.persist()
   }
 
-  private delete(i: number): void {
+  private async delete(i: number): Promise<void> {
     this.notes.splice(i, 1)
-    this.persist()
     this.renderItems()
+    await this.persist()
   }
 
-  private clearDone(): void {
+  private async clearDone(): Promise<void> {
     this.notes = this.notes.filter(n => !n.done)
-    this.persist()
     this.renderItems()
+    await this.persist()
   }
 
-  private persist(): void {
-    saveNotes(this.notes)
+  private async persist(): Promise<void> {
+    this.writing++
+    try {
+      await saveNotes(this.notes)
+    } finally {
+      this.writing--
+    }
   }
 
   destroy(): void {

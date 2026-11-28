@@ -2,6 +2,48 @@ import type { OpenLinkIn } from '../types'
 import { validateUrl } from './escHtml'
 import { retryTabOperation } from './tabCleanup'
 
+const FILE_URL_RE = /^file:\/\//i
+
+export function isFileUrl(url: string): boolean {
+  return FILE_URL_RE.test(url)
+}
+
+/**
+ * Chrome can be configured to deny `file://` navigation for extensions.
+ * Check once, centrally, before any programmatic tab/window navigation.
+ */
+export async function isFileAccessAllowed(): Promise<boolean> {
+  if (typeof chrome === 'undefined' || !chrome.extension?.isAllowedFileSchemeAccess) return true
+  try {
+    return await new Promise<boolean>(resolve => {
+      chrome.extension.isAllowedFileSchemeAccess!(allowed => resolve(allowed === true))
+    })
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Validate and file-check a URL in one place. Returns null when the URL must
+ * not be handed to chrome.tabs/window.open. HTTP(s) URLs are unaffected.
+ */
+export async function getOpenableUrl(url: string): Promise<string | null> {
+  const safeUrl = validateUrl(url)
+  if (!safeUrl) return null
+  if (isFileUrl(safeUrl) && !await isFileAccessAllowed()) return null
+  return safeUrl
+}
+
+/** Filter a bulk list of links (e.g. Read Later restore) before opening tabs. */
+export async function filterOpenableUrls(urls: string[]): Promise<string[]> {
+  const openable: string[] = []
+  for (const url of urls) {
+    const safeUrl = await getOpenableUrl(url)
+    if (safeUrl) openable.push(safeUrl)
+  }
+  return openable
+}
+
 /** Compare by href, ignoring fragments (a tab may sit at a different anchor). */
 export function normalizeLinkForMatch(url: string): string {
   try {
@@ -86,7 +128,7 @@ export async function focusExistingTab(url: string): Promise<boolean> {
 
 /** Open a link using the global "Open in" setting. Cards / quick links / keyboard. */
 export async function openLinkByMode(url: string, mode: OpenLinkIn): Promise<boolean> {
-  const safeUrl = validateUrl(url)
+  const safeUrl = await getOpenableUrl(url)
   if (!safeUrl) return false
 
   if (mode === 'focusTab' && await focusExistingTab(safeUrl)) {

@@ -1,7 +1,7 @@
 import '../../styles/remixicon.css'
 import '../newtab/style.css'
 import Sortable from 'sortablejs'
-import { loadData, saveData, loadNotes } from '../../store/storage'
+import { loadData, saveData, loadNotes, subscribeDataStorage } from '../../store/storage'
 import { initLocale } from '../../i18n'
 import { ClockWidget } from '../../components/ClockWidget'
 import { NoteWidget } from '../../components/NoteWidget'
@@ -27,16 +27,9 @@ const widgetsEl = document.getElementById('widgets')!
 
 interface Destroyable { mount(parent: HTMLElement): void; destroy?(): void }
 
-/** Track if the next storage change was triggered by us, so we skip the re-render */
-let selfSaving = false
+/** storage.ts serializes writes and suppresses our own change events. */
 async function selfSave(data: AppData): Promise<void> {
-  selfSaving = true
-  try {
-    await saveData(data)
-  } finally {
-    // Reset on next microtask so the storage event handler sees the flag
-    setTimeout(() => { selfSaving = false }, 0)
-  }
+  await saveData(data)
 }
 
 function getVisibleIds(): SidebarWidgetId[] {
@@ -203,15 +196,16 @@ async function init() {
   })
 
   // Sync widget visibility when settings change from elsewhere
-  chrome.storage.onChanged.addListener(async (changes) => {
-    if (changes['lancer_data'] && !selfSaving) {
-      appData = await loadData()
+  // storage.ts filters out our own writes; only react to changes from other pages.
+  subscribeDataStorage(() => {
+    void loadData().then(data => {
+      appData = data
       setConfirmPolicy(appData.settings.confirmPolicy)
       applyTheme(appData.settings.theme)
       syncWidgets()
-    }
-    // Note widget owns its own subscription via saveNotes; we don't reload on lancer_notes.
+    })
   })
+  // Note widget owns its own subscription via saveNotes; we don't reload on lancer_notes.
 }
 
 init()

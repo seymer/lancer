@@ -11,8 +11,11 @@ export interface NavCardCallbacks {
 
 let activeMenu: HTMLElement | null = null
 let cleanupActiveMenu: (() => void) | null = null
+let menuReturnFocus: HTMLElement | null = null
 
-function closeActiveMenu(): void {
+/** Close the open card context menu. Hosts should call this before re-rendering groups. */
+export function closeActiveMenu(): void {
+  const hadFocus = activeMenu?.contains(document.activeElement) ?? false
   if (activeMenu) {
     activeMenu.remove()
     activeMenu = null
@@ -21,16 +24,19 @@ function closeActiveMenu(): void {
     cleanupActiveMenu()
     cleanupActiveMenu = null
   }
+  if (hadFocus) menuReturnFocus?.focus()
+  menuReturnFocus = null
 }
 
 function openCardMenu(
-  _card: HTMLElement,
+  card: HTMLElement,
   item: NavItem,
   cbs: NavCardCallbacks,
   anchorX: number,
   anchorY: number,
 ): void {
   closeActiveMenu()
+  menuReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : card
 
   const menu = document.createElement('div')
   menu.className = 'card-context-menu'
@@ -114,7 +120,11 @@ export function createNavCard(
   card.className = 'nav-card'
   card.dataset.id = item.id
   if (opts?.groupId) card.dataset.groupId = opts.groupId
-  card.setAttribute('aria-label', t('cardDragReorder', { name: item.name }))
+  card.setAttribute('role', 'link')
+  card.tabIndex = 0
+  let domain = ''
+  try { domain = new URL(item.url).hostname.replace(/^www\./, '') } catch {}
+  card.setAttribute('aria-label', domain ? `${item.name} — ${domain}` : item.name)
 
   const iconEl = document.createElement('div')
   iconEl.className = 'card-icon'
@@ -130,8 +140,6 @@ export function createNavCard(
 
   const nameEl = `<div class="card-name">${escHtml(item.name)}</div>`
   const descEl = `<div class="card-desc">${escHtml(item.desc || '')}</div>`
-  let domain = ''
-  try { domain = new URL(item.url).hostname.replace(/^www\./, '') } catch {}
   const domainEl = `<div class="card-domain">${escHtml(domain)}</div>`
 
   info.innerHTML = nameEl + descEl + domainEl
@@ -161,6 +169,15 @@ export function createNavCard(
   card.addEventListener('click', () => {
     if (activeMenu) return
     void openLinkByMode(item.url, openLinkIn)
+  })
+  card.addEventListener('keydown', (e) => {
+    // Buttons inside the card (the More button, menu items) keep their own keys.
+    if (e.target !== card) return
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+      e.preventDefault()
+      if (activeMenu) return
+      void openLinkByMode(item.url, openLinkIn)
+    }
   })
 
   return card

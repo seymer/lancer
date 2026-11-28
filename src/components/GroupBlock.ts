@@ -1,7 +1,8 @@
 import type { NavGroup, AppSettings } from '../types'
-import { createNavCard, type NavCardCallbacks } from './NavCard'
+import { createNavCard, closeActiveMenu, type NavCardCallbacks } from './NavCard'
 import { t } from '../i18n'
 import { escHtml } from '../utils/escHtml'
+import { attachArrowReorder } from './reorderA11y'
 import Sortable from 'sortablejs'
 
 export interface GroupBlockCallbacks extends NavCardCallbacks {
@@ -25,6 +26,34 @@ export function destroyGroupSortables(): void {
   groupSortableMap.clear()
 }
 
+/** ArrowUp/ArrowDown on a card moves it within its group via the published drop callback. */
+function attachCardKeyboardReorder(card: HTMLElement, grid: HTMLElement, groupId: string, cbs: GroupBlockCallbacks): void {
+  if (!cbs.onCardDrop) return
+  card.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+    // Don't hijack arrow keys used by the context menu or nested controls.
+    if (e.target !== card) return
+    const cards = Array.from(grid.querySelectorAll<HTMLElement>(':scope > .nav-card'))
+    const from = cards.indexOf(card)
+    const to = from + (e.key === 'ArrowUp' ? -1 : 1)
+    if (from < 0 || to < 0 || to >= cards.length) return
+    e.preventDefault()
+    e.stopPropagation()
+    const itemId = card.dataset.id!
+    cbs.onCardDrop!(groupId, itemId, groupId, to)
+    // main.ts re-renders asynchronously after saving; restore focus best-effort.
+    const refocus = (attempt: number): void => {
+      if (attempt > 30) return
+      const next = document.querySelector<HTMLElement>(
+        `[data-group-id="${CSS.escape(groupId)}"] .nav-card[data-id="${CSS.escape(itemId)}"]`
+      )
+      if (next && next.isConnected && next.tabIndex >= 0) { next.focus(); return }
+      setTimeout(() => refocus(attempt + 1), 50)
+    }
+    setTimeout(() => refocus(0), 0)
+  })
+}
+
 function ensurePlaceholderAtEnd(container?: HTMLElement | null): void {
   if (!container) return
   const placeholder = container.querySelector('.nav-card-add-placeholder')
@@ -44,6 +73,7 @@ export function refreshGroupBlock(
 ): boolean {
   const block = document.querySelector<HTMLElement>(`[data-group-id="${CSS.escape(group.id)}"]`)
   if (!block) return false
+  closeActiveMenu()
 
   // Update count badge
   const countEl = block.querySelector('.group-count')
@@ -62,7 +92,9 @@ export function refreshGroupBlock(
 
   grid.innerHTML = ''
   group.items.forEach(item => {
-    grid.appendChild(createNavCard(item, settings, cbs, { groupId: group.id }))
+    const card = createNavCard(item, settings, cbs, { groupId: group.id })
+    attachCardKeyboardReorder(card, grid, group.id, cbs)
+    grid.appendChild(card)
   })
 
   const addCard = document.createElement('div')
@@ -126,6 +158,7 @@ export function createGroupBlock(
   settings: AppSettings,
   cbs: GroupBlockCallbacks,
 ): HTMLElement {
+  closeActiveMenu()
   const block = document.createElement('div')
   block.className = 'group-block'
   block.dataset.groupId = group.id
@@ -149,6 +182,22 @@ export function createGroupBlock(
   collapseButton.setAttribute('aria-controls', `grid_${group.id}`)
   collapseButton.title = collapseLabel
   header.querySelector('.group-drag-handle')?.after(collapseButton)
+  const groupHandle = header.querySelector<HTMLElement>('.group-drag-handle')
+  if (groupHandle && cbs.onGroupDrop) {
+    const siblings = (): HTMLElement[] => Array.from(block.parentElement?.querySelectorAll<HTMLElement>(':scope > .group-block') ?? [])
+    attachArrowReorder(groupHandle, {
+      label: t('dragToReorder'),
+      getIndex: () => siblings().indexOf(block),
+      getCount: () => siblings().length,
+      onMove: (_from, to) => {
+        cbs.onGroupDrop!(group.id, to)
+        const list = siblings()
+        if (to > _from) list[_from + 1]?.before(block)
+        else list[_from - 1]?.after(block)
+        groupHandle.focus()
+      },
+    })
+  }
   collapseButton.addEventListener('click', e => {
     e.stopPropagation()
     cbs.onToggleCollapse(group.id)
@@ -193,7 +242,9 @@ export function createGroupBlock(
   grid.dataset.groupId = group.id
 
   group.items.forEach(item => {
-    grid.appendChild(createNavCard(item, settings, cbs, { groupId: group.id }))
+    const card = createNavCard(item, settings, cbs, { groupId: group.id })
+    attachCardKeyboardReorder(card, grid, group.id, cbs)
+    grid.appendChild(card)
   })
 
   // 添加占位卡

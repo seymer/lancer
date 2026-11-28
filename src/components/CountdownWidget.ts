@@ -1,6 +1,7 @@
 import { t } from '../i18n'
 import type { CountdownItem } from '../types'
 import { escAttr, escHtml } from '../utils/escHtml'
+import { createReorderHandle } from './reorderA11y'
 import Sortable from 'sortablejs'
 
 export interface CountdownWidgetOptions {
@@ -161,7 +162,7 @@ export class CountdownWidget {
         <div class="countdown-item ${isPast ? 'is-past' : ''} ${isToday ? 'is-today' : ''} ${isUrgent ? 'is-urgent' : ''} ${this.editMode ? 'is-edit-mode' : ''}" data-cd-id="${escAttr(item.id)}">
           ${this.editMode ? `<button type="button" class="countdown-delete-badge" data-cd-del="${escAttr(item.id)}" title="${t('delete')}"><i class="ri-subtract-line"></i></button>` : ''}
           <div class="countdown-content">
-            <div class="countdown-name" title="${escAttr(item.name)}">${escHtml(item.name)}</div>
+            <button type="button" class="countdown-name" title="${escAttr(item.name)}" aria-label="${escAttr(t('edit'))}: ${escAttr(item.name)}">${escHtml(item.name)}</button>
             <div class="countdown-date">${this.formatDate(item.date)}</div>
           </div>
           <div class="countdown-days">${numberText}</div>
@@ -170,6 +171,22 @@ export class CountdownWidget {
         </div>
       `
     }).join('')
+
+    if (this.sortMode === 'manual' && this.options.onReorder) {
+      container.querySelectorAll<HTMLElement>('.countdown-item').forEach((itemEl, index) => {
+        itemEl.prepend(createReorderHandle('countdown-drag-handle', t('dragToReorder'), {
+          getIndex: () => index,
+          getCount: () => this.options.countdowns.length,
+          onMove: (from, to) => {
+            const [moved] = this.options.countdowns.splice(from, 1)
+            this.options.countdowns.splice(to, 0, moved)
+            this.options.onReorder!(this.options.countdowns)
+            this.render()
+            container.querySelectorAll<HTMLElement>('.countdown-drag-handle')[to]?.focus()
+          },
+        }))
+      })
+    }
 
     // 事件监听
     container.querySelectorAll('.countdown-name').forEach(el => {

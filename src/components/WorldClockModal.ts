@@ -2,8 +2,9 @@ import Sortable from 'sortablejs'
 import { t, getTranslatedCity } from '../i18n'
 import type { TimezoneConfig } from '../types'
 import { genId } from '../store/storage'
-import { escHtml as escapeHtml } from '../utils/escHtml'
+import { escAttr, escHtml as escapeHtml } from '../utils/escHtml'
 import { showUndoToast } from '../utils/toast'
+import { focusDialog, handleDialogKeydown, restoreFocus } from './dialogA11y'
 
 export interface WorldClockModalOptions {
     onSave: (clocks: TimezoneConfig[]) => void
@@ -16,6 +17,8 @@ export class WorldClockModal {
     private options: WorldClockModalOptions
     private sortable: Sortable | null = null
     private supportedTimezones: string[] = []
+    private onKeyDown: ((e: KeyboardEvent) => void) | null = null
+    private previouslyFocused: HTMLElement | null = null
 
     constructor(options: WorldClockModalOptions) {
         this.options = options
@@ -36,11 +39,11 @@ export class WorldClockModal {
         const datalistOptions = this.supportedTimezones.map(tz => `<option value="${escapeHtml(tz)}">`).join('')
 
         overlay.innerHTML = `
-      <div class="modal-box quotes-modal-box">
+      <div class="modal-box quotes-modal-box" role="dialog" aria-modal="true" aria-labelledby="wcModalTitle">
         <div class="modal-header">
-          <h3>${t('worldClockManage')}</h3>
-          <button type="button" class="modal-close" id="wcModalClose">
-            <i class="remix-icon ri-close-line"></i>
+          <h3 id="wcModalTitle">${t('worldClockManage')}</h3>
+          <button type="button" class="modal-close" id="wcModalClose" aria-label="${escAttr(t('close'))}">
+            <i class="remix-icon ri-close-line" aria-hidden="true"></i>
           </button>
         </div>
         <div class="modal-body">
@@ -49,7 +52,7 @@ export class WorldClockModal {
           
           <div class="quotes-actions-row" style="margin-top: 16px;">
             <button type="button" class="btn btn-secondary" id="wcAddBtn">
-              <i class="remix-icon ri-add-line"></i> ${t('worldClockAdd')}
+              <i class="remix-icon ri-add-line" aria-hidden="true"></i> ${t('worldClockAdd')}
             </button>
           </div>
         </div>
@@ -75,15 +78,27 @@ export class WorldClockModal {
     open(clocks: TimezoneConfig[]): void {
         this.clocks = JSON.parse(JSON.stringify(clocks))
         this.render()
+        this.previouslyFocused = document.activeElement as HTMLElement | null
         this.el.style.display = 'flex'
+        const dialog = this.el.querySelector<HTMLElement>('[role="dialog"]')!
+        if (this.onKeyDown) document.removeEventListener('keydown', this.onKeyDown, true)
+        this.onKeyDown = (e: KeyboardEvent) => handleDialogKeydown(e, dialog, () => this.close())
+        document.addEventListener('keydown', this.onKeyDown, true)
+        focusDialog(dialog, this.el.querySelector<HTMLElement>('#wcAddBtn'))
     }
 
     close(): void {
         this.el.style.display = 'none'
+        if (this.onKeyDown) {
+            document.removeEventListener('keydown', this.onKeyDown, true)
+            this.onKeyDown = null
+        }
         if (this.sortable) {
             this.sortable.destroy()
             this.sortable = null
         }
+        restoreFocus(this.previouslyFocused)
+        this.previouslyFocused = null
     }
 
     private render(): void {
@@ -94,11 +109,11 @@ export class WorldClockModal {
       <div class="quote-item" data-index="${i}">
         <span class="quote-drag-handle" aria-hidden="true"><i class="remix-icon ri-draggable"></i></span>
         <div class="quote-item-content" style="flex-direction:row; align-items:center; gap:8px;">
-          <input type="text" class="form-input wc-label" placeholder="${t('worldClockCity')}" value="${escapeHtml(getTranslatedCity(c.label))}" style="flex:1" required>
-          <input type="text" list="supportedTimezonesList" class="form-input wc-timezone" placeholder="${t('worldClockTimezonePlaceholder')}" aria-label="${t('worldClockTimezone')}" value="${escapeHtml(c.timezone)}" style="flex:1" required>
+          <input type="text" class="form-input wc-label" placeholder="${t('worldClockCity')}" aria-label="${escAttr(t('worldClockCity'))}" value="${escapeHtml(getTranslatedCity(c.label))}" style="flex:1" required>
+          <input type="text" list="supportedTimezonesList" class="form-input wc-timezone" placeholder="${t('worldClockTimezonePlaceholder')}" aria-label="${escAttr(t('worldClockTimezone'))}" value="${escapeHtml(c.timezone)}" style="flex:1" required>
         </div>
-        <button type="button" class="btn-icon btn-danger" data-action="delete" data-index="${i}" title="${t('delete')}">
-          <i class="remix-icon ri-delete-bin-line"></i>
+        <button type="button" class="btn-icon btn-danger" data-action="delete" data-index="${i}" title="${escAttr(t('delete'))}" aria-label="${escAttr(t('delete'))}">
+          <i class="remix-icon ri-delete-bin-line" aria-hidden="true"></i>
         </button>
       </div>
     `).join('')
