@@ -14,14 +14,17 @@ function ruleBody(selector: string): string {
 }
 
 describe('quick-links edit mode layout', () => {
-  it('keeps remove badges inside the quick-links bar', () => {
+  it('keeps the original remove badge position clear of the topbar', () => {
+    const wrap = ruleBody('.quick-links-wrap.quick-links-editing')
     const view = ruleBody('.quick-links-editing .quick-links-view')
     const remove = ruleBody('.quick-link-remove')
 
+    expect(wrap).toContain('padding-top: 8px')
+    expect(wrap).toContain('padding-bottom: 2px')
     expect(view).toContain('padding: 0 8px')
     expect(view).not.toMatch(/\bmargin\s*:/)
-    expect(remove).toContain('top: 0')
-    expect(remove).not.toContain('top: -8px')
+    expect(remove).toContain('top: -8px')
+    expect(remove).toContain('right: -8px')
   })
 
   it('pins the add button inside the horizontal scroller', () => {
