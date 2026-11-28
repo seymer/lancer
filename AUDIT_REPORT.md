@@ -108,3 +108,14 @@ Scope: final audit closeout across four batches (1 critical, 1 high, 10 medium g
 
 - Added `tests/icon-theme-contrast.test.ts` covering the affected logos, non-remix inline colours, optional tinted backgrounds and the theme selector contract.
 - CDP check confirmed both themes and the dark → light → dark switch: the three reported logos stay at 16.6:1+ on dark cards and 17:1+ on light cards, with no uncaught runtime exceptions.
+
+## 2026-11-28 Follow-up: List Scrollbars
+
+### Fix
+
+- The Read Later and calendar notes lists showed a thick bottom scrollbar because the expanded `::after` hit areas on trailing action buttons extended beyond their scroll containers. The global `::-webkit-scrollbar` also set only `width`, leaving the horizontal axis at the browser default. The lists now reserve inline-end padding for those hit areas, and both scrollbar axes are set to 4px with `scrollbar-width: thin` for browsers that use the standard property.
+
+### Verification
+
+- Added `tests/scrollbar-layout.test.ts` covering the scrollbar height, the reserved list padding, and the continued presence of the 44px hit-area expansions.
+- CDP checks at 320, 375, 768 and 1280px confirm both lists have `scrollWidth === clientWidth` (no horizontal overflow) and computed scrollbars of 4px on each axis.

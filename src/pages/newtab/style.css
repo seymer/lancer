@@ -678,6 +678,9 @@ body {
 .cal-note-list {
   max-height: 140px;
   overflow-y: auto;
+  /* Reserve room for the expanded ::after hit areas on the trailing actions. */
+  padding-inline-end: 8px;
+  scrollbar-width: thin;
 }
 .cal-note-item {
   display: flex;
@@ -2826,6 +2829,9 @@ html.is-dragging .sidebar-sortable-chosen {
 .read-later-list {
   max-height: 320px;
   overflow-y: auto;
+  /* Reserve room for the expanded ::after hit areas on the trailing actions. */
+  padding-inline-end: 13px;
+  scrollbar-width: thin;
 }
 
 .read-later-section {
@@ -5276,6 +5282,7 @@ html.is-dragging .sidebar-sortable-chosen {
 
 ::-webkit-scrollbar {
   width: 4px;
+  height: 4px;
 }
 
 ::-webkit-scrollbar-track {
