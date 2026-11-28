@@ -441,7 +441,6 @@
   "calNotePastHint": "Notes can't be added to past dates",
   "calNoteAdded": "Note added",
   "calNoteDeleted": "Note deleted",
-  "calNoteConfirmDelete": "Delete this note? {text}",
   "syncToggle": "Cross-device sync",
   "syncHint": "Off by default. When enabled, Read Later and calendar notes sync through your browser account. Turning it off does not remove an existing cloud copy.",
   "calNoteReminderTitle": "Lancer · Calendar reminder",

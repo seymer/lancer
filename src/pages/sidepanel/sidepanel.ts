@@ -1,7 +1,7 @@
 import '../../styles/remixicon.css'
 import '../newtab/style.css'
 import Sortable from 'sortablejs'
-import { loadData, saveData, loadNotes, subscribeDataStorage } from '../../store/storage'
+import { loadData, saveData, loadNotes, subscribeDataStorage, subscribeNotesStorage } from '../../store/storage'
 import { initLocale, t } from '../../i18n'
 import { ClockWidget } from '../../components/ClockWidget'
 import { NoteWidget } from '../../components/NoteWidget'
@@ -348,7 +348,9 @@ async function init() {
       refreshMountedWidgets()
     })
   })
-  // Note widget owns its own subscription via saveNotes; we don't reload on lancer_notes.
+  // Keep the snapshot fresh while the note widget is hidden, so showing it
+  // later does not mount stale data. The mounted widget has its own subscription.
+  subscribeNotesStorage(() => { void loadNotes().then(data => { notes = data }) })
 }
 
 init()

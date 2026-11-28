@@ -441,7 +441,6 @@
   "calNotePastHint": "過去の日付にはメモを追加できません",
   "calNoteAdded": "メモを追加しました",
   "calNoteDeleted": "メモを削除しました",
-  "calNoteConfirmDelete": "このメモを削除しますか? {text}",
   "syncToggle": "デバイス間同期",
   "syncHint": "既定ではオフです。有効にすると「後で読む」とカレンダーメモがブラウザーアカウント経由で同期されます。オフにしても既存のクラウドコピーは削除されません。",
   "calNoteReminderTitle": "Lancer · カレンダーリマインダー",

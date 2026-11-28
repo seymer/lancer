@@ -1,6 +1,6 @@
 import '../../styles/remixicon.css'
 import { loadData, saveData, subscribeDataStorage, getPresetGroups, genId, getWorkspaces, saveWorkspaces, getCurrentWorkspaceId, setCurrentWorkspaceId, loadWorkspaceData, saveWorkspaceData, deleteWorkspaceData, migrateToWorkspaces, isFirstRun, markFirstRunComplete, getCalendarNotes, subscribeCalendarNotes, getSeenReminders, saveSeenReminders } from '../../store/storage'
-import { upcomingNotes } from '../../utils/reminders'
+import { upcomingReminderNotes } from '../../utils/reminders'
 import { escAttr, escHtml } from '../../utils/escHtml'
 import { initLocale, t, getLocale, resolveLocale } from '../../i18n'
 import { formatCalendarMini } from '../../utils/time'
@@ -40,6 +40,7 @@ let swipeGesture: WorkspaceSwipeGesture | null = null
 let isInitializing = true
 let sidePanelOpen = false
 let dateTimer: ReturnType<typeof setTimeout> | null = null
+let lastBadgeDay = new Date().toDateString()
 let dupeCheckTimer: ReturnType<typeof setTimeout> | null = null
 let applyingRemoteData = false
 
@@ -68,6 +69,11 @@ async function writeGlobalData(settings: AppData['settings'], base?: AppData): P
 function scheduleDateUpdate(): void {
   if (dateTimer !== null) clearTimeout(dateTimer)
   updateDateMini()
+  const day = new Date().toDateString()
+  if (day !== lastBadgeDay) {
+    lastBadgeDay = day
+    updateCalendarBadge()
+  }
   const now = new Date()
   const delay = 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 20
   dateTimer = setTimeout(() => {
@@ -137,7 +143,6 @@ async function init(): Promise<void> {
   importModeModal = new ImportModeModal()
 
   const calendarPopover = new CalendarPopover({
-    confirm: opts => confirmModal.open(opts),
     onToast: showToast,
     onOpen: markUpcomingSeen,
   })
@@ -282,6 +287,7 @@ async function applyExternalDataChange(): Promise<void> {
     applyTheme()
     renderQuickLinksBar()
     renderGroups()
+    updateCalendarBadge()
   } finally {
     applyingRemoteData = false
   }
@@ -591,6 +597,7 @@ async function handleSettingsChange(settings: typeof appData.settings): Promise<
     (prev.sidebarHidden ?? []).join() !== (settings.sidebarHidden ?? []).join()) {
     mountSidebarWidgets()
   }
+  if (prev.notificationsEnabled !== settings.notificationsEnabled) updateCalendarBadge()
   settingsPanel.refresh(settings)
 }
 
@@ -1147,6 +1154,12 @@ function scatterBadgeAsh(badge: HTMLElement): void {
   }
 }
 
+/** Notes whose notification can fire in the next week, for the calendar badge. */
+function badgeNotes(notes: Awaited<ReturnType<typeof getCalendarNotes>>) {
+  if (!appData?.settings.notificationsEnabled) return []
+  return upcomingReminderNotes(notes, 7)
+}
+
 /** Count upcoming reminders the user hasn't acknowledged by opening the calendar. */
 function updateCalendarBadge(): void {
   const anchor = document.getElementById('dateMini')
@@ -1160,7 +1173,7 @@ function updateCalendarBadge(): void {
   }
   void Promise.all([getCalendarNotes(), getSeenReminders()]).then(([notes, seen]) => {
     const seenSet = new Set(seen)
-    const count = upcomingNotes(notes, 7)
+    const count = badgeNotes(notes)
       .filter(o => !seenSet.has(reminderKey(o.note.id, o.date))).length
     if (count === 0 && badgeCount > 0) scatterBadgeAsh(badge!)
     badgeCount = count
@@ -1172,7 +1185,7 @@ function updateCalendarBadge(): void {
 /** Called when the calendar popover opens — mark all currently upcoming as seen. */
 function markUpcomingSeen(): void {
   void getCalendarNotes().then(async notes => {
-    const keys = upcomingNotes(notes, 7).map(o => reminderKey(o.note.id, o.date))
+    const keys = badgeNotes(notes).map(o => reminderKey(o.note.id, o.date))
     await saveSeenReminders(keys)
     updateCalendarBadge()
   })

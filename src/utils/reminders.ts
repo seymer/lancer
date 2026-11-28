@@ -45,9 +45,9 @@ export function nextOccurrence(note: CalendarNote, now: Date = new Date()): stri
   const [oy, om, od] = note.date.split('-').map(Number)
   const original = new Date(oy, om - 1, od)
 
-  if (!note.recurring) {
-    return original >= today ? toDateStr(original) : null
-  }
+  // A future original date is always the first occurrence, even for recurring notes.
+  if (original >= today) return toDateStr(original)
+  if (!note.recurring) return null
 
   let candidate: Date | null = null
   if (note.recurring === 'weekly') {
@@ -70,6 +70,24 @@ export function nextOccurrence(note: CalendarNote, now: Date = new Date()): stri
   return candidate ? toDateStr(candidate) : null
 }
 
+/** Whether a date is an occurrence of a note, including its recurrence rule. */
+export function noteOccursOn(note: CalendarNote, date: string): boolean {
+  if (date < note.date) return false
+  const [oy, om, od] = note.date.split('-').map(Number)
+  const [y, m, d] = date.split('-').map(Number)
+  const original = new Date(oy, om - 1, od)
+
+  if (!note.recurring) return date === note.date
+  if (note.recurring === 'weekly') {
+    return dayDiff(original, date) % 7 === 0
+  }
+  if (note.recurring === 'monthly') {
+    return d === Math.min(od, daysInMonth(y, m - 1))
+  }
+  // Yearly dates clamp Feb 29 to Feb 28 in non-leap years.
+  return m === om && d === Math.min(od, daysInMonth(y, m - 1))
+}
+
 /** Occurrences within the next `windowDays` days, for the in-page panel/badge. */
 export function upcomingNotes(notes: CalendarNote[], windowDays = 7, now: Date = new Date()): NoteOccurrence[] {
   const result: NoteOccurrence[] = []
@@ -78,6 +96,34 @@ export function upcomingNotes(notes: CalendarNote[], windowDays = 7, now: Date =
     if (!occurrence) continue
     const daysUntil = dayDiff(now, occurrence)
     if (daysUntil >= 0 && daysUntil <= windowDays) result.push({ note, date: occurrence, daysUntil })
+  }
+  return result.sort((a, b) => a.daysUntil - b.daysUntil || a.note.createdAt - b.note.createdAt)
+}
+
+/**
+ * Notes with at least one reminder firing inside the window. Unlike
+ * `upcomingNotes`, this follows `remindDays` so the badge counts notifications
+ * rather than every note on the calendar.
+ */
+export function upcomingReminderNotes(
+  notes: CalendarNote[],
+  windowDays = 7,
+  now: Date = new Date(),
+): NoteOccurrence[] {
+  const result: NoteOccurrence[] = []
+  for (const note of notes) {
+    if (!note.remindDays?.length) continue
+    const occurrence = nextOccurrence(note, now)
+    if (!occurrence) continue
+    const daysUntil = dayDiff(now, occurrence)
+    if (daysUntil < 0) continue
+    const hasUpcomingReminder = note.remindDays.some(offset => {
+      const reminderDate = parseDate(occurrence)
+      reminderDate.setDate(reminderDate.getDate() - offset)
+      const delta = dayDiff(now, toDateStr(reminderDate))
+      return delta >= 0 && delta <= windowDays
+    })
+    if (hasUpcomingReminder) result.push({ note, date: occurrence, daysUntil })
   }
   return result.sort((a, b) => a.daysUntil - b.daysUntil || a.note.createdAt - b.note.createdAt)
 }

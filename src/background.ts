@@ -1,4 +1,5 @@
-import type { CalendarNote } from './types'
+import type { CalendarNote, LanguageSetting } from './types'
+import { resolveLocale } from './i18n'
 import { remindersForNote } from './utils/reminders'
 import { updateTabBadge } from './utils/tabBadge'
 
@@ -113,7 +114,7 @@ async function notificationTitle(): Promise<string> {
     'en': () => import('./locales/en.json'),
     'ja': () => import('./locales/ja.json'),
   }
-  const code = language === 'auto' ? 'zh-CN' : language
+  const code = resolveLocale(language as LanguageSetting)
   try {
     const mod = await (loaders[code] ?? loaders['zh-CN'])()
     const messages = (mod.default ?? mod) as Record<string, string>

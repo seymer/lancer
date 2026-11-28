@@ -781,6 +781,12 @@ body {
 .cal-note-remind-btn:hover {
   color: var(--accent);
 }
+.cal-note-remind-btn:focus-visible,
+.cal-note-del:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 
 .cal-note-edit[hidden] {
   display: none;
@@ -4862,6 +4868,7 @@ html.is-dragging .sidebar-sortable-chosen {
 .cal-nav::after,
 .cal-day::after,
 .widget-action::after,
+.note-submit::after,
 .quick-link-add::after,
 .group-drag-handle::after,
 .world-clock-delete::after,
@@ -4889,7 +4896,10 @@ html.is-dragging .sidebar-sortable-chosen {
 .topbar-btn,
 .date-mini,
 .cal-nav,
+.cal-note-remind-btn,
+.cal-note-del,
 .widget-action,
+.note-submit,
 .quick-link-add,
 .group-drag-handle,
 .modal-close,
@@ -4918,6 +4928,9 @@ html.is-dragging .sidebar-sortable-chosen {
 /* Some controls need a little more reach to hit ~44px. */
 .cal-day::after,
 .cal-nav::after,
+.cal-note-remind-btn::after,
+.cal-note-del::after,
+.note-submit::after,
 .topbar-btn::after,
 .btn-icon::after,
 .modal-close::after,

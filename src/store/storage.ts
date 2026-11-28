@@ -1071,7 +1071,8 @@ function isValidCalRecord(rec: unknown): rec is CalendarSyncRecord {
   if (typeof r.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) return false
   if (typeof r.text !== 'string') return false
   if (typeof r.createdAt !== 'number' || !Number.isFinite(r.createdAt)) return false
-  if (r.remindDays !== undefined && (!Array.isArray(r.remindDays) || !r.remindDays.every(d => Number.isInteger(d) && d >= 0))) return false
+  if (r.remindDays !== undefined && (!Array.isArray(r.remindDays) || r.remindDays.length > 8
+    || !r.remindDays.every(d => Number.isInteger(d) && d >= 0 && d <= 365))) return false
   if (r.recurring !== undefined && r.recurring !== 'weekly' && r.recurring !== 'monthly' && r.recurring !== 'yearly') return false
   return true
 }
@@ -1203,8 +1204,19 @@ export function requestReminderReschedule(): void {
 export async function saveCalendarNotes(notes: CalendarNote[]): Promise<void> {
   const cache = await ensureCalSyncCache()
   const sorted = [...notes].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
+  // Carry the caller's merge baseline onto the sorted copy, then copy the
+  // persisted result back so live arrays stay in sync with other pages.
+  const origin = readOrigin(notes)
+  if (origin?.key === CALENDAR_NOTES_KEY && typeof origin.raw === 'string') {
+    attachOrigin(sorted, CALENDAR_NOTES_KEY, origin.raw)
+  }
   await pushCalRecords(sorted, cache)
   await writeJson(CALENDAR_NOTES_KEY, sorted)
+  notes.splice(0, notes.length, ...sorted)
+  const persistedOrigin = readOrigin(sorted)
+  if (persistedOrigin && typeof persistedOrigin.raw === 'string') {
+    attachOrigin(notes, CALENDAR_NOTES_KEY, persistedOrigin.raw)
+  }
   requestReminderReschedule()
 }
 

@@ -5,11 +5,11 @@ import type { CalendarNote } from '../types'
 import { genId, getCalendarNotes, saveCalendarNotes, subscribeCalendarNotes } from '../store/storage'
 import { escHtml, escAttr } from '../utils/escHtml'
 import { getTopmostDialog } from './dialogA11y'
-import { upcomingNotes } from '../utils/reminders'
+import { noteOccursOn, upcomingNotes } from '../utils/reminders'
 import { showUndoToast } from '../utils/toast'
+import { IMPORT_LIMITS } from '../validation'
 
 export interface CalendarPopoverOptions {
-  confirm: (opts: { title: string; message: string; confirmText: string; cancelText: string; danger?: boolean }) => Promise<boolean>
   onToast?: (msg: string) => void
   /** Fired when the popover becomes visible, so the host can acknowledge reminders. */
   onOpen?: () => void
@@ -22,7 +22,16 @@ function toDateStr(d: Date): string {
   return `${y}-${m}-${day}`
 }
 
-const MAX_NOTE_LENGTH = 500
+const MAX_NOTE_LENGTH = IMPORT_LIMITS.calendarText
+
+/** Map stored offsets back to one of the UI's reminder schemes. */
+function remindScheme(days: number[] | undefined): string {
+  if (!days?.length) return ''
+  const sorted = [...days].sort((a, b) => a - b)
+  if (sorted.length === 1 && sorted[0] === 0) return '0'
+  if (sorted.length === 2 && sorted[1] === 0 && [1, 3, 7].includes(sorted[0])) return String(sorted[0])
+  return 'custom'
+}
 
 export class CalendarPopover {
   private el: HTMLElement
@@ -59,8 +68,13 @@ export class CalendarPopover {
     if (this.el.classList.contains('visible')) this.render()
   }
 
+  /** Mutate in place so storage.ts keeps the merge origin attached to the array. */
+  private replaceNotes(next: CalendarNote[]): void {
+    this.notes.splice(0, this.notes.length, ...next)
+  }
+
   private notesFor(date: string): CalendarNote[] {
-    return this.notes.filter(n => n.date === date)
+    return this.notes.filter(n => noteOccursOn(n, date))
   }
 
   private canAdd(date: string): boolean {
@@ -94,7 +108,11 @@ export class CalendarPopover {
       }
     }
 
-    const noteDates = new Set(this.notes.map(n => n.date))
+    const noteDates = new Set<string>()
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${monthStr}-${String(d).padStart(2, '0')}`
+      if (this.notesFor(dateStr).length > 0) noteDates.add(dateStr)
+    }
     let cells = ''
     for (let i = 0; i < offset; i++) cells += '<span class="cal-day cal-empty"></span>'
     for (let d = 1; d <= daysInMonth; d++) {
@@ -159,8 +177,7 @@ export class CalendarPopover {
       const wrap = edit.closest<HTMLElement>('.cal-note-wrap')!
       const note = this.notes.find(n => n.id === wrap.dataset.id)
       if (!note) return
-      const days = note.remindDays ?? []
-      edit.querySelector<HTMLSelectElement>('[data-role="remind"]')!.value = days.length === 0 ? '' : String(Math.max(...days))
+      edit.querySelector<HTMLSelectElement>('[data-role="remind"]')!.value = remindScheme(note.remindDays)
       edit.querySelector<HTMLSelectElement>('[data-role="repeat"]')!.value = note.recurring ?? ''
     })
     this.el.querySelectorAll<HTMLElement>('.cal-note-remind-btn').forEach(btn => {
@@ -226,8 +243,8 @@ export class CalendarPopover {
         <div class="cal-note-wrap" data-id="${escAttr(note.id)}">
           <div class="cal-note-item">
             <span class="cal-note-text">${escHtml(note.text)}</span>
-            <span class="cal-note-remind-btn ${note.remindDays?.length ? 'is-active' : ''}" data-id="${escAttr(note.id)}" role="button" tabindex="0" title="${t('calNoteRemindSettings')}"><i class="ri-alarm-line" aria-hidden="true"></i></span>
-            <span class="cal-note-del" data-id="${escAttr(note.id)}" role="button" tabindex="0" title="${t('delete')}"><i class="ri-close-line" aria-hidden="true"></i></span>
+            <button type="button" class="cal-note-remind-btn ${note.remindDays?.length ? 'is-active' : ''}" data-id="${escAttr(note.id)}" aria-label="${escAttr(`${t('calNoteRemindSettings')}: ${note.text}`)}"><i class="ri-alarm-line" aria-hidden="true"></i></button>
+            <button type="button" class="cal-note-del" data-id="${escAttr(note.id)}" aria-label="${escAttr(`${t('delete')}: ${note.text}`)}"><i class="ri-close-line" aria-hidden="true"></i></button>
           </div>
           ${this.renderNoteEdit(note.id === this.editingNoteId)}
         </div>`).join('')
@@ -254,6 +271,7 @@ export class CalendarPopover {
       `<option value="">${t('calNoteRemindNone')}</option>`,
       `<option value="0">${t('calNoteRemindToday')}</option>`,
       ...[1, 3, 7].map(n => `<option value="${n}">${t('calNoteRemindLeadAndDay', { count: String(n) })}</option>`),
+      `<option value="custom" hidden>${escHtml(t('calNoteRemind'))}</option>`,
     ].join('')
     const repeatOptions = [
       `<option value="">${t('calNoteRepeatNone')}</option>`,
@@ -279,13 +297,17 @@ export class CalendarPopover {
     if (!note) return
     const scheme = edit.querySelector<HTMLSelectElement>('[data-role="remind"]')?.value ?? ''
     const repeat = edit.querySelector<HTMLSelectElement>('[data-role="repeat"]')?.value ?? ''
-    note.remindDays = scheme === '' ? [] : scheme === '0' ? [0] : [Number(scheme), 0]
+    // Imported notes can carry combinations the four preset schemes cannot
+    // express; leaving the hidden `custom` choice untouched preserves them.
+    if (scheme !== 'custom') {
+      note.remindDays = scheme === '' ? [] : scheme === '0' ? [0] : [Number(scheme), 0]
+    }
     if (repeat === 'weekly' || repeat === 'monthly' || repeat === 'yearly') note.recurring = repeat
     else delete note.recurring
     edit.hidden = true
     if (this.editingNoteId === id) this.editingNoteId = null
     const wrap = edit.closest<HTMLElement>('.cal-note-wrap')
-    wrap?.querySelector('.cal-note-remind-btn')?.classList.toggle('is-active', note.remindDays.length > 0)
+    wrap?.querySelector('.cal-note-remind-btn')?.classList.toggle('is-active', !!note.remindDays?.length)
     void saveCalendarNotes(this.notes)
   }
 
@@ -317,13 +339,16 @@ export class CalendarPopover {
     const note = this.notes.find(n => n.id === id)
     if (!note) return
     const originalIndex = this.notes.indexOf(note)
-    this.notes = this.notes.filter(n => n.id !== id)
+    this.replaceNotes(this.notes.filter(n => n.id !== id))
     await saveCalendarNotes(this.notes)
     this.render()
     const message = t('calNoteDeleted')
     this.options?.onToast?.(message)
     showUndoToast(message, async () => {
-      this.notes.splice(Math.min(originalIndex, this.notes.length), 0, note)
+      if (this.notes.some(item => item.id === id)) return
+      const restored = [...this.notes]
+      restored.splice(Math.min(originalIndex, restored.length), 0, note)
+      this.replaceNotes(restored)
       await saveCalendarNotes(this.notes)
       this.render()
     })
