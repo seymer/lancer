@@ -942,8 +942,8 @@ body {
 
 .quick-links-wrap.quick-links-editing {
   /* Give the smaller top-right remove badges room without growing the 40px bar. */
-  padding-top: 6px;
-  padding-bottom: 4px;
+  padding-top: 9px;
+  padding-bottom: 1px;
 }
 
 .quick-links-wrap.quick-links-hidden {
@@ -988,7 +988,7 @@ body.quick-links-hidden .main {
    padding reserves room for the sticky add button so it cannot cover the
    last badge. The negative top margin cancels the row height. */
 .quick-links-editing .quick-links-view {
-  padding: 4px 96px 0 8px;
+  padding: 4px 84px 0 8px;
   margin: -4px 0 0;
 }
 
@@ -1102,9 +1102,9 @@ body.quick-links-hidden .main {
      offset and leading margin keep it inside the reserved padding instead of
      covering the last link's remove badge. */
   position: sticky;
-  right: -92px;
+  right: -80px;
   z-index: 3;
-  margin-left: 20px;
+  margin-left: 8px;
   color: var(--text3);
   border-style: dashed;
   cursor: pointer;

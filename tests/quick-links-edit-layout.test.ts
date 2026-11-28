@@ -19,9 +19,9 @@ describe('quick-links edit mode layout', () => {
     const view = ruleBody('.quick-links-editing .quick-links-view')
     const remove = ruleBody('.quick-link-remove')
 
-    expect(wrap).toContain('padding-top: 6px')
-    expect(wrap).toContain('padding-bottom: 4px')
-    expect(view).toContain('padding: 4px 96px 0 8px')
+    expect(wrap).toContain('padding-top: 9px')
+    expect(wrap).toContain('padding-bottom: 1px')
+    expect(view).toContain('padding: 4px 84px 0 8px')
     expect(view).toContain('margin: -4px 0 0')
     expect(remove).toContain('top: -4px')
     expect(remove).toContain('right: -6px')
@@ -35,8 +35,8 @@ describe('quick-links edit mode layout', () => {
     const addHit = ruleBody('.quick-links-editing .quick-link-add::after')
 
     expect(add).toContain('position: sticky')
-    expect(add).toContain('right: -92px')
-    expect(add).toContain('margin-left: 20px')
+    expect(add).toContain('right: -80px')
+    expect(add).toContain('margin-left: 8px')
     expect(add).toContain('background: var(--topbar-bg)')
     expect(addHit).toContain('left: 0')
     expect(actions).toContain('z-index: 4')
