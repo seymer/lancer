@@ -3892,6 +3892,10 @@ html.is-dragging .sidebar-sortable-chosen {
   vertical-align: -2px;
 }
 
+.form-hint.is-error {
+  color: var(--red);
+}
+
 .form-input {
   width: 100%;
   padding: 11px 12px;

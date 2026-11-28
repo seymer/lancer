@@ -20,7 +20,7 @@ import { WorkspaceSelector } from '../../components/WorkspaceSelector'
 import { WorkspaceModal } from '../../components/WorkspaceModal'
 import { renderQuickLinks } from '../../components/QuickLinks'
 import { WorkspaceSwipeGesture } from '../../components/WorkspaceSwipeGesture'
-import { initSidebar, mountSidebarWidgets, refreshMountedWidgets, remountAllWidgets } from './sidebar'
+import { initSidebar, mountSidebarWidgets, refreshMountedWidgets, refreshSidebarLocale, remountAllWidgets } from './sidebar'
 import { CalendarPopover } from '../../components/CalendarPopover'
 import { enableRoleKeyboardActivation } from '../../utils/keyboardActivation'
 import { exportData, importData } from './data-io'
@@ -268,6 +268,7 @@ async function applyExternalDataChange(): Promise<void> {
     const languageChanged = previous.language !== appData.settings.language
     if (languageChanged) {
       await initLocale(appData.settings.language ?? 'auto')
+      refreshSidebarLocale()
       updateUILocale()
       updateDateMini()
       settingsPanel?.rebuildContent()
@@ -564,6 +565,7 @@ async function handleSettingsChange(settings: typeof appData.settings): Promise<
 
   if (langChanged) {
     await initLocale(settings.language ?? 'auto')
+    refreshSidebarLocale()
     // In-place locale update: fade out → update all text → fade in
     const root = document.documentElement
     root.classList.add('locale-swapping')

@@ -8,6 +8,21 @@ export function countdownDays(dateStr: string, now: Date = new Date()): number {
   return Math.round((target.getTime() - today.getTime()) / 86_400_000)
 }
 
+/**
+ * Reinsert a deleted countdown without overwriting changes made by another page
+ * while the undo toast was open. A no-op if the id is already back.
+ */
+export function restoreCountdownItem(
+  items: CountdownItem[],
+  deleted: CountdownItem,
+  index: number,
+): CountdownItem[] {
+  if (items.some(item => item.id === deleted.id)) return items
+  const next = [...items]
+  next.splice(Math.min(index, next.length), 0, deleted)
+  return next
+}
+
 /** Split countdowns into still-upcoming (including today) and expired items. */
 export function splitExpiredCountdowns(
   items: CountdownItem[],

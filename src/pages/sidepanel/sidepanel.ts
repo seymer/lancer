@@ -16,7 +16,7 @@ import { CountdownModal } from '../../components/CountdownModal'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { enableRoleKeyboardActivation } from '../../utils/keyboardActivation'
 import { showUndoToast } from '../../utils/toast'
-import { splitExpiredCountdowns } from '../../utils/countdown'
+import { restoreCountdownItem, splitExpiredCountdowns } from '../../utils/countdown'
 import { setConfirmPolicy } from '../../utils/confirmPolicy'
 import type { AppData, SidebarWidgetId, NoteItem, TimezoneConfig } from '../../types'
 
@@ -78,9 +78,17 @@ function createWidget(id: SidebarWidgetId): Destroyable {
       onAdd: () => countdownModal.open(),
       onEdit: (item) => countdownModal.open(item),
       onDelete: async (id) => {
+        const index = appData.settings.countdowns.findIndex(c => c.id === id)
+        if (index < 0) return
+        const deleted = appData.settings.countdowns[index]
         appData.settings.countdowns = appData.settings.countdowns.filter(c => c.id !== id)
         await selfSave(appData)
         refreshCountdownWidget()
+        showUndoToast(`${deleted.name} ✓`, async () => {
+          appData.settings.countdowns = restoreCountdownItem(appData.settings.countdowns, deleted, index)
+          await selfSave(appData)
+          refreshCountdownWidget()
+        })
       },
       onClearExpired: async () => {
         const { active, expired } = splitExpiredCountdowns(appData.settings.countdowns)
@@ -101,7 +109,11 @@ function createWidget(id: SidebarWidgetId): Destroyable {
         refreshCountdownWidget()
         const message = t('countdownClearExpired') + ` ✓`
         showUndoToast(message, async () => {
-          appData.settings.countdowns = snapshot
+          let restored = appData.settings.countdowns
+          for (const item of [...expired].reverse()) {
+            restored = restoreCountdownItem(restored, item, snapshot.findIndex(c => c.id === item.id))
+          }
+          appData.settings.countdowns = restored
           await selfSave(appData)
           refreshCountdownWidget()
         })
@@ -220,6 +232,32 @@ function applyTheme(theme: 'dark' | 'light' | 'auto') {
   }
 }
 
+function createCountdownModal(): void {
+  countdownModal?.destroy()
+  countdownModal = new CountdownModal({
+    onSave: async (item) => {
+      const index = appData.settings.countdowns.findIndex(c => c.id === item.id)
+      if (index >= 0) appData.settings.countdowns[index] = item
+      else appData.settings.countdowns.push(item)
+      await selfSave(appData)
+      refreshCountdownWidget()
+    },
+  })
+}
+
+/** Widget headers bake translated text in at build time, so remount on language change. */
+function remountWidgetsForLocale(): void {
+  const scrollY = window.scrollY
+  for (const [id, entry] of widgetMap) {
+    entry.widget.destroy?.()
+    entry.wrap.remove()
+    widgetMap.delete(id)
+  }
+  currentVisibleIds = []
+  syncWidgets()
+  window.scrollTo(0, scrollY)
+}
+
 async function init() {
   enableRoleKeyboardActivation()
   appData = await loadData()
@@ -282,15 +320,7 @@ async function init() {
     },
   })
 
-  countdownModal = new CountdownModal({
-    onSave: async (item) => {
-      const index = appData.settings.countdowns.findIndex(c => c.id === item.id)
-      if (index >= 0) appData.settings.countdowns[index] = item
-      else appData.settings.countdowns.push(item)
-      await selfSave(appData)
-      refreshCountdownWidget()
-    },
-  })
+  createCountdownModal()
 
   applyTheme(appData.settings.theme)
   syncWidgets()
@@ -303,10 +333,17 @@ async function init() {
   // Sync widget visibility when settings change from elsewhere
   // storage.ts filters out our own writes; only react to changes from other pages.
   subscribeDataStorage(() => {
-    void loadData().then(data => {
+    void loadData().then(async data => {
+      const langChanged = appData.settings.language !== data.settings.language
       appData = data
       setConfirmPolicy(appData.settings.confirmPolicy)
       applyTheme(appData.settings.theme)
+      if (langChanged) {
+        await initLocale(appData.settings.language)
+        createCountdownModal()
+        remountWidgetsForLocale()
+        return
+      }
       syncWidgets()
       refreshMountedWidgets()
     })

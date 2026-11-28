@@ -265,6 +265,7 @@
   "countdownNameHint": "Long names are shortened in the widget",
   "countdownNameTooLong": "Name is long; it will be shortened in the list",
   "countdownDate": "Target Date",
+  "countdownDateInvalid": "Enter a valid date",
   "countdownEmpty": "No countdowns yet. Click the button above to add one.",
   "countdownToday": "Today",
   "countdownFuture": "in {days} days",

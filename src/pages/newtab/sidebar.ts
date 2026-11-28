@@ -16,7 +16,7 @@ import { t, getLocale } from '../../i18n'
 import { getQuotesForEditing, getDefaultQuotesByLocale, saveQuotes } from '../../data/dailyWisdom'
 import Sortable from 'sortablejs'
 import { showUndoToast } from '../../utils/toast'
-import { splitExpiredCountdowns } from '../../utils/countdown'
+import { restoreCountdownItem, splitExpiredCountdowns } from '../../utils/countdown'
 
 const ALL_IDS: SidebarWidgetId[] = ['clock', 'note', 'bookmarkPick', 'dailyWisdom', 'readLater', 'worldClock', 'countdown']
 
@@ -74,9 +74,18 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
       onEdit: (item) => countdownModal.open(item),
       onDelete: async (id) => {
         const appData = deps.getAppData()
+        const index = appData.settings.countdowns.findIndex(c => c.id === id)
+        if (index < 0) return
+        const deleted = appData.settings.countdowns[index]
         appData.settings.countdowns = appData.settings.countdowns.filter(c => c.id !== id)
         await saveData(appData)
         refreshCountdownWidget()
+        showUndoToast(`${deleted.name} ✓`, async () => {
+          const current = deps.getAppData()
+          current.settings.countdowns = restoreCountdownItem(current.settings.countdowns, deleted, index)
+          await saveData(current)
+          refreshCountdownWidget()
+        })
       },
       onClearExpired: async () => {
         const appData = deps.getAppData()
@@ -101,8 +110,14 @@ function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; 
         const message = t('countdownClearExpired') + ` ✓`
         deps.showToast(message)
         showUndoToast(message, async () => {
-          appData.settings.countdowns = snapshot
-          await saveData(appData)
+          const current = deps.getAppData()
+          let restored = current.settings.countdowns
+          // Reverse order keeps the original positions when several items are reinserted.
+          for (const item of [...expired].reverse()) {
+            restored = restoreCountdownItem(restored, item, snapshot.findIndex(c => c.id === item.id))
+          }
+          current.settings.countdowns = restored
+          await saveData(current)
           refreshCountdownWidget()
         })
       },
@@ -294,6 +309,14 @@ export async function initSidebar(el: HTMLElement, d: SidebarDeps): Promise<Quot
     },
   })
 
+  createCountdownModal()
+
+  mountSidebarWidgets()
+  return quotesModal
+}
+
+function createCountdownModal(): void {
+  countdownModal?.destroy()
   countdownModal = new CountdownModal({
     onSave: async (item) => {
       const appData = deps.getAppData()
@@ -307,7 +330,9 @@ export async function initSidebar(el: HTMLElement, d: SidebarDeps): Promise<Quot
       refreshCountdownWidget()
     },
   })
+}
 
-  mountSidebarWidgets()
-  return quotesModal
+/** Rebuild modal labels baked in at construction time after a locale switch. */
+export function refreshSidebarLocale(): void {
+  createCountdownModal()
 }

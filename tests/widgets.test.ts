@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CountdownWidget } from '../src/components/CountdownWidget'
 import { ClockWidget } from '../src/components/ClockWidget'
 import { WorldClockWidget } from '../src/components/WorldClockWidget'
-import { countdownDays, splitExpiredCountdowns } from '../src/utils/countdown'
+import { countdownDays, restoreCountdownItem, splitExpiredCountdowns } from '../src/utils/countdown'
 import type { AppSettings } from '../src/types'
 
 describe('countdown day rollover', () => {
@@ -80,6 +80,28 @@ describe('countdown day rollover', () => {
     expect(item?.classList.contains('is-urgent')).toBe(false)
   })
 
+  it('reorders with arrow keys in manual mode and keeps focus on the moved item', () => {
+    let reordered: string[] = []
+    widget = new CountdownWidget({
+      countdowns: [
+        { id: 'a', name: 'A', date: '2026-11-21' },
+        { id: 'b', name: 'B', date: '2026-11-22' },
+        { id: 'c', name: 'C', date: '2026-11-23' },
+      ],
+      viewMode: 'grid',
+      sortMode: 'manual',
+      onReorder: (items) => { reordered = items.map(item => item.id) },
+    })
+    widget.mount(document.body)
+
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('.countdown-name')]
+    buttons[1].focus()
+    buttons[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+
+    expect(reordered).toEqual(['b', 'a', 'c'])
+    expect(document.activeElement?.textContent).toBe('B')
+  })
+
   it('clears the scheduled midnight timer on destroy', () => {
     widget = new CountdownWidget({
       countdowns: [{ id: 'launch', name: 'Launch', date: '2026-11-22' }],
@@ -108,6 +130,17 @@ describe('countdown helpers', () => {
       active: [today, future],
       expired: [past],
     })
+  })
+
+  it('restores a deleted item by id without clobbering remote additions', () => {
+    const a = { id: 'a', name: 'A', date: '2026-11-21' }
+    const b = { id: 'b', name: 'B', date: '2026-11-22' }
+    const c = { id: 'c', name: 'C', date: '2026-11-23' }
+    const remote = { id: 'remote', name: 'Remote', date: '2026-11-24' }
+
+    expect(restoreCountdownItem([a, c], b, 1)).toEqual([a, b, c])
+    expect(restoreCountdownItem([a, c, remote], b, 1)).toEqual([a, b, c, remote])
+    expect(restoreCountdownItem([a, b, c], b, 1)).toEqual([a, b, c])
   })
 })
 

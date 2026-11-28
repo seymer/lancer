@@ -1,7 +1,8 @@
 import { t } from '../i18n'
-import { genId } from '../store/storage'
+import { genId, normalizeIsoDate } from '../store/storage'
 import type { CountdownItem } from '../types'
 import { escAttr } from '../utils/escHtml'
+import { IMPORT_LIMITS, cleanString } from '../validation'
 import { focusDialog, handleDialogKeydown, restoreFocus } from './dialogA11y'
 
 export interface CountdownModalOptions {
@@ -41,7 +42,8 @@ export class CountdownModal {
           </div>
           <div class="form-group">
             <label for="cdDateInput">${t('countdownDate')}</label>
-            <input type="date" id="cdDateInput" class="form-input" required />
+            <input type="date" id="cdDateInput" class="form-input" required aria-describedby="cdDateHint" />
+            <small class="form-hint" id="cdDateHint"></small>
           </div>
         </div>
         <div class="modal-footer">
@@ -66,6 +68,11 @@ export class CountdownModal {
         nameHint.textContent = ''
       }
     })
+    // Keep the visible input within the same limit the storage normalizer enforces.
+    nameInput.maxLength = IMPORT_LIMITS.name
+
+    const dateInput = overlay.querySelector<HTMLInputElement>('#cdDateInput')!
+    dateInput.addEventListener('input', () => this.clearDateError())
 
     overlay.querySelector('#cdModalClose')!.addEventListener('click', () => this.close())
     overlay.querySelector('#cdModalCancel')!.addEventListener('click', () => this.close())
@@ -77,9 +84,19 @@ export class CountdownModal {
     return overlay
   }
 
+  /** Remove the inline validation state from the date field. */
+  private clearDateError(): void {
+    const dateInput = this.el.querySelector<HTMLInputElement>('#cdDateInput')!
+    const dateHint = this.el.querySelector<HTMLElement>('#cdDateHint')!
+    dateHint.textContent = ''
+    dateHint.classList.remove('is-error')
+    dateInput.removeAttribute('aria-invalid')
+  }
+
   open(item?: CountdownItem): void {
     this.editingItem = item || null
-    
+    this.clearDateError()
+
     const title = this.el.querySelector('#cdModalTitle')!
     const nameInput = this.el.querySelector<HTMLInputElement>('#cdNameInput')!
     const dateInput = this.el.querySelector<HTMLInputElement>('#cdDateInput')!
@@ -114,16 +131,33 @@ export class CountdownModal {
     this.previouslyFocused = null
   }
 
+  /** Drop the overlay and its key listener, e.g. when rebuilding for a new locale. */
+  destroy(): void {
+    if (this.onKeyDown) {
+      document.removeEventListener('keydown', this.onKeyDown, true)
+      this.onKeyDown = null
+    }
+    this.el.remove()
+  }
+
   private save(): void {
     const nameInput = this.el.querySelector<HTMLInputElement>('#cdNameInput')!
     const dateInput = this.el.querySelector<HTMLInputElement>('#cdDateInput')!
 
-    const name = nameInput.value.trim()
-    const date = dateInput.value
+    // Match the storage normalizer so a saved item cannot vanish on the next load.
+    const name = cleanString(nameInput.value, IMPORT_LIMITS.name) ?? ''
+    const date = normalizeIsoDate(dateInput.value)
 
     if (!name || !date) {
-      if (!name) nameInput.focus()
-      else dateInput.focus()
+      if (!name) {
+        nameInput.focus()
+      } else {
+        const dateHint = this.el.querySelector<HTMLElement>('#cdDateHint')!
+        dateHint.innerHTML = `<i class="ri-alert-line"></i> ${t('countdownDateInvalid')}`
+        dateHint.classList.add('is-error')
+        dateInput.setAttribute('aria-invalid', 'true')
+        dateInput.focus()
+      }
       return
     }
 

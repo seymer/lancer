@@ -265,6 +265,7 @@
   "countdownNameHint": "長い名前は省略して表示されます",
   "countdownNameTooLong": "名前が長いため、一覧で省略されます",
   "countdownDate": "目標日",
+  "countdownDateInvalid": "有効な日付を入力してください",
   "countdownEmpty": "カウントダウンがありません。上のボタンから追加できます。",
   "countdownToday": "今日",
   "countdownFuture": "あと{days}日",

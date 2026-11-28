@@ -2,6 +2,7 @@ import { t, getLocale } from '../i18n'
 import type { CountdownItem } from '../types'
 import { countdownDays } from '../utils/countdown'
 import { escAttr, escHtml } from '../utils/escHtml'
+import { attachArrowReorder } from './reorderA11y'
 import Sortable from 'sortablejs'
 
 export interface CountdownWidgetOptions {
@@ -167,7 +168,7 @@ export class CountdownWidget {
         fullText = t('countdownPast').replace('{days}', String(absDays))
       }
 
-      // Today gets its own accent treatment; red is reserved for the coming week.
+      // Today gets its own accent treatment; amber is reserved for the coming week.
       const isUrgent = days > 0 && days <= 7
 
       return `
@@ -201,6 +202,29 @@ export class CountdownWidget {
     })
 
     if (this.sortMode === 'manual' && this.options.onReorder) {
+      // Keyboard equivalent for the drag-only manual order, attached to the
+      // existing name button so no visible handle needs to be added back.
+      const nameButtons = () => [...container.querySelectorAll<HTMLButtonElement>('.countdown-name')]
+      nameButtons().forEach(btn => {
+        const id = (btn.parentElement?.parentElement as HTMLElement)?.dataset.cdId!
+        const item = this.options.countdowns.find(c => c.id === id)
+        attachArrowReorder(btn, {
+          label: `${t('edit')}: ${item?.name ?? ''} — ${t('dragToReorder')}`,
+          getIndex: () => nameButtons().indexOf(btn),
+          getCount: () => nameButtons().length,
+          onMove: (from, to) => {
+            const [moved] = this.options.countdowns.splice(from, 1)
+            this.options.countdowns.splice(to, 0, moved)
+            this.options.onReorder!(this.options.countdowns)
+            this.render()
+            const movedBtn = [...container.querySelectorAll<HTMLElement>('.countdown-item')]
+              .find(el => el.dataset.cdId === moved.id)
+              ?.querySelector<HTMLButtonElement>('.countdown-name')
+            movedBtn?.focus()
+          },
+        })
+      })
+
       this.sortable = Sortable.create(container, {
         animation: 150,
         forceFallback: true,
