@@ -2583,9 +2583,10 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .note-item {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 7px 10px;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 6px 10px;
   background: var(--bg3);
   border-radius: 7px;
   border: 1px solid transparent;
@@ -2598,46 +2599,43 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .note-checkbox {
-  width: 44px;
-  height: 44px;
-  margin: -8px -15px -8px -15px;
-  border: 0;
-  border-radius: 5px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1.5px solid var(--border-h);
+  border-radius: 3px;
   padding: 0;
   background: transparent;
   font-family: inherit;
   flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   position: relative;
   cursor: pointer;
   transition: background-color .15s, border-color .15s, color .15s, fill .15s, opacity .15s, transform .15s, box-shadow .15s;
 }
 
-.note-checkbox::before {
+/* Keep the compact visual but give the control a 44px hit area. */
+.note-checkbox::after {
   content: '';
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid var(--border-h);
-  border-radius: 3px;
-  box-sizing: border-box;
-  transition: background-color .15s, border-color .15s;
+  position: absolute;
+  inset: -14px;
 }
 
 .note-checkbox:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: -3px;
+  outline-offset: 3px;
 }
 
-.note-checkbox.done::before {
+.note-checkbox.done {
   background: var(--green);
   border-color: var(--green);
 }
 
-.note-checkbox.done::after {
+.note-checkbox.done::before {
   content: '✓';
   position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -51%);
   color: var(--bg);
   font-size: 9px;
   line-height: 1;
@@ -2658,42 +2656,31 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text3);
 }
 
-.note-blockquote {
-  flex: 1;
-  margin: 0;
-  padding: 0 0 0 8px;
-  border-left: 3px solid var(--accent);
-  font-size: 12px;
-  color: var(--text3);
-  line-height: 1.5;
-  font-style: italic;
-  word-break: break-word;
-  min-width: 0;
-}
-
-.note-blockquote.done {
-  text-decoration: line-through;
-  opacity: 0.5;
-}
-
 .note-del {
-  border: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
   padding: 0;
+  border: 0;
   background: none;
   font: inherit;
   line-height: 1;
   color: var(--text3);
   font-size: 11px;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity .15s;
-  min-width: 44px; /* Touch target */
-  min-height: 44px; /* Touch target */
+  flex-shrink: 0;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: -10px; /* Compensate for larger touch area */
-  padding: 10px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .15s;
+}
+
+.note-del::after {
+  content: '';
+  position: absolute;
+  inset: -14px;
 }
 
 .note-item:hover .note-del {

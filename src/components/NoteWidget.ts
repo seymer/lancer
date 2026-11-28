@@ -99,14 +99,10 @@ export class NoteWidget {
       item.className = 'note-item'
       item.dataset.id = note.id
       item.dataset.idx = String(i)
-      const isQuote = note.text.startsWith('> ')
-      const displayText = isQuote ? note.text.slice(2) : note.text
-      const deleteLabel = escAttr(`${t('delete')}: ${displayText}`)
-      const checkbox = `<button type="button" class="note-checkbox${note.done ? ' done' : ''}" data-idx="${i}" aria-pressed="${note.done}" aria-label="${escAttr(`${t(note.done ? 'markUndone' : 'markDone')}: ${displayText}`)}"></button>`
-      const text = isQuote
-        ? `<blockquote class="note-blockquote${note.done ? ' done' : ''}">${escHtml(displayText)}</blockquote>`
-        : `<span class="note-text${note.done ? ' done' : ''}">${escHtml(displayText)}</span>`
-      item.innerHTML = `${checkbox}${text}
+      const deleteLabel = escAttr(`${t('delete')}: ${note.text}`)
+      const checkbox = `<button type="button" class="note-checkbox${note.done ? ' done' : ''}" data-idx="${i}" aria-pressed="${note.done}" aria-label="${escAttr(`${t(note.done ? 'markUndone' : 'markDone')}: ${note.text}`)}"></button>`
+      item.innerHTML = `${checkbox}
+        <span class="note-text${note.done ? ' done' : ''}">${escHtml(note.text)}</span>
         <button type="button" class="note-del" data-idx="${i}" aria-label="${deleteLabel}"><i class="ri-close-line" aria-hidden="true"></i></button>`
       item.querySelector<HTMLButtonElement>('.note-checkbox')?.addEventListener('click', () => void this.toggle(i))
       item.querySelector<HTMLButtonElement>('.note-del')!.addEventListener('click', () => void this.delete(i))

@@ -183,15 +183,16 @@ describe('note widget behavior', () => {
     expect(notes.map(n => n.id)).toEqual(['base', 'local', 'remote'])
   })
 
-  it('lets quote notes be toggled back and caps added text at the storage limit', async () => {
-    const quote: NoteItem = { id: 'quote', text: '> Famous quote', done: true, createdAt: 1 }
-    store.set(NOTES_KEY, JSON.stringify([quote]))
-    widget = new NoteWidget([quote])
+  it('renders legacy > text as a normal checkable note and caps added text at the storage limit', async () => {
+    const legacy: NoteItem = { id: 'quote', text: '> Famous quote', done: true, createdAt: 1 }
+    store.set(NOTES_KEY, JSON.stringify([legacy]))
+    widget = new NoteWidget([legacy])
     widget.mount(document.body)
 
     const checkbox = document.querySelector<HTMLButtonElement>('.note-checkbox')
     expect(checkbox?.getAttribute('aria-pressed')).toBe('true')
-    expect(document.querySelector('.note-blockquote')).not.toBeNull()
+    expect(document.querySelector('.note-text')?.textContent).toBe('> Famous quote')
+    expect(document.querySelector('.note-blockquote')).toBeNull()
     checkbox!.click()
     await vi.waitFor(() => expect(readJson<NoteItem[]>(NOTES_KEY)[0].done).toBe(false))
 
