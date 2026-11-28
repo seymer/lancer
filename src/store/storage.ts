@@ -1010,8 +1010,8 @@ export function subscribeReadLaterStorage(callback: () => void): () => void {
   const onLocal = (changes: Record<string, unknown>, areaName: string) => {
     if (areaName !== 'local') return
     // Cloud cache invalidation for remote `lancer_data` writes is handled by
-    // the shared listener; local writes must not invalidate it.
-    if (changes[READ_LATER_KEY] || changes[DATA_KEY]) callback()
+    // the shared listener. Settings-only writes must not rebuild this widget.
+    if (changes[READ_LATER_KEY]) callback()
   }
 
   const onSync = async (changes: Record<string, { newValue?: unknown }>, areaName: string) => {
@@ -1261,7 +1261,8 @@ export function subscribeCalendarNotes(callback: () => void): () => void {
   const onLocal = (changes: Record<string, unknown>, areaName: string) => {
     if (areaName !== 'local') return
     // Remote `lancer_data` changes invalidate the cloud cache in the shared listener.
-    if (changes[CALENDAR_NOTES_KEY] || changes[DATA_KEY]) callback()
+    // Settings-only writes must not re-read and re-serialize every calendar note.
+    if (changes[CALENDAR_NOTES_KEY]) callback()
   }
   const onSync = async (changes: Record<string, { newValue?: unknown }>, areaName: string) => {
     if (areaName !== 'sync' || !(await getSyncEnabled())) return

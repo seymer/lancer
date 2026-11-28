@@ -24,7 +24,7 @@ import { initSidebar, mountSidebarWidgets, refreshMountedWidgets, refreshSidebar
 import { CalendarPopover } from '../../components/CalendarPopover'
 import { enableRoleKeyboardActivation } from '../../utils/keyboardActivation'
 import { exportData, importData } from './data-io'
-import type { AppData, NavItem, NavGroup, Workspace } from '../../types'
+import type { AppData, AppSettings, NavItem, NavGroup, Workspace } from '../../types'
 import Sortable from 'sortablejs'
 
 let appData: AppData
@@ -257,6 +257,43 @@ async function init(): Promise<void> {
   })
 }
 
+function settingChanged(previous: AppSettings, next: AppSettings, key: keyof AppSettings): boolean {
+  return JSON.stringify(previous[key]) !== JSON.stringify(next[key])
+}
+
+/** Update localized group chrome and rebuild only card contents when settings require it. */
+function refreshGroupsForSettings(options: { locale?: boolean; cards?: boolean }): void {
+  if (!options.locale && !options.cards) return
+  if (options.locale) {
+    appData.groups.forEach(group => {
+      const block = document.querySelector<HTMLElement>(`[data-group-id="${CSS.escape(group.id)}"]`)
+      if (!block) return
+      const drag = block.querySelector<HTMLElement>('.group-drag-handle')
+      if (drag) {
+        const label = t('dragToReorder')
+        drag.title = label
+        drag.setAttribute('aria-label', `${label} (↑/↓)`)
+      }
+      const collapse = block.querySelector<HTMLButtonElement>('.group-collapse-btn')
+      if (collapse) {
+        const label = t(group.collapsed ? 'expandGroup' : 'collapseGroup', { name: group.name })
+        collapse.setAttribute('aria-label', label)
+        collapse.title = label
+      }
+      const add = block.querySelector<HTMLElement>('.group-add-btn')
+      if (add) add.title = t('addNav')
+      const rename = block.querySelector<HTMLElement>('.group-menu-btn:not(.group-menu-btn--danger)')
+      if (rename) rename.title = t('renameGroup')
+      const del = block.querySelector<HTMLElement>('.group-menu-btn--danger')
+      if (del) del.title = t('deleteGroup')
+    })
+  }
+  if (options.cards) {
+    const cbs = groupBlockCallbacks()
+    appData.groups.forEach(group => refreshGroupBlock(group, appData.settings, cbs))
+  }
+}
+
 /** Apply global settings written by another extension page without losing the active workspace. */
 async function applyExternalDataChange(): Promise<void> {
   if (isInitializing || applyingRemoteData) return
@@ -270,24 +307,34 @@ async function applyExternalDataChange(): Promise<void> {
     appData = fresh
     setConfirmPolicy(appData.settings.confirmPolicy)
 
-    const languageChanged = previous.language !== appData.settings.language
+    const changed = (key: keyof AppSettings): boolean => settingChanged(previous, appData.settings, key)
+    const languageChanged = changed('language')
+    const groupCardsChanged = languageChanged || changed('iconStyle') || changed('openLinkIn')
+    const quickLinksChanged = languageChanged || changed('iconStyle') || changed('openLinkIn')
+    const sidebarVisibilityChanged = changed('clockVisible') || changed('sidebarOrder') || changed('sidebarHidden')
+    const widgetDataChanged = changed('worldClocks') || changed('worldClockViewMode') ||
+      changed('countdowns') || changed('countdownViewMode') || changed('countdownSortMode')
+    const themeChanged = changed('theme') || changed('gridBg') || changed('cardSize')
+    const remindersChanged = changed('notificationsEnabled')
+
     if (languageChanged) {
       await initLocale(appData.settings.language ?? 'auto')
       refreshSidebarLocale()
       updateUILocale()
       updateDateMini()
       settingsPanel?.rebuildContent()
+      refreshGroupsForSettings({ locale: true, cards: true })
       await remountAllWidgets()
     } else {
       settingsPanel?.refresh(appData.settings)
-      mountSidebarWidgets()
+      if (sidebarVisibilityChanged) await mountSidebarWidgets()
+      if (widgetDataChanged) refreshMountedWidgets()
     }
-    refreshMountedWidgets()
 
-    applyTheme()
-    renderQuickLinksBar()
-    renderGroups()
-    updateCalendarBadge()
+    if (themeChanged) applyTheme()
+    if (quickLinksChanged) renderQuickLinksBar()
+    if (groupCardsChanged && !languageChanged) refreshGroupsForSettings({ cards: true })
+    if (remindersChanged) updateCalendarBadge()
   } finally {
     applyingRemoteData = false
   }
@@ -585,20 +632,23 @@ async function handleSettingsChange(settings: typeof appData.settings): Promise<
     await new Promise(r => setTimeout(r, 150))
     updateUILocale()
     updateDateMini()
-    renderGroups()
+    refreshGroupsForSettings({ locale: true, cards: true })
     renderQuickLinksBar()
     settingsPanel.rebuildContent()
     await remountAllWidgets()
     root.classList.remove('locale-swapping')
   }
 
-  const appearanceChanged = prev.theme !== settings.theme || prev.gridBg !== settings.gridBg ||
-    prev.cardSize !== settings.cardSize || prev.iconStyle !== settings.iconStyle
-  if (appearanceChanged) { applyTheme(); renderGroups() }
-  if (prev.iconStyle !== settings.iconStyle) updateSidePanelBtnIcon(sidePanelOpen)
+  const themeChanged = prev.theme !== settings.theme || prev.gridBg !== settings.gridBg ||
+    prev.cardSize !== settings.cardSize
+  if (themeChanged) applyTheme()
+  if (prev.iconStyle !== settings.iconStyle) {
+    updateSidePanelBtnIcon(sidePanelOpen)
+    refreshGroupsForSettings({ cards: true })
+  }
   if (prev.openLinkIn !== settings.openLinkIn) {
     renderQuickLinksBar() // quick-link anchors encode the mode in target=
-    renderGroups()        // nav cards capture the mode when created
+    refreshGroupsForSettings({ cards: true }) // nav cards capture the mode when created
   }
   if (prev.clockVisible !== settings.clockVisible ||
     (prev.sidebarHidden ?? []).join() !== (settings.sidebarHidden ?? []).join()) {
