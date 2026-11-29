@@ -4795,7 +4795,7 @@ html.is-dragging .sidebar-sortable-chosen {
   font-size: 12px;
   background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%208%205'%3E%3Cpath%20d='M1%201l3%203%203-3'%20fill='none'%20stroke='%239aa2ae'%20stroke-width='1.5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 14px center;
+  background-position: right 12px center;
   background-size: 8px 5px;
 }
 
