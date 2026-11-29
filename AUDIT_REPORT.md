@@ -135,9 +135,9 @@ Scope: final audit closeout across four batches (1 critical, 1 high, 10 medium g
 
 ### Fix
 
-- Settings selects inherited `width: 100%` and were capped at 55% of the row, so each box was stretched to about 136px. The browser's native arrow also hugged the right border. They now use `width: auto` with `flex: 0 1 auto`, and a themed SVG chevron replaces the native arrow with 12px of inset from the border plus 32px of trailing padding. Long option labels still shrink within the same 55% cap.
+- Settings selects inherited `width: 100%` and were capped at 55% of the row, so each box was stretched to about 136px. The browser's native arrow also hugged the right border. They now use `width: auto` with `flex: 0 1 auto`, and a themed SVG chevron replaces the native arrow with 10px of inset from the border plus 32px of trailing padding. Long option labels still shrink within the same 55% cap.
 
 ### Verification
 
 - Added `tests/settings-select-layout.test.ts` covering the content-sized select, the custom chevron inset and the light-theme colour variant.
-- CDP checks in both themes and all four locales at 320 and 1280px confirm the selects stay within their 55% cap. Pixel sampling puts the chevron about 14px inside the right edge of the box.
+- CDP checks in both themes and all four locales at 320 and 1280px confirm the selects stay within their 55% cap. Pixel sampling puts the chevron about 12px inside the right edge of the box, matching the left text inset.

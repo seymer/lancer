@@ -27,7 +27,7 @@ describe('settings select layout', () => {
     const select = block('.settings-row select.form-input')
     expect(select).toContain('appearance: none')
     expect(select).toContain('padding: 6px 32px 6px 10px')
-    expect(select).toContain('background-position: right 12px center')
+    expect(select).toContain('background-position: right 10px center')
     expect(css).toContain(':root[data-theme="light"] .settings-row select.form-input')
     expect(panel).not.toContain('style="padding:6px 10px;font-size:12px"')
   })
