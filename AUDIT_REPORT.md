@@ -147,8 +147,9 @@ Scope: final audit closeout across four batches (1 critical, 1 high, 10 medium g
 ### Fix
 
 - The popup toast was fixed to the bottom of the viewport, so the invalid-tab message covered the bottom row of action buttons. It is now a normal-flow body-level flex item after the switchable views. Its transition expands the popup height, keeping the message visible in both views without overlapping controls.
+- The strip's old 26px height plus a bottom-only 10px padding left the text 1px from the top and 12px from the bottom. It now uses symmetric 7px padding, a 15px line-height in a 29px strip, the secondary surface colour, an inset hairline and a small status dot so it reads as part of the popup's existing card/button language.
 
 ### Verification
 
-- Added `tests/popup-toast-layout.test.ts` covering the flex column body, the non-fixed status strip, its expanded height and the single body-level live region after both views.
-- CDP check confirms the visible status strip starts at or below the last action button's bottom edge, with no action covered.
+- Added `tests/popup-toast-layout.test.ts` covering the flex column body, the non-fixed status strip, its symmetric padding, status dot and single body-level live region after both views.
+- CDP check confirms the visible status strip starts at or below the last action button's bottom edge, with no action covered, and that the text has equal top/bottom clearance inside the strip.

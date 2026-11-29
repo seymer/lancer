@@ -29,8 +29,12 @@ describe('popup toast layout', () => {
     expect(toast).toContain('overflow: hidden')
 
     const visible = block('.popup-toast.is-visible')
-    expect(visible).toContain('height: 26px')
-    expect(visible).toContain('padding-bottom: 10px')
+    expect(visible).toContain('height: 29px')
+    expect(visible).toContain('padding: 7px 14px')
+    expect(visible).not.toContain('padding-bottom')
+    expect(visible).toContain('box-shadow: inset 0 .5px 0 var(--border)')
+    expect(block('.popup-toast')).toContain('line-height: 15px')
+    expect(css).toContain('.popup-toast::before')
     expect(css).not.toContain('.popup-toast.hidden')
   })
 
