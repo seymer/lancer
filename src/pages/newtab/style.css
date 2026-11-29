@@ -2838,6 +2838,14 @@ html.is-dragging .sidebar-sortable-chosen {
   margin-bottom: 12px;
 }
 
+/* Keep each group's actions reachable while its items scroll underneath. */
+.read-later-section-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg2);
+}
+
 .read-later-section:last-child {
   margin-bottom: 0;
 }
@@ -2933,8 +2941,8 @@ html.is-dragging .sidebar-sortable-chosen {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 16px;
+  height: 16px;
 }
 
 .read-later-item:hover .read-later-item-del,
@@ -5045,6 +5053,11 @@ html.is-dragging .sidebar-sortable-chosen {
 .read-later-group-to-nav::after,
 .read-later-group-more::after {
   inset: -13px;
+}
+
+/* Match .note-del: a 16px visual still gets a 44px hit area. */
+.read-later-item-del::after {
+  inset: -14px;
 }
 
 /* Hover-only affordances must stay visible for keyboard and touch users. */

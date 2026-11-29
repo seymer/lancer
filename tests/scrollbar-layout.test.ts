@@ -34,6 +34,23 @@ describe('scrollbar layout', () => {
     expect(calendarNotes).toContain('scrollbar-width: thin')
   })
 
+  it('pins read later section heads while their items scroll', () => {
+    const head = block('.read-later-section-head')
+    expect(head).toContain('position: sticky')
+    expect(head).toContain('top: 0')
+    expect(head).toContain('z-index: 2')
+    expect(head).toContain('background: var(--bg2)')
+  })
+
+  it('keeps read later rows compact', () => {
+    const deleteButton = block('.read-later-item-del')
+    expect(deleteButton).toContain('width: 16px')
+    expect(deleteButton).toContain('height: 16px')
+
+    const hitArea = block('.read-later-item-del::after')
+    expect(hitArea).toContain('inset: -14px')
+  })
+
   it('preserves the expanded hit areas that caused the overflow', () => {
     expect(css).toContain('.cal-note-remind-btn::after,')
     expect(css).toContain('.cal-note-del::after,')
