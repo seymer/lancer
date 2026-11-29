@@ -20,6 +20,8 @@ describe('popup toast layout', () => {
     const body = block('body')
     expect(body).toContain('display: flex')
     expect(body).toContain('flex-direction: column')
+    expect(body).toContain('border-radius: 0 0 10px 10px')
+    expect(body).toContain('overflow: hidden')
 
     const toast = block('.popup-toast')
     expect(toast).toContain('flex: 0 0 auto')
@@ -32,6 +34,7 @@ describe('popup toast layout', () => {
     expect(visible).toContain('height: 29px')
     expect(visible).toContain('padding: 7px 14px')
     expect(visible).not.toContain('padding-bottom')
+    expect(visible).toContain('border-radius: 0 0 10px 10px')
     expect(visible).toContain('box-shadow: inset 0 .5px 0 var(--border)')
     expect(block('.popup-toast')).toContain('line-height: 15px')
     expect(css).toContain('.popup-toast::before')
