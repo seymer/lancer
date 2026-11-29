@@ -147,7 +147,7 @@ Scope: final audit closeout across four batches (1 critical, 1 high, 10 medium g
 ### Fix
 
 - The popup toast was fixed to the bottom of the viewport, so the invalid-tab message covered the bottom row of action buttons. It is now a normal-flow body-level flex item after the switchable views. Its transition expands the popup height, keeping the message visible in both views without overlapping controls.
-- The strip's old 26px height plus a bottom-only 10px padding left the text 1px from the top and 12px from the bottom. It now uses symmetric 7px padding, a 15px line-height in a 29px strip, the secondary surface colour, an inset hairline, a small status dot and 10px bottom corners on the strip itself, so it reads as part of the popup's existing card/button language. The native Chrome popup frame cannot be reshaped by extension CSS, so no `body` border-radius is applied.
+- The strip's old 26px height plus a bottom-only 10px padding left the text 1px from the top and 12px from the bottom. It now uses symmetric 7px padding, a 15px line-height in a 29px strip, the secondary surface colour, an inset hairline and a small status dot so it reads as part of the popup's existing card/button language. The native Chrome popup frame cannot be reshaped by extension CSS, so no border-radius is applied to the page or the strip.
 
 ### Verification
 
