@@ -6,7 +6,7 @@
 - Removed the thick horizontal scrollbars at the bottom of the Read Later and calendar notes lists. Expanded action hit areas are now reserved inside their scroll containers, and both scrollbar axes are consistently slim.
 - Kept the three Confirmations buttons on the same row as their label in the settings panel, including the longer Japanese label.
 - Settings dropdowns now size to their content and use a themed chevron with more inset from the right border, instead of a stretched box with a browser arrow hugging the edge.
-- The popup status message now expands a dedicated bottom strip below the action buttons instead of overlaying them, with balanced vertical padding, a matching surface, a subtle status dot and rounded page-bottom corners.
+- The popup status message now expands a dedicated bottom strip below the action buttons instead of overlaying them, with balanced vertical padding, a matching surface, a subtle status dot and rounded bottom corners on the strip itself.
 - Completed the release audit across accessibility, responsive layout, focus handling, validation and rendering performance. Dialogs and controls now expose consistent keyboard/ARIA semantics, settings changes no longer rebuild unrelated sections, and form errors are announced with `role="alert"` and invalid-field focus.
 - Popup tab selection uses one native checkbox per URL group with a separate title button, a 44px hit area and focus restoration after rerenders.
 - Refined quick-link editing, Read Later notes/grouping and the workspace indicator; added regression coverage for each audit batch.
