@@ -55,7 +55,7 @@ Scope: new tab, popup, side panel, shared components, storage, import/export, UR
 
 - Added a localized skip link, a native calendar button with `aria-expanded`, localized icon-button labels, and a focus trap for the topmost visible overlay.
 - Global shortcuts are suppressed while a dialog or settings panel is open, and the date label updates on wall-clock minute boundaries with proper teardown.
-- Popup uses a semantic `<main>`, real disabled buttons, an associated group-name label, keyboard-accessible title buttons, focus restoration between views, and a body-level live toast.
+- Popup uses a semantic `<main>`, real disabled buttons, an associated group-name label, keyboard-accessible title buttons, focus restoration between views, and a body-level live status strip below the views.
 - Components share `dialogA11y.ts` for stacked-dialog focus handling; selection rows and drag/reorder controls expose correct roles and labels.
 - World-clock management follows Apple's split: the `+` picker only searches and chooses a city (already-added cities show a checkmark and close the picker after selection), while the widget's manage button opens a separate dialog for `↑` / `↓` reorder, delete with undo, custom IANA timezones, and DST-correct offsets.
 
@@ -141,3 +141,14 @@ Scope: final audit closeout across four batches (1 critical, 1 high, 10 medium g
 
 - Added `tests/settings-select-layout.test.ts` covering the content-sized select, the custom chevron inset and the light-theme colour variant.
 - CDP checks in both themes and all four locales at 320 and 1280px confirm the selects stay within their 55% cap. Pixel sampling puts the chevron about 12px inside the right edge of the box, matching the left text inset.
+
+## 2026-11-28 Follow-up: Popup Status Strip
+
+### Fix
+
+- The popup toast was fixed to the bottom of the viewport, so the invalid-tab message covered the bottom row of action buttons. It is now a normal-flow body-level flex item after the switchable views. Its transition expands the popup height, keeping the message visible in both views without overlapping controls.
+
+### Verification
+
+- Added `tests/popup-toast-layout.test.ts` covering the flex column body, the non-fixed status strip, its expanded height and the single body-level live region after both views.
+- CDP check confirms the visible status strip starts at or below the last action button's bottom edge, with no action covered.
