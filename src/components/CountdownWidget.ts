@@ -43,17 +43,17 @@ export class CountdownWidget {
     const header = document.createElement('div')
     header.className = 'widget-header'
     header.innerHTML = `
-      <span class="widget-title">// ${t('countdownTitle')}</span>
+      <h2 class="widget-title">${t('countdownTitle')}</h2>
       <div class="widget-header-actions">
-        <button type="button" class="widget-action" id="cdSortModeBtn" title="${this.sortMode === 'date' ? t('countdownSortModeDate') : t('countdownSortModeManual')}">
+        <button type="button" class="widget-action" id="cdSortModeBtn" aria-label="${this.sortMode === 'date' ? t('countdownSortModeDate') : t('countdownSortModeManual')}" title="${this.sortMode === 'date' ? t('countdownSortModeDate') : t('countdownSortModeManual')}">
           <i class="ri-${this.sortMode === 'date' ? 'calendar-line' : 'sort-desc'}"></i>
         </button>
-        <button type="button" class="widget-action" id="cdViewModeBtn" title="${t('countdownViewMode')}">
+        <button type="button" class="widget-action" id="cdViewModeBtn" aria-label="${t('countdownViewMode')}" title="${t('countdownViewMode')}">
           <i class="ri-${this.viewMode === 'grid' ? 'list-check' : 'layout-grid-line'}"></i>
         </button>
-        ${this.options.onClearExpired ? `<button type="button" class="widget-action widget-action-danger" id="cdClearExpiredBtn" title="${t('countdownClearExpired')}"><i class="ri-alarm-warning-line"></i></button>` : ''}
-        ${this.options.onDelete ? `<button type="button" class="widget-action" id="cdEditModeBtn" title="${t('edit')}"><i class="ri-edit-line"></i></button>` : ''}
-        ${this.options.onAdd ? `<button type="button" class="widget-action" id="cdAddBtn" title="${t('countdownAdd')}"><i class="ri-add-line"></i></button>` : ''}
+        ${this.options.onClearExpired ? `<button type="button" class="widget-action widget-action-danger" id="cdClearExpiredBtn" aria-label="${t('countdownClearExpired')}" title="${t('countdownClearExpired')}"><i class="ri-alarm-warning-line"></i></button>` : ''}
+        ${this.options.onDelete ? `<button type="button" class="widget-action" id="cdEditModeBtn" aria-label="${t('edit')}" title="${t('edit')}"><i class="ri-edit-line"></i></button>` : ''}
+        ${this.options.onAdd ? `<button type="button" class="widget-action" id="cdAddBtn" aria-label="${t('countdownAdd')}" title="${t('countdownAdd')}"><i class="ri-add-line"></i></button>` : ''}
       </div>
     `
     el.appendChild(header)
@@ -173,7 +173,7 @@ export class CountdownWidget {
 
       return `
         <div class="countdown-item ${isPast ? 'is-past' : ''} ${isToday ? 'is-today' : ''} ${isUrgent ? 'is-urgent' : ''} ${this.editMode ? 'is-edit-mode' : ''}" data-cd-id="${escAttr(item.id)}">
-          ${this.editMode ? `<button type="button" class="countdown-delete-badge" data-cd-del="${escAttr(item.id)}" title="${t('delete')}"><i class="ri-subtract-line"></i></button>` : ''}
+          ${this.editMode ? `<button type="button" class="countdown-delete-badge" data-cd-del="${escAttr(item.id)}" aria-label="${t('delete')}" title="${t('delete')}"><i class="ri-subtract-line"></i></button>` : ''}
           <div class="countdown-content">
             <button type="button" class="countdown-name" title="${escAttr(item.name)}" aria-label="${escAttr(t('edit'))}: ${escAttr(item.name)}">${escHtml(item.name)}</button>
             <div class="countdown-date">${this.formatDate(countdownNextDate(item))}${item.recurring === 'yearly' ? ` <i class="ri-repeat-line countdown-repeat" title="${escAttr(t('countdownRecurring'))}"></i>` : ''}</div>

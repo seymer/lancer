@@ -1,7 +1,7 @@
 import type { NavGroup, AppSettings } from '../types'
 import { createNavCard, closeActiveMenu, type NavCardCallbacks } from './NavCard'
 import { t } from '../i18n'
-import { escHtml } from '../utils/escHtml'
+import { escHtml, escAttr } from '../utils/escHtml'
 import { attachArrowReorder } from './reorderA11y'
 import Sortable from 'sortablejs'
 
@@ -169,13 +169,17 @@ export function createGroupBlock(
   block.className = 'group-block'
   block.dataset.groupId = group.id
 
+  const headingId = `group-name-${group.id}`
+  block.setAttribute('role', 'group')
+  block.setAttribute('aria-labelledby', headingId)
+
   const header = document.createElement('div')
   header.className = 'group-header'
   header.innerHTML = `
     <div class="group-drag-handle" title="${t('dragToReorder')}">
       <i class="ri-draggable" aria-hidden="true"></i>
     </div>
-    <span class="group-name">${escHtml(group.name)}</span>
+    <h2 class="group-name" id="${escAttr(headingId)}">${escHtml(group.name)}</h2>
     <span class="group-count">${group.items.length}</span>
   `
   const collapseButton = document.createElement('button')
@@ -212,6 +216,7 @@ export function createGroupBlock(
   addBtn.className = 'group-add-btn'
   addBtn.innerHTML = '<i class="ri-add-line" aria-hidden="true"></i>'
   addBtn.title = t('addNav')
+  addBtn.setAttribute('aria-label', t('addNav'))
   addBtn.addEventListener('click', e => {
     e.stopPropagation()
     cbs.onAddCard(group.id)
@@ -222,6 +227,7 @@ export function createGroupBlock(
     renameBtn.className = 'group-menu-btn'
     renameBtn.innerHTML = '<i class="ri-edit-line" aria-hidden="true"></i>'
     renameBtn.title = t('renameGroup')
+    renameBtn.setAttribute('aria-label', t('renameGroup'))
     renameBtn.addEventListener('click', e => { e.stopPropagation(); cbs.onRenameGroup!(group.id) })
     header.appendChild(renameBtn)
   }
@@ -230,6 +236,7 @@ export function createGroupBlock(
     delBtn.className = 'group-menu-btn group-menu-btn--danger'
     delBtn.innerHTML = '<i class="ri-delete-bin-line" aria-hidden="true"></i>'
     delBtn.title = t('deleteGroup')
+    delBtn.setAttribute('aria-label', t('deleteGroup'))
     delBtn.addEventListener('click', e => { e.stopPropagation(); cbs.onDeleteGroup!(group.id) })
     header.appendChild(delBtn)
   }

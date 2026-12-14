@@ -224,12 +224,11 @@ function syncWidgets() {
 }
 
 function applyTheme(theme: 'dark' | 'light' | 'auto') {
-  if (theme === 'auto') {
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-    document.documentElement.setAttribute('data-theme', prefersDark ? 'dark' : 'light')
-  } else {
-    document.documentElement.setAttribute('data-theme', theme)
-  }
+  const resolved = theme === 'auto'
+    ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    : theme
+  document.documentElement.setAttribute('data-theme', resolved)
+  try { localStorage.setItem('lancer:theme', resolved) } catch { /* private mode */ }
 }
 
 function createCountdownModal(): void {

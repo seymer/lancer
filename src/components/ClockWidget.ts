@@ -115,7 +115,7 @@ export class ClockWidget {
       this.elements.weekNum.textContent = `W${getWeekNumber(now)}`
       this.elements.dayOfYear.textContent = `${getDayOfYear(now)}/${getDaysInYear(now)}`
       const pct = getYearProgress(now)
-      this.elements.progressBar.style.width = `${pct}%`
+      this.elements.progressBar.style.transform = `scaleX(${pct / 100})`
       this.elements.progressPct.textContent = `${pct}%`
       this.cachedCalendar = calendarCacheKey
     }

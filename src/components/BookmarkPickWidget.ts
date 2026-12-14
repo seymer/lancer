@@ -63,7 +63,7 @@ export class BookmarkPickWidget {
     el.className = 'widget-bookmark-pick'
     el.innerHTML = `
       <div class="widget-header">
-        <span class="widget-title">// ${t('bookmarkPickTitle')}</span>
+        <h2 class="widget-title">${t('bookmarkPickTitle')}</h2>
         <button type="button" class="widget-action" id="bookmarkPickChooseFolder" aria-expanded="false" aria-controls="bookmarkPickFolders">${t('bookmarkPickChooseFolder')}</button>
       </div>
       <div class="bookmark-pick-content" id="bookmarkPickContent"></div>

@@ -1,7 +1,7 @@
 import type { AppSettings, CardSize, ConfirmPolicy, RemixIconStyle, LanguageSetting, OpenLinkIn, ClockFormat, SidebarWidgetId } from '../types'
 import { t } from '../i18n'
 import { clearSyncedCloudData, getQuickLinksMode, requestReminderReschedule, saveQuickLinksMode } from '../store/storage'
-import { getTopmostDialog, trapDialogTab } from './dialogA11y'
+import { getTopmostDialog, syncBackgroundInert, trapDialogTab } from './dialogA11y'
 
 export interface SettingsPanelCallbacks {
   onExport: () => void
@@ -112,7 +112,7 @@ export class SettingsPanel {
       </div>
 
       <div class="settings-section">
-        <div class="settings-section-title">// ${t('appearance')}</div>
+        <div class="settings-section-title">${t('appearance')}</div>
         <div class="settings-row">
           <span class="settings-row-label">${t('themeMode')}</span>
           <div class="card-size-opts">
@@ -192,12 +192,12 @@ export class SettingsPanel {
       </div>
 
       <div class="settings-section">
-        <div class="settings-section-title">// ${t('sidebarWidgets')}</div>
+        <div class="settings-section-title">${t('sidebarWidgets')}</div>
         <div id="widgetTogglesContainer"></div>
       </div>
 
       <div class="settings-section">
-        <div class="settings-section-title">// ${t('dataMgmt')}</div>
+        <div class="settings-section-title">${t('dataMgmt')}</div>
         <div class="settings-row">
           <span class="settings-row-label" id="syncToggleLabel">${t('syncToggle')}</span>
           <div class="toggle ${this.settings.syncEnabled ? 'on' : ''}" id="syncToggle" role="switch" aria-checked="${this.settings.syncEnabled}" aria-labelledby="syncToggleLabel" tabindex="0"></div>
@@ -222,7 +222,7 @@ export class SettingsPanel {
       </div>
 
       <div class="settings-section">
-        <div class="settings-section-title">// ${t('about')}</div>
+        <div class="settings-section-title">${t('about')}</div>
         <div class="settings-row">
           <span class="settings-row-label">${t('version')}</span>
           <span class="settings-row-value">v${typeof chrome !== 'undefined' && chrome.runtime?.getManifest ? chrome.runtime.getManifest().version : '—'}</span>
@@ -391,10 +391,14 @@ export class SettingsPanel {
         })
       }
       this.enableFocusTrap()
+      syncBackgroundInert()
       const closeBtn = this.el.querySelector('#settingsCloseBtn') as HTMLElement | null
       closeBtn?.focus()
     } else {
       this.disableFocusTrap()
+      // Clear the background inert state before restoring focus; the trigger
+      // button lives in the top bar, which was inert while the panel was open.
+      syncBackgroundInert()
       const focusTarget = this.returnFocus
       this.returnFocus = null
       if (focusTarget?.isConnected) focusTarget.focus()

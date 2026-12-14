@@ -4,7 +4,7 @@ import { genId, getReadLaterData, saveReadLaterData, loadData } from '../../stor
 import { initLocale, t } from '../../i18n'
 import { escHtml, escAttr } from '../../utils/escHtml'
 import { closeExtraNewTabs } from '../../utils/tabCleanup'
-import { normalizeLinkForMatch } from '../../utils/openLink'
+import { filterOpenableUrls, normalizeLinkForMatch } from '../../utils/openLink'
 
 /* ── DOM refs ── */
 const $ = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null
@@ -23,6 +23,13 @@ const btnCurrent = $<HTMLButtonElement>('btnCurrent')
 const btnSelect = $<HTMLButtonElement>('btnSelect')
 const btnAll = $<HTMLButtonElement>('btnAll')
 const btnRestore = $<HTMLButtonElement>('btnRestore')
+const btnCloseDupes = $<HTMLButtonElement>('btnCloseDupes')
+const viewDupes = $<HTMLDivElement>('viewDupes')
+const btnDupesBack = $<HTMLButtonElement>('btnDupesBack')
+const btnDupesConfirm = $<HTMLButtonElement>('btnDupesConfirm')
+const lblDupesTitle = $<HTMLSpanElement>('lblDupesTitle')
+const lblDupesConfirm = $<HTMLSpanElement>('lblDupesConfirm')
+const dupesList = $<HTMLUListElement>('dupesList')
 const toast = $<HTMLDivElement>('toast')
 
 const lblCurrent = $<HTMLSpanElement>('lblCurrent')
@@ -33,12 +40,15 @@ const lblAll = $<HTMLSpanElement>('lblAll')
 const lblAllSub = $<HTMLSpanElement>('lblAllSub')
 const lblRestore = $<HTMLSpanElement>('lblRestore')
 const lblRestoreSub = $<HTMLSpanElement>('lblRestoreSub')
+const lblCloseDupes = $<HTMLSpanElement>('lblCloseDupes')
+const lblCloseDupesSub = $<HTMLSpanElement>('lblCloseDupesSub')
 
 const btnBack = $<HTMLButtonElement>('btnBack')
 const lblSelectTitle = $<HTMLSpanElement>('lblSelectTitle')
 const btnSelAll = $<HTMLButtonElement>('btnSelAll')
 const btnSelInvert = $<HTMLButtonElement>('btnSelInvert')
-const btnGroupNameToggle = $<HTMLButtonElement>('btnGroupNameToggle')
+const groupSelect = $<HTMLSelectElement>('groupSelect')
+const lblGroupSelect = $<HTMLLabelElement>('lblGroupSelect')
 const groupNameWrap = $<HTMLDivElement>('groupNameWrap')
 const lblGroupName = $<HTMLLabelElement>('lblGroupName')
 const groupNameInput = $<HTMLInputElement>('groupNameInput')
@@ -47,9 +57,7 @@ const lblDedupe = $<HTMLSpanElement>('lblDedupe')
 const tabSummary = $<HTMLSpanElement>('tabSummary')
 const tabList = $<HTMLUListElement>('tabList')
 const btnSaveSelected = $<HTMLButtonElement>('btnSaveSelected')
-const btnCloseSelected = $<HTMLButtonElement>('btnCloseSelected')
 const lblSaveSelected = $<HTMLSpanElement>('lblSaveSelected')
-const lblCloseSelected = $<HTMLSpanElement>('lblCloseSelected')
 
 /* ── State ── */
 interface TabInfo {
@@ -71,7 +79,42 @@ let allTabs: TabInfo[] = []
 let tabGroups: TabGroup[] = []
 let selectedIds = new Set<number>()
 let existingUrls = new Set<string>()
+let existingGroups: ReadLaterGroup[] = []
 let selectViewTrigger: HTMLElement | null = null
+
+const NEW_GROUP_VALUE = '__new__'
+
+function formatGroupLabel(group: ReadLaterGroup, index: number): string {
+  if (group.name) return group.name
+  const d = new Date(group.addedAt)
+  const stamp = Number.isNaN(d.getTime())
+    ? String(group.addedAt)
+    : d.toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return stamp || `${t('readLaterUngrouped')} ${index + 1}`
+}
+
+function renderGroupOptions(): void {
+  if (!groupSelect) return
+  groupSelect.innerHTML = ''
+  const newOption = document.createElement('option')
+  newOption.value = NEW_GROUP_VALUE
+  newOption.textContent = t('popupGroupNew')
+  groupSelect.appendChild(newOption)
+  existingGroups.forEach((group, i) => {
+    const option = document.createElement('option')
+    option.value = group.id
+    option.textContent = formatGroupLabel(group, i)
+    groupSelect.appendChild(option)
+  })
+  groupSelect.value = NEW_GROUP_VALUE
+  toggleNewGroupField()
+}
+
+function toggleNewGroupField(): void {
+  const isNew = groupSelect?.value === NEW_GROUP_VALUE
+  groupNameWrap?.classList.toggle('hidden', !isNew)
+  if (isNew) groupNameInput?.focus()
+}
 
 function setDisabled(button: HTMLButtonElement | null, disabled: boolean): void {
   if (!button) return
@@ -82,6 +125,32 @@ function setDisabled(button: HTMLButtonElement | null, disabled: boolean): void 
 /** Compare saved/tab URLs with the same normalization used for duplicate grouping. */
 function normalizedUrlSet(urls: string[]): Set<string> {
   return new Set(urls.map(url => normalizeLinkForMatch(url)))
+}
+
+interface DuplicateGroup {
+  keeper: TabInfo
+  closing: TabInfo[]
+}
+
+/** Group duplicate tabs, preferring the active tab as the one to keep. */
+function findDuplicateGroups(tabs: TabInfo[]): DuplicateGroup[] {
+  const groups = new Map<string, TabInfo[]>()
+  for (const tab of tabs) {
+    const key = normalizeLinkForMatch(tab.url)
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key)!.push(tab)
+  }
+  const dupes: DuplicateGroup[] = []
+  for (const group of groups.values()) {
+    if (group.length < 2) continue
+    const keeper = group.find(tab => tab.active) ?? group[0]
+    dupes.push({ keeper, closing: group.filter(tab => tab.id !== keeper.id) })
+  }
+  return dupes
+}
+
+function findDuplicateTabIds(tabs: TabInfo[]): number[] {
+  return findDuplicateGroups(tabs).flatMap(g => g.closing.map(t => t.id))
 }
 
 /* ── Retry wrapper for tab operations ── */
@@ -117,10 +186,6 @@ function isBlockedUrl(url: string): boolean {
   return BLOCKED_SCHEMES.some(s => url.startsWith(s))
 }
 
-function isSafeUrl(url: string): boolean {
-  return /^https?:\/\//i.test(url)
-}
-
 async function init() {
   const data = await loadData()
   await initLocale(data.settings.language ?? 'auto')
@@ -129,11 +194,12 @@ async function init() {
     ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
     : themeSetting
   document.documentElement.dataset.theme = resolvedTheme
+  try { localStorage.setItem('lancer:theme', resolvedTheme) } catch { /* private mode */ }
 
   setDisabled(btnCurrent, true)
   setDisabled(btnRestore, true)
   setDisabled(btnSaveSelected, true)
-  setDisabled(btnCloseSelected, true)
+  setDisabled(btnCloseDupes, true)
   await applyLabels()
   await showCurrentTab()
   await showRestoreButton()
@@ -146,16 +212,19 @@ async function applyLabels() {
   if (lblSelectSub) lblSelectSub.textContent = t('popupSelectTabsSub')
   if (lblAll) lblAll.textContent = t('popupSaveAll')
   if (lblRestore) lblRestore.textContent = t('popupRestoreLast')
+  if (lblCloseDupes) lblCloseDupes.textContent = t('popupCloseDuplicates')
+  if (lblDupesTitle) lblDupesTitle.textContent = t('popupDupesTitle')
+  if (lblDupesConfirm) lblDupesConfirm.textContent = t('popupDupesConfirm')
+  if (btnDupesBack) btnDupesBack.setAttribute('aria-label', t('back'))
 
   if (lblSelectTitle) lblSelectTitle.textContent = t('readLaterSelectTabsTitle')
   if (btnSelAll) btnSelAll.textContent = t('readLaterSelectAll')
   if (btnSelInvert) btnSelInvert.textContent = t('readLaterSelectInvert')
   if (lblDedupe) lblDedupe.textContent = t('popupDedupeLabel')
   if (lblSaveSelected) lblSaveSelected.textContent = t('popupSaveSelectedShort', { count: 0 })
-  if (lblCloseSelected) lblCloseSelected.textContent = t('popupCloseSelected')
   if (btnBack) btnBack.setAttribute('aria-label', t('back'))
-  if (btnGroupNameToggle) btnGroupNameToggle.textContent = t('popupGroupNameToggle')
-  if (lblGroupName) lblGroupName.textContent = t('readLaterGroupName')
+  if (lblGroupSelect) lblGroupSelect.textContent = t('popupGroupSelectLabel')
+  if (lblGroupName) lblGroupName.textContent = t('readLaterNewGroupName')
   if (groupNameInput) {
     groupNameInput.placeholder = t('readLaterGroupNamePlaceholder')
     groupNameInput.setAttribute('aria-labelledby', 'lblGroupName')
@@ -163,12 +232,26 @@ async function applyLabels() {
 
   if (typeof chrome !== 'undefined' && chrome.tabs) {
     const tabs = await chrome.tabs.query({ currentWindow: true })
-    const validCount = tabs.filter(tab => tab.url && !isBlockedUrl(tab.url)).length
+    const valid = tabs.filter(tab => tab.id != null && tab.url && !isBlockedUrl(tab.url))
+    const validCount = valid.length
     if (tabCount) tabCount.textContent = t('popupTabCount', { count: validCount })
     if (lblAllSub) lblAllSub.textContent = t('popupSaveAllSub', { count: validCount })
+
+    const dupeCount = findDuplicateTabIds(valid.map(tab => ({
+      id: tab.id!, url: tab.url!, title: tab.title || tab.url!, favIconUrl: tab.favIconUrl,
+      windowId: tab.windowId ?? 0, active: !!tab.active,
+    }))).length
+    setDisabled(btnCloseDupes, dupeCount === 0)
+    if (lblCloseDupesSub) {
+      lblCloseDupesSub.textContent = dupeCount > 0
+        ? t('popupCloseDuplicatesSub', { count: String(dupeCount) })
+        : t('popupNoDuplicates')
+    }
   } else {
     if (tabCount) tabCount.textContent = ''
     if (lblAllSub) lblAllSub.textContent = ''
+    setDisabled(btnCloseDupes, true)
+    if (lblCloseDupesSub) lblCloseDupesSub.textContent = ''
   }
 }
 
@@ -280,10 +363,12 @@ async function restoreLast() {
   if (!last) return
 
   if (last.type === 'group') {
-    await retryTabOperation(() => Promise.all(last.group.items.filter(item => isSafeUrl(item.url)).map(item => chrome.tabs.create({ url: item.url, active: false }))))
+    const urls = await filterOpenableUrls(last.group.items.map(item => item.url))
+    await retryTabOperation(() => Promise.all(urls.map(url => chrome.tabs.create({ url, active: false }))))
     data.groups = data.groups.filter(g => g.id !== last.group.id)
   } else {
-    if (isSafeUrl(last.item.url)) await retryTabOperation(() => chrome.tabs.create({ url: last.item.url, active: false }))
+    const [url] = await filterOpenableUrls([last.item.url])
+    if (url) await retryTabOperation(() => chrome.tabs.create({ url, active: false }))
     data.ungrouped = data.ungrouped.filter(item => item.id !== last.item.id)
   }
 
@@ -420,6 +505,8 @@ async function openSelectView() {
     ...data.ungrouped.map(x => x.url),
     ...data.groups.flatMap(g => g.items.map(x => x.url)),
   ])
+  existingGroups = data.groups
+  renderGroupOptions()
   allTabs = tabs
     .filter(tab => tab.id != null && tab.url && !isBlockedUrl(tab.url))
     .map(tab => ({
@@ -452,8 +539,6 @@ async function openSelectView() {
 
   viewMain?.classList.add('hidden')
   viewSelect?.classList.remove('hidden')
-  groupNameWrap?.classList.add('hidden')
-  btnGroupNameToggle?.classList.remove('hidden')
   if (groupNameInput) groupNameInput.value = ''
   btnBack?.focus()
 }
@@ -565,7 +650,6 @@ function updateSaveLabel() {
   const count = new Set(toSave.map(tab => normalizeLinkForMatch(tab.url))).size
   if (lblSaveSelected) lblSaveSelected.textContent = t('popupSaveSelectedShort', { count })
   setDisabled(btnSaveSelected, selectedIds.size === 0)
-  setDisabled(btnCloseSelected, selectedIds.size === 0)
 }
 
 async function saveSelected() {
@@ -575,7 +659,8 @@ async function saveSelected() {
 
   const selected = allTabs.filter(tab => selectedIds.has(tab.id))
   const data = await getReadLaterData()
-  const groupName = groupNameInput?.value.trim() ?? ''
+  const targetGroupId = groupSelect?.value ?? NEW_GROUP_VALUE
+  const groupName = targetGroupId === NEW_GROUP_VALUE ? (groupNameInput?.value.trim() ?? '') : ''
 
   let toSave = selected
   if (chkDedupe?.checked) {
@@ -591,17 +676,25 @@ async function saveSelected() {
   })
 
   if (dedupedToSave.length > 0) {
-    const group: ReadLaterGroup = {
+    const newItems = dedupedToSave.map(tab => ({
       id: genId(),
-      name: groupName || undefined,
-      addedAt: Date.now(),
-      items: dedupedToSave.map(tab => ({
+      url: tab.url,
+      title: tab.title,
+    }))
+    const targetGroup = targetGroupId !== NEW_GROUP_VALUE
+      ? data.groups.find(g => g.id === targetGroupId)
+      : undefined
+    if (targetGroup) {
+      targetGroup.items.push(...newItems)
+    } else {
+      const group: ReadLaterGroup = {
         id: genId(),
-        url: tab.url,
-        title: tab.title,
-      })),
+        name: groupName || undefined,
+        addedAt: Date.now(),
+        items: newItems,
+      }
+      data.groups.push(group)
     }
-    data.groups.push(group)
     await saveReadLaterData(data)
   }
 
@@ -615,14 +708,77 @@ async function saveSelected() {
   window.close()
 }
 
-async function closeSelected(): Promise<void> {
-  if (selectedIds.size === 0 || btnCloseSelected?.disabled) return
-  const count = selectedIds.size
-  const ids = [...selectedIds]
+let pendingDupeGroups: DuplicateGroup[] = []
+
+async function openDupesView(): Promise<void> {
+  if (btnCloseDupes?.disabled) return
+  const tabs = await chrome.tabs.query({ currentWindow: true })
+  const valid: TabInfo[] = tabs
+    .filter(tab => tab.id != null && tab.url && !isBlockedUrl(tab.url))
+    .map(tab => ({
+      id: tab.id!, url: tab.url!, title: tab.title || tab.url!, favIconUrl: tab.favIconUrl,
+      windowId: tab.windowId ?? 0, active: !!tab.active,
+    }))
+  pendingDupeGroups = findDuplicateGroups(valid)
+  if (pendingDupeGroups.length === 0) {
+    await applyLabels()
+    return
+  }
+  renderDupesList()
+  viewMain?.classList.add('hidden')
+  viewDupes?.classList.remove('hidden')
+  btnDupesBack?.focus()
+}
+
+function renderDupesList(): void {
+  if (!dupesList) return
+  dupesList.innerHTML = ''
+  for (const group of pendingDupeGroups) {
+    const head = document.createElement('li')
+    head.className = 'popup-dupes-group'
+    head.innerHTML = `<span class="popup-dupes-url">${escHtml(group.keeper.title)}</span>`
+    dupesList.appendChild(head)
+
+    const keep = document.createElement('li')
+    keep.className = 'popup-dupes-row is-keep'
+    keep.innerHTML = `
+      <i class="ri-pin-line" aria-hidden="true"></i>
+      <span class="popup-dupes-label">${escHtml(t('popupDupesKeep'))}</span>
+      <span class="popup-dupes-title">${escHtml(group.keeper.title)}</span>
+    `
+    dupesList.appendChild(keep)
+
+    for (const tab of group.closing) {
+      const row = document.createElement('li')
+      row.className = 'popup-dupes-row is-close'
+      row.innerHTML = `
+        <i class="ri-close-line" aria-hidden="true"></i>
+        <span class="popup-dupes-label">${escHtml(t('popupDupesClose'))}</span>
+        <span class="popup-dupes-title">${escHtml(tab.title)}</span>
+      `
+      dupesList.appendChild(row)
+    }
+  }
+  const count = pendingDupeGroups.reduce((n, g) => n + g.closing.length, 0)
+  if (lblDupesConfirm) lblDupesConfirm.textContent = t('popupDupesConfirm', { count: String(count) })
+  setDisabled(btnDupesConfirm, count === 0)
+}
+
+function closeDupesView(): void {
+  viewDupes?.classList.add('hidden')
+  viewMain?.classList.remove('hidden')
+  btnCloseDupes?.focus()
+  pendingDupeGroups = []
+}
+
+async function confirmCloseDuplicates(): Promise<void> {
+  const ids = pendingDupeGroups.flatMap(g => g.closing.map(tab => tab.id))
+  if (ids.length === 0 || btnDupesConfirm?.disabled) return
+  setDisabled(btnDupesConfirm, true)
   await retryTabOperation(() => chrome.tabs.remove(ids))
-  await closeExtraNewTabs()
-  showToast(t('popupClosedTabs', { count: String(count) }))
-  window.close()
+  showToast(t('popupClosedDuplicates', { count: String(ids.length) }))
+  closeDupesView()
+  await applyLabels()
 }
 
 function goBack() {
@@ -637,16 +793,14 @@ btnCurrent?.addEventListener('click', saveCurrent)
 btnAll?.addEventListener('click', saveAll)
 btnSelect?.addEventListener('click', openSelectView)
 btnRestore?.addEventListener('click', restoreLast)
+btnCloseDupes?.addEventListener('click', () => { void openDupesView() })
+btnDupesBack?.addEventListener('click', closeDupesView)
+btnDupesConfirm?.addEventListener('click', () => { void confirmCloseDuplicates() })
 btnBack?.addEventListener('click', goBack)
 btnSelAll?.addEventListener('click', selectAll)
 btnSelInvert?.addEventListener('click', invertSelection)
 chkDedupe?.addEventListener('change', updateSaveLabel)
-btnGroupNameToggle?.addEventListener('click', () => {
-  groupNameWrap?.classList.remove('hidden')
-  btnGroupNameToggle?.classList.add('hidden')
-  groupNameInput?.focus()
-})
+groupSelect?.addEventListener('change', toggleNewGroupField)
 btnSaveSelected?.addEventListener('click', saveSelected)
-btnCloseSelected?.addEventListener('click', () => { void closeSelected() })
 
 init().catch(console.error)

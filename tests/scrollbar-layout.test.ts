@@ -25,7 +25,7 @@ describe('scrollbar layout', () => {
   it('reserves space for the right-edge hit areas in the scrolling lists', () => {
     const readLater = block('.read-later-list')
     expect(readLater).toContain('overflow-y: auto')
-    expect(readLater).toContain('padding-inline-end: 13px')
+    expect(readLater).toContain('padding-inline-end: 8px')
     expect(readLater).toContain('scrollbar-width: thin')
 
     const calendarNotes = block('.cal-note-list')
@@ -48,7 +48,7 @@ describe('scrollbar layout', () => {
     expect(deleteButton).toContain('height: 16px')
 
     const hitArea = block('.read-later-item-del::after')
-    expect(hitArea).toContain('inset: -14px')
+    expect(hitArea).toContain('inset: -13px -8px -13px -13px')
   })
 
   it('preserves the expanded hit areas that caused the overflow', () => {

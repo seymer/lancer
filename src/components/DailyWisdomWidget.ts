@@ -24,7 +24,7 @@ export class DailyWisdomWidget {
     el.className = 'widget-daily-wisdom'
     el.innerHTML = `
       <div class="widget-header">
-        <span class="widget-title">// ${t('dailyWisdomTitle')}</span>
+        <h2 class="widget-title">${t('dailyWisdomTitle')}</h2>
         ${this.onManage ? `<button type="button" class="widget-action daily-wisdom-manage" id="dailyWisdomManageBtn">${t('manageQuotes')}</button>` : ''}
       </div>
       <div class="daily-wisdom-quote">

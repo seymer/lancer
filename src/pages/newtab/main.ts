@@ -708,6 +708,15 @@ function initSearch(): void {
         window.location.href = engine + encodeURIComponent(searchInput.value.trim())
       }
     }
+    if (e.key === 'ArrowDown' && searchInput.value.trim()) {
+      // Jump straight from the input to the filtered links instead of tabbing
+      // through the whole top bar.
+      const first = document.querySelector<HTMLElement>('#groupsArea .nav-card, #groupsArea .search-web-btn')
+      if (first) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
     if (e.key === 'Escape') {
       searchInput.value = ''
       if (debounce) clearTimeout(debounce)
@@ -907,6 +916,29 @@ function renderGroups(): void {
   }
   const area = document.getElementById('groupsArea')!
   area.innerHTML = ''
+  const status = document.getElementById('searchStatus')
+  if (status) status.textContent = ''
+
+  // An empty dashboard should teach the next step instead of leaving a blank
+  // page with only the toolbar button.
+  if (appData.groups.length === 0) {
+    const empty = document.createElement('div')
+    empty.className = 'empty-state groups-empty'
+    empty.innerHTML = `
+      <i class="ri-folder-open-line empty-state-icon" aria-hidden="true"></i>
+      <p class="empty-state-title">${t('groupsEmptyTitle')}</p>
+      <p class="empty-hint">${t('groupsEmptyHint')}</p>
+      <div class="empty-state-actions">
+        <button type="button" class="btn-primary" id="emptyCreateGroup">${t('newGroup')}</button>
+        <button type="button" class="btn-cancel" id="emptyRestorePreset">${t('restorePreset')}</button>
+      </div>
+    `
+    empty.querySelector('#emptyCreateGroup')!.addEventListener('click', () => addGroup())
+    empty.querySelector('#emptyRestorePreset')!.addEventListener('click', () => void restoreFromPreset())
+    area.appendChild(empty)
+    return
+  }
+
   const fragment = document.createDocumentFragment()
   const cbs = groupBlockCallbacks()
   appData.groups.forEach(group => {
@@ -966,6 +998,10 @@ function renderSearchResults(q: string): void {
   const area = document.getElementById('groupsArea')!
   area.innerHTML = ''
   const results = filterNavItems(appData, q)
+
+  // Announce the filtered count without moving focus out of the input.
+  const status = document.getElementById('searchStatus')
+  if (status) status.textContent = t('searchResultCount', { count: String(results.length) })
 
   const head = document.createElement('div')
   head.className = 'section-head'
@@ -1180,6 +1216,10 @@ function updateUILocale(): void {
   }
   const dateButton = document.getElementById('dateMini')
   if (dateButton) dateButton.setAttribute('aria-label', t('openCalendar'))
+  const quickLinks = document.getElementById('quickLinks') as HTMLElement | null
+  if (quickLinks) quickLinks.setAttribute('aria-label', t('quickLinksAriaLabel'))
+  const sidebar = document.getElementById('sidebar') as HTMLElement | null
+  if (sidebar) sidebar.setAttribute('aria-label', t('sidebarAriaLabel'))
 }
 
 function updateDateMini(): void {
@@ -1261,7 +1301,11 @@ function resolveTheme(theme: 'dark' | 'light' | 'auto'): 'dark' | 'light' {
 }
 
 function applyTheme(): void {
-  document.documentElement.dataset.theme = resolveTheme(appData.settings.theme)
+  const resolved = resolveTheme(appData.settings.theme)
+  document.documentElement.dataset.theme = resolved
+  // Cache for public/theme-init.js so the next open paints the right theme
+  // before the async settings load finishes.
+  try { localStorage.setItem('lancer:theme', resolved) } catch { /* private mode */ }
   document.documentElement.dataset.gridBg = String(appData.settings.gridBg)
   document.documentElement.dataset.cardSize = appData.settings.cardSize
 }

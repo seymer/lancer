@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="dark light">
   <title>Lancer</title>
+  <script src="/theme-init.js"></script>
   <link rel="stylesheet" href="./popup.css">
 </head>
 <body>
@@ -26,14 +26,14 @@
 
       <div class="popup-row">
         <button type="button" class="popup-action primary" id="btnCurrent" disabled>
-          <span class="popup-action-icon"><i class="ri-bookmark-line"></i></span>
+          <span class="popup-action-icon"><i class="ri-bookmark-line" aria-hidden="true"></i></span>
           <span class="popup-action-body">
             <span class="popup-action-title" id="lblCurrent"></span>
             <span class="popup-action-sub" id="lblCurrentSub"></span>
           </span>
         </button>
         <button type="button" class="popup-action" id="btnRestore" disabled>
-          <span class="popup-action-icon"><i class="ri-history-line"></i></span>
+          <span class="popup-action-icon"><i class="ri-history-line" aria-hidden="true"></i></span>
           <span class="popup-action-body">
             <span class="popup-action-title" id="lblRestore"></span>
             <span class="popup-action-sub" id="lblRestoreSub"></span>
@@ -43,20 +43,28 @@
 
       <div class="popup-row">
         <button type="button" class="popup-action" id="btnSelect">
-          <span class="popup-action-icon"><i class="ri-checkbox-multiple-line"></i></span>
+          <span class="popup-action-icon"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>
           <span class="popup-action-body">
             <span class="popup-action-title" id="lblSelect"></span>
             <span class="popup-action-sub" id="lblSelectSub"></span>
           </span>
         </button>
         <button type="button" class="popup-action" id="btnAll">
-          <span class="popup-action-icon"><i class="ri-stack-line"></i></span>
+          <span class="popup-action-icon"><i class="ri-stack-line" aria-hidden="true"></i></span>
           <span class="popup-action-body">
             <span class="popup-action-title" id="lblAll"></span>
             <span class="popup-action-sub" id="lblAllSub"></span>
           </span>
         </button>
       </div>
+
+      <button type="button" class="popup-action popup-action--sm" id="btnCloseDupes" disabled>
+        <span class="popup-action-icon"><i class="ri-fold-line" aria-hidden="true"></i></span>
+        <span class="popup-action-body">
+          <span class="popup-action-title" id="lblCloseDupes"></span>
+          <span class="popup-action-sub" id="lblCloseDupesSub"></span>
+        </span>
+      </button>
     </div>
   </main>
 
@@ -64,7 +72,7 @@
   <div class="popup-select hidden" id="viewSelect">
     <header class="popup-select-head">
       <button type="button" class="popup-select-back" id="btnBack" aria-label="Back">
-        <i class="ri-arrow-left-s-line"></i>
+        <i class="ri-arrow-left-s-line" aria-hidden="true"></i>
       </button>
       <span class="popup-select-title" id="lblSelectTitle"></span>
     </header>
@@ -75,9 +83,10 @@
       <span class="popup-tab-summary" id="tabSummary"></span>
     </label>
 
-    <div class="popup-group-toggle-wrap">
-      <button type="button" class="popup-group-toggle" id="btnGroupNameToggle"></button>
-      <div class="popup-select-group-name hidden" id="groupNameWrap">
+    <div class="popup-select-group-name">
+      <label class="popup-group-label" id="lblGroupSelect" for="groupSelect"></label>
+      <select class="popup-select-input" id="groupSelect"></select>
+      <div class="popup-select-newgroup hidden" id="groupNameWrap">
         <label class="popup-group-label" id="lblGroupName" for="groupNameInput"></label>
         <input class="popup-select-input" id="groupNameInput" type="text" autocomplete="off" spellcheck="false">
       </div>
@@ -94,8 +103,21 @@
       <button type="button" class="popup-action primary popup-action--sm" id="btnSaveSelected" disabled>
         <span class="popup-action-title" id="lblSaveSelected"></span>
       </button>
-      <button type="button" class="popup-action popup-action--sm" id="btnCloseSelected" disabled>
-        <span class="popup-action-title" id="lblCloseSelected"></span>
+    </footer>
+  </div>
+
+  <!-- Duplicate tabs preview -->
+  <div class="popup-select hidden" id="viewDupes">
+    <header class="popup-select-head">
+      <button type="button" class="popup-select-back" id="btnDupesBack" aria-label="Back">
+        <i class="ri-arrow-left-s-line" aria-hidden="true"></i>
+      </button>
+      <span class="popup-select-title" id="lblDupesTitle"></span>
+    </header>
+    <ul class="popup-select-list popup-dupes-list" id="dupesList"></ul>
+    <footer class="popup-select-footer">
+      <button type="button" class="popup-action primary popup-action--sm" id="btnDupesConfirm" disabled>
+        <span class="popup-action-title" id="lblDupesConfirm"></span>
       </button>
     </footer>
   </div>

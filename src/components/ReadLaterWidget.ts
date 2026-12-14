@@ -2,9 +2,10 @@ import type { OpenLinkIn, ReadLaterData, ReadLaterGroup, ReadLaterItem } from '.
 import { genId, getReadLaterData, saveReadLaterData, subscribeReadLaterStorage } from '../store/storage'
 import { t } from '../i18n'
 import { escHtml, escAttr, sanitizeHref, validateUrl } from '../utils/escHtml'
-import { decodeReadLaterShare, encodeReadLaterShare } from '../utils/readLaterShare'
+import { decodeReadLaterShare, encodeReadLaterShare, formatReadableShare } from '../utils/readLaterShare'
 import { closeExtraNewTabs, resolveNewTabKeepId, retryTabOperation } from '../utils/tabCleanup'
 import { filterOpenableUrls, focusExistingTab } from '../utils/openLink'
+import { extensionDetailsUrl, openExtensionDetails } from '../utils/extensionHelp'
 import { saveAsBookmarkFolder, saveAsNavGroup, type TransferItem } from '../utils/readLaterTransfer'
 import { showUndoToast } from '../utils/toast'
 import type { ConfirmOptions } from './ConfirmModal'
@@ -34,6 +35,8 @@ export class ReadLaterWidget {
   private importScope: DialogFocusScope | null = null
   private shareOverlay: HTMLElement | null = null
   private shareScope: DialogFocusScope | null = null
+  private fileAccessOverlay: HTMLElement | null = null
+  private fileAccessScope: DialogFocusScope | null = null
   private groupMenu: HTMLElement | null = null
   private groupMenuAnchor: HTMLElement | null = null
   private groupCollapsed = new Map<string, boolean>()
@@ -60,6 +63,7 @@ export class ReadLaterWidget {
     this.closeRegroupOverlay()
     this.closeImportOverlay()
     this.closeShareOverlay()
+    this.closeFileAccessOverlay()
   }
 
   private build(): HTMLElement {
@@ -67,11 +71,11 @@ export class ReadLaterWidget {
     el.className = 'widget-read-later'
     el.innerHTML = `
       <div class="widget-header">
-        <span class="widget-title">// ${t('readLaterTitle')}</span>
+        <h2 class="widget-title">${t('readLaterTitle')}</h2>
         <div class="widget-header-actions">
-          <button type="button" class="widget-action" id="rlShareAll" title="${t('readLaterShareAll')}"><i class="ri-share-forward-line" aria-hidden="true"></i></button>
-          <button type="button" class="widget-action" id="rlImport" title="${t('readLaterImport')}"><i class="ri-clipboard-line" aria-hidden="true"></i></button>
-          <button type="button" class="widget-action read-later-view-toggle" id="rlViewToggle" title="${t('readLaterViewByDomain')}"><i class="ri-node-tree" aria-hidden="true"></i></button>
+          <button type="button" class="widget-action" id="rlShareAll" title="${t('readLaterShareAll')}" aria-label="${t('readLaterShareAll')}"><i class="ri-share-forward-line" aria-hidden="true"></i></button>
+          <button type="button" class="widget-action" id="rlImport" title="${t('readLaterImport')}" aria-label="${t('readLaterImport')}"><i class="ri-clipboard-line" aria-hidden="true"></i></button>
+          <button type="button" class="widget-action read-later-view-toggle" id="rlViewToggle" title="${t('readLaterViewByDomain')}" aria-label="${t('readLaterViewByDomain')}"><i class="ri-node-tree" aria-hidden="true"></i></button>
           <button type="button" class="widget-action widget-action-danger" id="rlClearAll">${t('readLaterClearAll')}</button>
         </div>
       </div>
@@ -135,6 +139,7 @@ export class ReadLaterWidget {
         const allowed = await new Promise<boolean>(resolve => chrome.extension.isAllowedFileSchemeAccess(resolve))
         if (!allowed) {
           this.options.onToast?.(t('readLaterFileAccessRequired'))
+          this.showFileAccessHelp()
           return false
         }
       }
@@ -293,12 +298,12 @@ export class ReadLaterWidget {
           <span class="read-later-group-move-btn" data-ungrouped role="button" tabindex="0" title="${t('readLaterMoveSelected')}">${t('readLaterMoveSelected')}</span>
         `
         : (canUngroupedSelect
-          ? `<span class="read-later-group-select-btn" data-ungrouped role="button" tabindex="0" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>`
+          ? `<span class="read-later-group-select-btn" data-ungrouped role="button" tabindex="0" aria-label="${t('readLaterSelectMode')}" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>`
           : '') + `
-          <span class="read-later-group-restore" data-ungrouped role="button" tabindex="0" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-restore-remove" data-ungrouped role="button" tabindex="0" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-to-nav" data-ungrouped role="button" tabindex="0" title="${t('readLaterMoveToNav')}"><i class="ri-folder-transfer-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-more" data-ungrouped role="button" tabindex="0" title="${t('readLaterGroupMenu')}"><i class="ri-more-2-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-restore" data-ungrouped role="button" tabindex="0" aria-label="${t('readLaterRestoreKeep')}" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-restore-remove" data-ungrouped role="button" tabindex="0" aria-label="${t('readLaterRestoreAndRemove')}" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-to-nav" data-ungrouped role="button" tabindex="0" aria-label="${t('readLaterMoveToNav')}" title="${t('readLaterMoveToNav')}"><i class="ri-folder-transfer-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-more" data-ungrouped role="button" tabindex="0" aria-label="${t('readLaterGroupMenu')}" title="${t('readLaterGroupMenu')}"><i class="ri-more-2-line" aria-hidden="true"></i></span>
         `
       section.innerHTML = `
         <div class="read-later-section-head read-later-ungrouped-head ${isUngroupedSelectMode ? 'is-select-mode' : ''}">
@@ -385,12 +390,12 @@ export class ReadLaterWidget {
           <span class="read-later-group-move-btn" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterMoveSelected')}">${t('readLaterMoveSelected')}</span>
         `
         : (canSelectMode
-          ? `<span class="read-later-group-select-btn" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>`
+          ? `<span class="read-later-group-select-btn" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" aria-label="${t('readLaterSelectMode')}" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>`
           : '') + `
-          <span class="read-later-group-restore" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-restore-remove" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-to-nav" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterMoveToNav')}"><i class="ri-folder-transfer-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-more" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterGroupMenu')}"><i class="ri-more-2-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-restore" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" aria-label="${t('readLaterRestoreKeep')}" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-restore-remove" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" aria-label="${t('readLaterRestoreAndRemove')}" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-to-nav" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" aria-label="${t('readLaterMoveToNav')}" title="${t('readLaterMoveToNav')}"><i class="ri-folder-transfer-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-more" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" aria-label="${t('readLaterGroupMenu')}" title="${t('readLaterGroupMenu')}"><i class="ri-more-2-line" aria-hidden="true"></i></span>
         `
       section.innerHTML = `
         <div class="read-later-section-head ${isSelectMode ? 'is-select-mode' : ''}" data-group-id="${escAttr(group.id)}">
@@ -595,7 +600,7 @@ export class ReadLaterWidget {
         <div class="read-later-section-head" data-domain="${escAttr(domain)}">
           <button type="button" class="read-later-section-title read-later-group-toggle" aria-expanded="${String(!collapsed)}" aria-controls="${escAttr(`rl-list-domain-${domain}`)}" aria-label="${escAttr(t(collapsed ? 'expandGroup' : 'collapseGroup', { name: label }))}">${collapsed ? '▶' : '▼'} ${escHtml(label)} <span class="read-later-domain-count">(${entries.length})</span></button>
           <span class="read-later-group-actions">
-            <span class="read-later-group-restore-remove" role="button" tabindex="0" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
+            <span class="read-later-group-restore-remove" role="button" tabindex="0" aria-label="${t('readLaterRestoreAndRemove')}" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
           </span>
         </div>
         <ul id="${escAttr(`rl-list-domain-${domain}`)}" class="read-later-items ${collapsed ? 'is-collapsed' : ''}"></ul>
@@ -682,14 +687,10 @@ export class ReadLaterWidget {
           <div class="read-later-regroup-list">${otherGroupsOptions}</div>
         </div>
         ` : ''}
-        <div class="read-later-select-footer">
-          <button type="button" class="btn-cancel" id="rlRegroupCancel">${t('cancel')}</button>
-        </div>
       </div>
     `
     overlay.addEventListener('click', (e) => { if (e.target === overlay) this.closeRegroupOverlay() })
     overlay.querySelector('#rlRegroupClose')!.addEventListener('click', () => this.closeRegroupOverlay())
-    overlay.querySelector('#rlRegroupCancel')!.addEventListener('click', () => this.closeRegroupOverlay())
     overlay.querySelector('#rlRegroupToNew')!.addEventListener('click', () => {
       const input = overlay.querySelector<HTMLInputElement>('#rlRegroupNewName')
       const name = (input?.value ?? '').trim() || undefined
@@ -820,7 +821,10 @@ export class ReadLaterWidget {
   private async openUrls(urls: string[]): Promise<number[]> {
     const safe = await filterOpenableUrls(urls)
     const filteredFileUrl = urls.some(u => /^file:\/\//i.test(u) && !safe.includes(u))
-    if (filteredFileUrl) this.options.onToast?.(t('readLaterFileAccessRequired'))
+    if (filteredFileUrl) {
+      this.options.onToast?.(t('readLaterFileAccessRequired'))
+      this.showFileAccessHelp()
+    }
     if (typeof chrome !== 'undefined' && chrome.tabs) {
       const tabs = await retryTabOperation(() => Promise.all(safe.map(url => chrome.tabs.create({ url, active: false }))))
       return tabs.map(tab => tab.id).filter((id): id is number => id != null)
@@ -1243,12 +1247,14 @@ export class ReadLaterWidget {
 
   private async share(items: { url: string; title: string }[], name?: string): Promise<void> {
     if (items.length === 0) return
-    const code = encodeReadLaterShare({ name, items })
-    if (await this.copyToClipboard(code)) {
-      this.options.onToast?.(t('readLaterShareCopied'))
-      return
-    }
-    this.showShareCodeOverlay(code)
+    const readable = formatReadableShare(items)
+    // Copy first, then open the modal so both formats stay visible and the
+    // hidden clipboard textarea cannot steal focus from the dialog.
+    const copied = await this.copyToClipboard(readable)
+    // Always show both formats so the LRL1 code stays discoverable and the
+    // plain list can be copied verbatim into Notes.
+    this.showShareOverlay(readable, encodeReadLaterShare({ name, items }))
+    if (copied) this.options.onToast?.(t('readLaterShareListCopied'))
   }
 
   private shareSelected(groupId: string): void {
@@ -1263,7 +1269,7 @@ export class ReadLaterWidget {
     this.exitSelectMode()
   }
 
-  private showShareCodeOverlay(code: string): void {
+  private showShareOverlay(readable: string, code: string): void {
     this.closeShareOverlay()
     const overlay = document.createElement('div')
     overlay.className = 'read-later-select-overlay'
@@ -1274,27 +1280,37 @@ export class ReadLaterWidget {
           <button type="button" class="read-later-select-close" id="rlShareClose" aria-label="${escAttr(t('close'))}"><i class="ri-close-line" aria-hidden="true"></i></button>
         </div>
         <p class="read-later-addall-msg">${t('readLaterShareHint')}</p>
-        <div class="read-later-select-group-name">
+        <div class="read-later-select-group-name read-later-share-fields">
+          <label class="read-later-select-label" for="rlShareReadable">${t('readLaterShareListLabel')}</label>
+          <textarea class="form-input read-later-import-code" id="rlShareReadable" readonly spellcheck="false"></textarea>
+          <label class="read-later-select-label read-later-share-code-label" for="rlShareCode">${t('readLaterShareCodeLabel')}</label>
           <textarea class="form-input read-later-import-code" id="rlShareCode" readonly spellcheck="false"></textarea>
         </div>
         <div class="read-later-select-footer">
-          <button type="button" class="btn-primary" id="rlShareDone">${t('ok')}</button>
+          <button type="button" class="btn-cancel" id="rlShareCopyList">${t('readLaterShareReadable')}</button>
+          <button type="button" class="btn-cancel" id="rlShareCopyCode">${t('readLaterShareCode')}</button>
         </div>
       </div>
     `
+    overlay.querySelector<HTMLTextAreaElement>('#rlShareReadable')!.value = readable
     overlay.querySelector<HTMLTextAreaElement>('#rlShareCode')!.value = code
     overlay.addEventListener('click', (e) => { if (e.target === overlay) this.closeShareOverlay() })
     overlay.querySelector('#rlShareClose')!.addEventListener('click', () => this.closeShareOverlay())
-    overlay.querySelector('#rlShareDone')!.addEventListener('click', () => this.closeShareOverlay())
+    overlay.querySelector('#rlShareCopyList')!.addEventListener('click', async () => {
+      if (await this.copyToClipboard(readable)) this.options.onToast?.(t('readLaterShareListCopied'))
+    })
+    overlay.querySelector('#rlShareCopyCode')!.addEventListener('click', async () => {
+      if (await this.copyToClipboard(code)) this.options.onToast?.(t('readLaterShareCopied'))
+    })
     document.body.appendChild(overlay)
     this.shareOverlay = overlay
     this.shareScope = new DialogFocusScope(
       this.shareOverlay.querySelector<HTMLElement>('[role="dialog"]')!,
       () => this.closeShareOverlay(),
-      () => this.shareOverlay?.querySelector<HTMLElement>('#rlShareCode') ?? null,
+      () => this.shareOverlay?.querySelector<HTMLElement>('#rlShareReadable') ?? null,
     )
     this.shareScope.activate()
-    requestAnimationFrame(() => this.shareOverlay?.querySelector<HTMLTextAreaElement>('#rlShareCode')?.select())
+    requestAnimationFrame(() => this.shareOverlay?.querySelector<HTMLTextAreaElement>('#rlShareReadable')?.select())
   }
 
   private closeShareOverlay(): void {
@@ -1302,6 +1318,48 @@ export class ReadLaterWidget {
     this.shareScope = null
     this.shareOverlay?.remove()
     this.shareOverlay = null
+  }
+
+  /** Explain exactly where to enable file access and offer a direct link. */
+  private showFileAccessHelp(): void {
+    this.closeFileAccessOverlay()
+    const overlay = document.createElement('div')
+    overlay.className = 'read-later-select-overlay'
+    overlay.innerHTML = `
+      <div class="read-later-select-modal" role="dialog" aria-modal="true" aria-labelledby="rlFileAccessTitle">
+        <div class="read-later-select-head">
+          <span id="rlFileAccessTitle">${t('readLaterFileAccessRequired')}</span>
+          <button type="button" class="read-later-select-close" id="rlFileAccessClose" aria-label="${escAttr(t('close'))}"><i class="ri-close-line" aria-hidden="true"></i></button>
+        </div>
+        <p class="read-later-addall-msg">${t('readLaterFileAccessHint')}</p>
+        <div class="read-later-file-access-url">${escHtml(extensionDetailsUrl())}</div>
+        <div class="read-later-select-footer">
+          <button type="button" class="btn-cancel" id="rlFileAccessCancel">${t('cancel')}</button>
+          <button type="button" class="btn-primary" id="rlFileAccessOpen">${t('readLaterFileAccessHelp')}</button>
+        </div>
+      </div>
+    `
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) this.closeFileAccessOverlay() })
+    overlay.querySelector('#rlFileAccessClose')!.addEventListener('click', () => this.closeFileAccessOverlay())
+    overlay.querySelector('#rlFileAccessCancel')!.addEventListener('click', () => this.closeFileAccessOverlay())
+    overlay.querySelector('#rlFileAccessOpen')!.addEventListener('click', () => {
+      void openExtensionDetails().then((ok) => { if (ok) this.closeFileAccessOverlay() })
+    })
+    document.body.appendChild(overlay)
+    this.fileAccessOverlay = overlay
+    this.fileAccessScope = new DialogFocusScope(
+      overlay.querySelector<HTMLElement>('[role="dialog"]')!,
+      () => this.closeFileAccessOverlay(),
+      () => this.fileAccessOverlay?.querySelector<HTMLElement>('#rlFileAccessOpen') ?? null,
+    )
+    this.fileAccessScope.activate()
+  }
+
+  private closeFileAccessOverlay(): void {
+    this.fileAccessScope?.deactivate()
+    this.fileAccessScope = null
+    this.fileAccessOverlay?.remove()
+    this.fileAccessOverlay = null
   }
 
   private openImportOverlay(): void {

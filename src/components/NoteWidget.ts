@@ -45,7 +45,7 @@ export class NoteWidget {
     el.className = 'widget-note'
     el.innerHTML = `
       <div class="widget-header">
-        <span class="widget-title">// ${escHtml(t('noteTitle'))}</span>
+        <h2 class="widget-title">${escHtml(t('noteTitle'))}</h2>
         <button class="widget-action" id="clearDoneBtn">${escHtml(t('clearDone'))}</button>
       </div>
       <div class="note-items" id="noteItemsContainer"></div>

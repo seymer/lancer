@@ -1,6 +1,9 @@
 /* ── Theme tokens ── */
 :root {
-  --font-display: 'Syne', sans-serif;
+  color-scheme: light;
+  --font-display: 'Syne', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --bg: #fff;
   --bg2: #f3f3f5;
   --bg3: #eaeaec;
@@ -22,6 +25,7 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg: #1c1c1e;
   --bg2: #2c2c2e;
   --bg3: #3a3a3c;
@@ -69,7 +73,7 @@ body {
   flex-direction: column;
   background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--font-body);
   font-size: 13px;
   overflow: hidden;
 }
@@ -174,9 +178,9 @@ body {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 8px 9px;
-  margin-bottom: 5px;
+  gap: 8px;
+  padding: 5px 9px;
+  margin-bottom: 4px;
   border-radius: 8px;
   border: .5px solid var(--border);
   background: var(--bg);
@@ -211,8 +215,8 @@ body {
 }
 
 .popup-action-icon {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   border-radius: 6px;
   flex-shrink: 0;
   display: flex;
@@ -249,12 +253,12 @@ body {
 }
 
 .popup-action--sm {
-  padding: 7px 9px;
+  padding: 6px 9px;
 }
 
 .popup-action--sm .popup-action-icon {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   font-size: 12px;
 }
 
@@ -281,7 +285,7 @@ body {
 /* ── Side-by-side row ── */
 .popup-row {
   display: flex;
-  gap: 5px;
+  gap: 9px;
   margin-bottom: 5px;
 }
 
@@ -367,6 +371,66 @@ body {
   }
 }
 
+/* ── Duplicate tabs preview ── */
+/* Reuses the select-row visual language so both list views feel the same. */
+.popup-dupes-list {
+  max-height: 300px;
+}
+
+.popup-dupes-group {
+  padding: 7px 8px 3px;
+  font-size: 10px;
+  color: var(--text3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.popup-dupes-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  min-height: 30px;
+}
+
+.popup-dupes-row i {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
+.popup-dupes-row.is-keep {
+  color: var(--green);
+  background: var(--bg2);
+}
+
+.popup-dupes-row.is-close {
+  color: var(--text2);
+}
+
+.popup-dupes-label {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg2);
+}
+
+.popup-dupes-row.is-keep .popup-dupes-label {
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+}
+
+.popup-dupes-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ═══════════════════════════════════════════════
    SELECT TABS VIEW
    ═══════════════════════════════════════════════ */
@@ -393,7 +457,7 @@ body {
   height: 26px;
   border-radius: 6px;
   color: var(--text2);
-  transition: all .12s;
+  transition: background-color .12s ease, color .12s ease;
 }
 
 .popup-select-back:hover {
@@ -423,24 +487,9 @@ body {
   white-space: nowrap;
 }
 
-.popup-group-toggle-wrap {
-  border-bottom: .5px solid var(--border);
-}
-
-.popup-group-toggle {
-  width: 100%;
-  padding: 7px 12px;
-  text-align: left;
-  font-size: 11px;
-  color: var(--accent);
-}
-
-.popup-group-toggle:hover {
-  background: var(--bg2);
-}
-
 .popup-select-group-name {
-  padding: 4px 12px 8px;
+  padding: 7px 12px;
+  border-bottom: .5px solid var(--border);
 }
 
 .popup-group-label {
@@ -448,6 +497,10 @@ body {
   font-size: 10px;
   color: var(--text3);
   margin-bottom: 4px;
+}
+
+.popup-select-newgroup {
+  margin-top: 7px;
 }
 
 .popup-select-toolbar {
@@ -466,17 +519,12 @@ body {
   background: var(--bg2);
   border: .5px solid var(--border);
   color: var(--text3);
-  transition: all .12s;
+  transition: background-color .12s ease, border-color .12s ease, color .12s ease;
 }
 
 .popup-select-tool:hover {
   border-color: var(--border-h);
   color: var(--text2);
-}
-
-.popup-select-group-name {
-  padding: 8px 12px;
-  border-bottom: .5px solid var(--border);
 }
 
 .popup-select-dedupe {
@@ -520,7 +568,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  max-height: 300px;
+  max-height: 240px;
 }
 
 .popup-select-list::-webkit-scrollbar {
@@ -549,7 +597,11 @@ body {
   user-select: none;
 }
 
-.popup-select-row:hover,
+.popup-select-row:hover {
+  background: var(--bg2);
+}
+
+/* The outline is a focus cue, not a hover effect. */
 .popup-select-row:focus-within {
   background: var(--bg2);
   outline: 2px solid var(--accent);
@@ -590,7 +642,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all .12s;
+  transition: background-color .12s ease, border-color .12s ease, color .12s ease;
   font-size: 9px;
   color: transparent;
   pointer-events: none;
@@ -673,16 +725,25 @@ body {
 }
 
 /* ── Touch targets ── */
+/* Compact visuals; expanded ::after hit areas keep the reachable size ~44px. */
 .popup-action,
 .popup-action--sm,
 .popup-select-row,
 .popup-select-footer .popup-action {
-  min-height: 44px;
+  min-height: 36px;
+  position: relative;
 }
 
-.popup-group-toggle,
+/* 8px gap between the paired buttons leaves room for a 4px expansion on each
+   side without the two hit areas overlapping and stealing each other's clicks. */
+.popup-action::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
 .popup-select-dedupe {
-  min-height: 44px;
+  min-height: 36px;
 }
 
 .popup-select-back,

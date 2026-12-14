@@ -57,6 +57,15 @@ export function encodeReadLaterShare(payload: ReadLaterSharePayload): string {
 }
 
 /**
+ * Human-readable sharing format: one "title — URL" line per link. This is
+ * meant to be pasted straight into a chat or document, unlike the LRL1 code
+ * which only Lancer can import.
+ */
+export function formatReadableShare(items: { url: string; title: string }[]): string {
+  return items.map(item => `${item.title || item.url} — ${item.url}`).join('\n')
+}
+
+/**
  * Decode and validate a share code. Invalid entries are dropped rather than
  * rejecting the whole code, so a partly broken code still imports its good
  * links. Returns null when there is nothing usable.

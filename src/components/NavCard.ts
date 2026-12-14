@@ -151,6 +151,7 @@ export function createNavCard(
   moreBtn.className = 'card-more-btn'
   moreBtn.innerHTML = '<i class="ri-more-fill" aria-hidden="true"></i>'
   moreBtn.title = t('editNav')
+  moreBtn.setAttribute('aria-label', `${t('editNav')}: ${item.name}`)
   moreBtn.addEventListener('click', (e) => {
     e.stopPropagation()
     e.preventDefault()

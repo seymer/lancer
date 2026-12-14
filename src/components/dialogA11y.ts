@@ -87,8 +87,32 @@ export function handleDialogKeydown(e: KeyboardEvent, dialog: HTMLElement, onEsc
   }
 }
 
+/**
+ * Mark everything outside the topmost modal dialog as inert, so the virtual
+ * cursor / tab order cannot wander into the page behind it. Dialogs are
+ * appended to <body>, so their sibling roots are safe to toggle. Announcement
+ * regions stay live.
+ */
+export function syncBackgroundInert(): void {
+  const topmost = getTopmostDialog()
+  for (const child of Array.from(document.body.children)) {
+    if (!(child instanceof HTMLElement)) continue
+    // Stylesheets and scripts are not interactive content.
+    if (child.tagName === 'SCRIPT' || child.tagName === 'LINK' || child.tagName === 'STYLE') continue
+    // Live regions (toasts, search status) must stay announced.
+    if (child.getAttribute('role') === 'status' || child.hasAttribute('aria-live')) continue
+    if (topmost && child.contains(topmost)) {
+      child.removeAttribute('inert')
+      continue
+    }
+    if (topmost) child.setAttribute('inert', '')
+    else child.removeAttribute('inert')
+  }
+}
+
 /** Focus a dialog's preferred element (or its first focusable element). */
 export function focusDialog(dialog: HTMLElement, preferred?: HTMLElement | null): void {
+  syncBackgroundInert()
   requestAnimationFrame(() => {
     if (!isVisible(dialog)) return
     const target = preferred && dialog.contains(preferred) && isVisible(preferred)
@@ -100,9 +124,15 @@ export function focusDialog(dialog: HTMLElement, preferred?: HTMLElement | null)
 
 /** Restore focus to the element that opened a dialog, if it is still usable. */
 export function restoreFocus(previouslyFocused: HTMLElement | null): void {
-  if (previouslyFocused && previouslyFocused.isConnected && isVisible(previouslyFocused)) {
-    previouslyFocused.focus()
-  }
+  // Closing code hides/removes the dialog after calling this, so wait for the
+  // current task to finish mutating the DOM, then un-inert the page before
+  // moving focus back into it. Focusing an inert ancestor is a no-op.
+  queueMicrotask(() => {
+    syncBackgroundInert()
+    if (previouslyFocused && previouslyFocused.isConnected && isVisible(previouslyFocused)) {
+      previouslyFocused.focus()
+    }
+  })
 }
 
 /**

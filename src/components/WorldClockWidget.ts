@@ -43,13 +43,13 @@ export class WorldClockWidget {
         const header = document.createElement('div')
         header.className = 'widget-header'
         header.innerHTML = `
-          <span class="widget-title">// ${t('worldClockTitle')}</span>
+          <h2 class="widget-title">${t('worldClockTitle')}</h2>
           <div class="widget-header-actions">
-            <button type="button" class="widget-action" id="wcViewModeBtn" title="${t('worldClockViewMode')}">
+            <button type="button" class="widget-action" id="wcViewModeBtn" title="${t('worldClockViewMode')}" aria-label="${t('worldClockViewMode')}">
               <i class="ri-${this.viewMode === 'grid' ? 'list-check' : 'layout-grid-line'}"></i>
             </button>
-            ${this.options.onManage ? `<button type="button" class="widget-action" id="wcManageBtn" title="${t('worldClockManage')}"><i class="ri-settings-3-line"></i></button>` : ''}
-            ${this.options.onAdd ? `<button type="button" class="widget-action" id="wcAddBtn" title="${t('worldClockAdd')}"><i class="ri-add-line"></i></button>` : ''}
+            ${this.options.onManage ? `<button type="button" class="widget-action" id="wcManageBtn" title="${t('worldClockManage')}" aria-label="${t('worldClockManage')}"><i class="ri-settings-3-line" aria-hidden="true"></i></button>` : ''}
+            ${this.options.onAdd ? `<button type="button" class="widget-action" id="wcAddBtn" title="${t('worldClockAdd')}" aria-label="${t('worldClockAdd')}"><i class="ri-add-line" aria-hidden="true"></i></button>` : ''}
           </div>
         `
         el.appendChild(header)

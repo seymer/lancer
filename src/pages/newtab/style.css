@@ -1,5 +1,8 @@
 /* ── Variables ── */
 :root {
+  /* Let UA-drawn controls (select popups, validation bubbles, scrollbars)
+     follow the app theme instead of the OS preference. */
+  color-scheme: dark;
   --bg: #0d0f12;
   --bg2: #13161b;
   --bg3: #1a1e25;
@@ -51,12 +54,26 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 14px;
+  /* Elevation tokens. Light mode needs much softer, tinted shadows — the same
+     rgba(0,0,0,.6) that reads as depth on #0d0f12 looks like a dirty halo. */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .28);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, .35);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, .45);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, .6);
   --duration-fast: .15s;
   --duration-normal: .2s;
   --duration-slow: .25s;
-  --font-mono: 'JetBrains Mono', monospace;
-  --font-display: 'Syne', sans-serif;
-  --font-body: 'Noto Sans SC', sans-serif;
+  /* Fonts are self-hosted or absent: keep the intended families first, then
+     real fallbacks so the page never collapses to a generic default stack. */
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --font-display: 'Syne', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Micro-label scale. 9px tracked uppercase is below a comfortable reading
+     size, especially for CJK, so the floor is 10px / 11px. */
+  --text-micro: .625rem;
+  --text-caption: .6875rem;
+  --label-tracking: .1em;
+  --label-tracking-wide: .12em;
   --card-bg: var(--bg2);
   --card-bg-hover: var(--bg3);
   --topbar-bg: color-mix(in srgb, var(--bg) 88%, transparent);
@@ -70,6 +87,11 @@
 
 /* Light theme overrides */
 :root[data-theme="light"] {
+  color-scheme: light;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, .06);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, .10);
+  --shadow-lg: 0 16px 40px rgba(15, 23, 42, .14);
+  --shadow-modal: 0 24px 64px rgba(15, 23, 42, .18);
   --bg: #f4f5f7;
   --bg2: #ffffff;
   --bg3: #f0f1f3;
@@ -107,6 +129,31 @@
   --card-bg-hover: var(--bg3);
 }
 
+/* CJK has no case, so uppercase + wide tracking only adds noise and weakens
+   stroke detail. Keep the same labels readable in zh/ja. */
+:root:is(:lang(zh), :lang(ja)) :is(
+  .cal-upcoming-head,
+  .section-title,
+  .clock-greeting,
+  .clock-meta-label,
+  .world-clock-label,
+  .bookmark-pick-label,
+  .daily-wisdom-history-label,
+  .widget-title,
+  .read-later-section-title,
+  .read-later-select-label,
+  .read-later-ungrouped-head,
+  .form-group label,
+  .form-label,
+  .favicon-source-row .form-label-inline,
+  .quotes-today-label,
+  .settings-section-title,
+  .wc-manage-heading
+) {
+  text-transform: none;
+  letter-spacing: .02em;
+}
+
 /* ── Reset ── */
 *,
 *::before,
@@ -130,9 +177,9 @@ input {
 /* ── Skip link for keyboard navigation ── */
 .skip-link {
   position: absolute;
-  top: -100px;
+  top: 8px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -300%);
   background: var(--accent);
   color: var(--text-on-accent);
   padding: 12px 24px;
@@ -141,13 +188,27 @@ input {
   font-weight: 500;
   text-decoration: none;
   z-index: var(--z-skip);
-  transition: top 0.2s ease;
+  transition: transform .2s ease;
 }
 
 .skip-link:focus {
-  top: 8px;
+  transform: translate(-50%, 0);
   outline: 2px solid var(--text);
   outline-offset: 2px;
+}
+
+/* Visually hidden but available to assistive technology. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ── Focus visible ── */
@@ -172,10 +233,12 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-body);
-  font-weight: 300;
+  /* 300 is synthesized (or invisible) on fallback faces at 12–14px; 400 keeps
+     small UI text legible while --font-mono still carries the thin clock face. */
+  font-weight: 400;
   min-height: 100vh;
   overflow-x: hidden;
-  transition: background .25s, color .25s;
+  transition: background-color .25s ease, color .25s ease, opacity .15s ease;
   outline: none;
 }
 
@@ -433,7 +496,7 @@ body {
   background: var(--bg2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-md);
   padding: 6px;
   z-index: var(--z-dropdown);
 }
@@ -533,7 +596,7 @@ body {
   border-radius: var(--radius-lg);
   padding: 16px;
   width: 260px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, .3);
+  box-shadow: var(--shadow-md);
   opacity: 0;
   pointer-events: none;
   transform: translateY(-4px);
@@ -850,10 +913,11 @@ body {
 }
 .cal-upcoming-head {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--text-micro);
+  line-height: 1.35;
   color: var(--text3);
   text-transform: uppercase;
-  letter-spacing: .1em;
+  letter-spacing: var(--label-tracking);
   margin-bottom: 6px;
 }
 .cal-upcoming-list {
@@ -900,6 +964,7 @@ body {
 }
 
 .topbar-btn {
+  position: relative;
   width: 32px;
   height: 32px;
   border: 1px solid var(--border);
@@ -1196,7 +1261,7 @@ body.quick-links-hidden .main {
   background: var(--card-bg);
   border: 1px solid var(--border);
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .15);
+  box-shadow: var(--shadow-md);
   z-index: var(--z-dropdown);
 }
 
@@ -1254,7 +1319,7 @@ body.quick-links-hidden .main {
   background: var(--bg2);
   border: 1px solid var(--border);
   border-radius: 20px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-sm);
   z-index: var(--z-floating);
 }
 
@@ -1387,15 +1452,16 @@ body.quick-links-hidden .main {
 @media (max-width: 900px) {
   .main {
     grid-template-columns: 1fr;
-  }
-
-  .sidebar {
-    order: -1;
-  }
-
-  .main {
     padding-left: 16px;
     padding-right: 16px;
+  }
+
+  /* Navigation is the primary job; widgets follow it instead of pushing the
+     groups several screens down. Below the nav they reflow into a grid. */
+  .sidebar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    align-items: start;
   }
 }
 
@@ -1434,10 +1500,11 @@ body.quick-links-hidden .main {
 
 .section-title {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-caption);
+  line-height: 1.35;
   color: var(--text3);
   text-transform: uppercase;
-  letter-spacing: .12em;
+  letter-spacing: var(--label-tracking-wide);
   white-space: nowrap;
 }
 
@@ -1529,6 +1596,7 @@ body.quick-links-hidden .main {
 .group-name {
   font-size: 13px;
   font-weight: 500;
+  line-height: 1.3;
   color: var(--text2);
   min-width: 0;
   overflow: hidden;
@@ -1777,7 +1845,7 @@ body.quick-links-hidden .main {
 /* 拖拽反馈: 仅在真正开始拖拽 (html.is-dragging) 时展示选中悬浮效果，避免点击卡片时误触抓取/放大视觉反馈 */
 html.is-dragging .sortable-chosen {
   transform: scale(1.02);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-md);
   z-index: 10;
 }
 
@@ -1785,7 +1853,7 @@ html.is-dragging .sortable-chosen {
   opacity: 1;
   cursor: grabbing !important;
   transform: rotate(2deg);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-lg);
 }
 
 /* Drop zone indicator for groups */
@@ -1934,10 +2002,9 @@ html.is-dragging * {
 
 .card-domain {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-micro);
   color: var(--text3);
   margin-top: 4px;
-  opacity: 0.7;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
@@ -2011,7 +2078,7 @@ html.is-dragging * {
   background: var(--bg2);
   border: 1px solid var(--border);
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+  box-shadow: var(--shadow-md);
   opacity: 0;
   transform: scale(.96) translateY(-4px);
   transition: opacity .12s, transform .12s;
@@ -2082,7 +2149,7 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .sidebar-sortable-drag {
   opacity: .9;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, .35);
+  box-shadow: var(--shadow-md);
   border-radius: 12px;
   cursor: grabbing !important;
 }
@@ -2097,10 +2164,11 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .clock-greeting {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-caption);
+  line-height: 1.35;
   color: var(--text3);
   text-transform: uppercase;
-  letter-spacing: .12em;
+  letter-spacing: var(--label-tracking-wide);
   margin-bottom: 8px;
 }
 
@@ -2111,6 +2179,7 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text);
   letter-spacing: -.02em;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
   margin-bottom: 4px;
 }
 
@@ -2153,10 +2222,11 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .clock-meta-label {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--text-micro);
+  line-height: 1.35;
   color: var(--text3);
   text-transform: uppercase;
-  letter-spacing: .1em;
+  letter-spacing: var(--label-tracking);
 }
 
 .clock-meta-value {
@@ -2181,9 +2251,13 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .clock-progress-bar-fill {
   height: 100%;
+  width: 100%;
   background: var(--accent);
   border-radius: 2px;
-  transition: width .3s ease;
+  transform-origin: left center;
+  transform: scaleX(0);
+  /* Compositor-only: the old width animation forced layout every tick. */
+  transition: transform .3s ease;
 }
 
 .clock-progress-wrap .clock-meta-value {
@@ -2280,10 +2354,11 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .world-clock-label {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-caption);
+  line-height: 1.35;
   color: var(--text3);
   text-transform: uppercase;
-  letter-spacing: .1em;
+  letter-spacing: var(--label-tracking);
   flex: 1;
   min-width: 0;
   white-space: nowrap;
@@ -2292,17 +2367,17 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .world-clock-offset {
-  font-size: 9px;
+  font-size: var(--text-micro);
+  line-height: 1.35;
   color: var(--text3);
   font-family: var(--font-mono);
-  opacity: 0.8;
   display: none;
   white-space: nowrap;
 }
 
 .world-clocks-list .world-clock-offset {
   display: inline-block;
-  font-size: 9px;
+  font-size: var(--text-micro);
   padding: 2px 6px;
   background: var(--bg4);
   border-radius: 4px;
@@ -2471,10 +2546,11 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .bookmark-pick-label {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--text-micro);
+  line-height: 1.35;
   color: var(--text3);
   text-transform: uppercase;
-  letter-spacing: .1em;
+  letter-spacing: var(--label-tracking);
   display: block;
   margin-bottom: 4px;
 }
@@ -2562,10 +2638,11 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .daily-wisdom-history-label {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--text-micro);
+  line-height: 1.35;
   color: var(--text3);
   text-transform: uppercase;
-  letter-spacing: .1em;
+  letter-spacing: var(--label-tracking);
   display: block;
   margin-bottom: 6px;
 }
@@ -2595,10 +2672,12 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .widget-title {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--text-micro);
+  line-height: 1.35;
+  font-weight: 500;
   color: var(--text3);
   text-transform: uppercase;
-  letter-spacing: .12em;
+  letter-spacing: var(--label-tracking-wide);
 }
 
 .widget-action {
@@ -2830,7 +2909,7 @@ html.is-dragging .sidebar-sortable-chosen {
   max-height: 320px;
   overflow-y: auto;
   /* Reserve room for the expanded ::after hit areas on the trailing actions. */
-  padding-inline-end: 13px;
+  padding-inline-end: 8px;
   scrollbar-width: thin;
 }
 
@@ -2852,10 +2931,11 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .read-later-section-title {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--text-micro);
+  line-height: 1.35;
   color: var(--text3);
   text-transform: uppercase;
-  letter-spacing: .1em;
+  letter-spacing: var(--label-tracking);
   display: block;
   margin-bottom: 6px;
 }
@@ -2911,8 +2991,9 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .read-later-link {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: 100%;
   font-size: 12px;
   color: var(--text2);
   text-decoration: none;
@@ -3083,7 +3164,7 @@ html.is-dragging .sidebar-sortable-chosen {
   background: var(--bg2);
   border: 1px solid var(--border-h);
   border-radius: 8px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, .28);
+  box-shadow: var(--shadow-md);
 }
 
 .read-later-group-menu button {
@@ -3231,14 +3312,14 @@ html.is-dragging .sidebar-sortable-chosen {
   max-height: 80vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, .4);
+  box-shadow: var(--shadow-lg);
 }
 
 .read-later-select-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--border);
   font-size: 13px;
   font-weight: 500;
@@ -3258,7 +3339,7 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .read-later-select-group-name {
-  padding: 10px 16px;
+  padding: 8px 14px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -3266,10 +3347,11 @@ html.is-dragging .sidebar-sortable-chosen {
   display: block;
   margin-bottom: 6px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-caption);
+  line-height: 1.35;
   color: var(--text3);
   text-transform: uppercase;
-  letter-spacing: .1em;
+  letter-spacing: var(--label-tracking);
 }
 
 .read-later-select-input {
@@ -3277,9 +3359,9 @@ html.is-dragging .sidebar-sortable-chosen {
   background: var(--bg3);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 8px 12px;
+  padding: 6px 10px;
   color: var(--text);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .read-later-select-input:focus {
@@ -3411,6 +3493,27 @@ html.is-dragging .sidebar-sortable-chosen {
   font-size: 10px;
 }
 
+.read-later-share-code-label {
+  margin-top: 10px;
+}
+
+.read-later-share-fields .read-later-import-code {
+  min-height: 70px;
+  resize: vertical;
+}
+
+.read-later-file-access-url {
+  margin: 0 14px 6px;
+  padding: 8px 10px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text2);
+  word-break: break-all;
+}
+
 .read-later-import-modal {
   overflow-y: auto;
 }
@@ -3437,7 +3540,8 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .read-later-addall-modal .read-later-addall-msg,
-.read-later-import-modal .read-later-addall-msg {
+.read-later-import-modal .read-later-addall-msg,
+.read-later-select-modal .read-later-addall-msg {
   padding: 12px 16px;
   margin: 0;
   font-size: 13px;
@@ -3473,13 +3577,13 @@ html.is-dragging .sidebar-sortable-chosen {
 .read-later-select-toolbar {
   display: flex;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 4px 12px;
   border-bottom: 1px solid var(--border);
 }
 
 .read-later-select-toolbtn {
   font-size: 11px;
-  padding: 4px 8px;
+  padding: 2px 7px;
   border-radius: 6px;
   background: var(--bg2);
   border: 1px solid var(--border);
@@ -3504,7 +3608,7 @@ html.is-dragging .sidebar-sortable-chosen {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 5px 10px;
   border-radius: 8px;
   cursor: pointer;
   transition: background .15s;
@@ -3523,7 +3627,7 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .read-later-select-footer {
-  padding: 12px 16px;
+  padding: 9px 14px;
   border-top: 1px solid var(--border);
 }
 
@@ -3556,7 +3660,7 @@ html.is-dragging .sidebar-sortable-chosen {
   border-radius: 16px;
   max-width: 90%;
   max-height: 85vh;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
+  box-shadow: var(--shadow-modal);
   animation: modalPop .2s cubic-bezier(.16,1,.3,1) both; /* ease-out-expo */
   display: flex;
   flex-direction: column;
@@ -4005,7 +4109,7 @@ html.is-dragging .sidebar-sortable-chosen {
   max-height: 85vh;
   padding: 24px;
   overflow-y: auto;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
+  box-shadow: var(--shadow-modal);
   animation: modalIn .2s ease;
 }
 
@@ -4036,10 +4140,11 @@ html.is-dragging .sidebar-sortable-chosen {
   display: block;
   margin-bottom: 6px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-caption);
+  line-height: 1.35;
   color: var(--text3);
   text-transform: uppercase;
-  letter-spacing: .1em;
+  letter-spacing: var(--label-tracking);
 }
 
 .form-input {
@@ -4181,10 +4286,10 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .favicon-source-row .form-label-inline {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-caption);
   color: var(--text3);
   text-transform: uppercase;
-  letter-spacing: .1em;
+  letter-spacing: var(--label-tracking);
   display: block;
   margin-bottom: 2px;
 }
@@ -4409,7 +4514,7 @@ html.is-dragging .sidebar-sortable-chosen {
   background: var(--bg2);
   border: 1px solid var(--border-h);
   border-radius: 14px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
+  box-shadow: var(--shadow-modal);
   animation: modalIn .2s ease;
   overflow: hidden;
 }
@@ -4432,7 +4537,7 @@ html.is-dragging .sidebar-sortable-chosen {
   border: 1px solid var(--border-h);
   border-radius: 14px;
   padding: 0;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
+  box-shadow: var(--shadow-modal);
   animation: modalIn .2s ease;
   display: flex;
   flex-direction: column;
@@ -4750,10 +4855,11 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .settings-section-title {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-caption);
+  line-height: 1.35;
   color: var(--text3);
   text-transform: uppercase;
-  letter-spacing: .1em;
+  letter-spacing: var(--label-tracking);
   margin-bottom: 12px;
 }
 
@@ -5055,9 +5161,9 @@ html.is-dragging .sidebar-sortable-chosen {
   inset: -13px;
 }
 
-/* Match .note-del: a 16px visual still gets a 44px hit area. */
+/* The list reserves 8px on the right; keep the delete hit area inside it. */
 .read-later-item-del::after {
-  inset: -14px;
+  inset: -13px -8px -13px -13px;
 }
 
 /* Hover-only affordances must stay visible for keyboard and touch users. */
@@ -5067,6 +5173,13 @@ html.is-dragging .sidebar-sortable-chosen {
 .world-clock-delete:focus-visible,
 .note-del:focus-visible,
 .group-drag-handle:focus-visible {
+  opacity: 1;
+}
+
+/* Reveal hover-only affordances when a child receives keyboard focus. */
+.nav-card:focus-within .card-more-btn,
+.group-header:focus-within .group-add-btn,
+.group-header:focus-within .group-menu-btn {
   opacity: 1;
 }
 
@@ -5090,6 +5203,45 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text3);
   font-size: 13px;
   line-height: 2;
+}
+
+/* First-run / user-cleared dashboard state. */
+.groups-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 56px 24px;
+  background: var(--bg2);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.empty-state-icon {
+  font-size: 28px;
+  line-height: 1;
+  color: var(--text3);
+  margin-bottom: 4px;
+}
+
+.empty-state-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text2);
+  line-height: 1.4;
+}
+
+.groups-empty .empty-hint {
+  max-width: 36ch;
+  line-height: 1.6;
+}
+
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .empty-state-compact {
@@ -5171,7 +5323,7 @@ html.is-dragging .sidebar-sortable-chosen {
   background: var(--bg2);
   border: 1px solid var(--border-h);
   border-radius: var(--radius);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-md);
   z-index: var(--z-banner); /* above topbar/quick links, below settings & modals */
   opacity: 0;
   transition: transform 0.3s cubic-bezier(.16,1,.3,1), opacity 0.3s;
@@ -5286,7 +5438,7 @@ html.is-dragging .sidebar-sortable-chosen {
   padding: 9px 18px;
   font-size: 12px;
   color: var(--text2);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
+  box-shadow: var(--shadow-md);
   opacity: 0;
   transition: background-color .25s ease-out, border-color .25s ease-out, color .25s ease-out, fill .25s ease-out, opacity .25s ease-out, transform .25s ease-out, box-shadow .25s ease-out;
   pointer-events: none;
@@ -5376,7 +5528,7 @@ html.is-dragging .sidebar-sortable-chosen {
   border: 1px solid var(--border-h);
   border-radius: 14px;
   padding: 0;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
+  box-shadow: var(--shadow-modal);
   animation: modalIn .2s ease;
   display: flex;
   flex-direction: column;
@@ -5768,7 +5920,7 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .countdown-item.is-edit-mode {
-  animation: cd-wiggle .4s ease-in-out infinite;
+  animation: cd-wiggle .4s ease-in-out;
   cursor: default;
 }
 
@@ -5790,7 +5942,7 @@ html.is-dragging .sidebar-sortable-chosen {
   justify-content: center;
   z-index: 1;
   padding: 0;
-  box-shadow: 0 1px 3px rgba(0,0,0,.3);
+  box-shadow: var(--shadow-sm);
   transition: transform .1s;
 }
 
@@ -5849,12 +6001,16 @@ html.is-dragging .sidebar-sortable-chosen {
   box-shadow: none;
 }
 
+/* Past items are de-emphasized with ink and surface, not row-wide opacity:
+   opacity:.5 dropped date text to 2.07:1 in the light theme. */
+/* Past items keep full contrast but read as "done": a dashed border instead
+   of the old opacity:.5 row dimming (which dropped text to ~2:1). */
 .countdown-item.is-past {
-  opacity: 0.5;
+  border-style: dashed;
 }
 
 .countdown-item.is-past:hover {
-  opacity: 0.7;
+  background: var(--bg3);
 }
 
 .countdown-content {
@@ -5911,7 +6067,7 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .countdown-repeat {
   font-size: 11px;
-  opacity: 0.7;
+  color: var(--text3);
   margin-left: 3px;
 }
 
@@ -6009,4 +6165,3 @@ html.is-dragging .sidebar-sortable-chosen {
 
 /* Locale swap fade */
 html.locale-swapping body { opacity: 0; transition: opacity .15s ease; }
-html:not(.locale-swapping) body { transition: opacity .15s ease; }

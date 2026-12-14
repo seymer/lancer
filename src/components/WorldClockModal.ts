@@ -86,14 +86,10 @@ export class WorldClockModal {
             </div>
           </form>
         </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-primary" id="wcManageDone">${t('close')}</button>
-        </div>
       </div>
     `
 
     overlay.querySelector('#wcManageClose')!.addEventListener('click', () => this.close())
-    overlay.querySelector('#wcManageDone')!.addEventListener('click', () => this.close())
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay) this.close()
     })
