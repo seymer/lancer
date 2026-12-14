@@ -1,6 +1,6 @@
 import type { OpenLinkIn, ReadLaterData, ReadLaterGroup, ReadLaterItem } from '../types'
 import { genId, getReadLaterData, saveReadLaterData, subscribeReadLaterStorage } from '../store/storage'
-import { t } from '../i18n'
+import { getLocale, t } from '../i18n'
 import { escHtml, escAttr, sanitizeHref, validateUrl } from '../utils/escHtml'
 import { decodeReadLaterShare, encodeReadLaterShare, formatReadableShare } from '../utils/readLaterShare'
 import { closeExtraNewTabs, resolveNewTabKeepId, retryTabOperation } from '../utils/tabCleanup'
@@ -8,6 +8,7 @@ import { filterOpenableUrls, focusExistingTab } from '../utils/openLink'
 import { extensionDetailsUrl, openExtensionDetails } from '../utils/extensionHelp'
 import { saveAsBookmarkFolder, saveAsNavGroup, type TransferItem } from '../utils/readLaterTransfer'
 import { showUndoToast } from '../utils/toast'
+import { formatRelativeTime } from '../utils/time'
 import type { ConfirmOptions } from './ConfirmModal'
 import { DialogFocusScope } from './dialogA11y'
 
@@ -276,7 +277,13 @@ export class ReadLaterWidget {
 
     const total = this.data.ungrouped.length + this.data.groups.reduce((s, g) => s + g.items.length, 0)
     if (total === 0) {
-      list.innerHTML = `<p class="read-later-empty">${t('readLaterEmpty')}</p>`
+      list.innerHTML = `
+        <div class="read-later-empty">
+          <i class="ri-bookmark-line read-later-empty-icon" aria-hidden="true"></i>
+          <p class="read-later-empty-title">${t('readLaterEmpty')}</p>
+          <p class="read-later-empty-hint">${t('readLaterEmptyHint')}</p>
+        </div>
+      `
       return
     }
 
@@ -380,6 +387,9 @@ export class ReadLaterWidget {
       const section = document.createElement('div')
       section.className = 'read-later-section read-later-group'
       const name = group.name || this.formatAddedAt(group.addedAt) || `${t('readLaterUngrouped')} ${gIdx + 1}`
+      // Unnamed groups show a scannable relative label; the exact stamp stays in title.
+      const displayName = group.name || formatRelativeTime(group.addedAt, getLocale())
+      const nameTitle = group.name ? '' : ` title="${escAttr(this.formatAddedAt(group.addedAt))}"`
       const collapsed = this.groupCollapsed.get(group.id) ?? false
       const isSelectMode = this.selectionModeGroupId === group.id
       const canSelectMode = group.items.length > 0
@@ -399,7 +409,7 @@ export class ReadLaterWidget {
         `
       section.innerHTML = `
         <div class="read-later-section-head ${isSelectMode ? 'is-select-mode' : ''}" data-group-id="${escAttr(group.id)}">
-          <button type="button" class="read-later-section-title read-later-group-toggle" aria-expanded="${String(!collapsed || isSelectMode)}" aria-controls="${escAttr(`rl-list-${group.id}`)}" aria-label="${escAttr(t(collapsed ? 'expandGroup' : 'collapseGroup', { name }))}">${collapsed && !isSelectMode ? '▶' : '▼'} ${escHtml(name)}${isSelectMode ? ` <span class="read-later-selected-count">(${this.selectedItemIds.size})</span>` : ''}</button>
+          <button type="button" class="read-later-section-title read-later-group-toggle" aria-expanded="${String(!collapsed || isSelectMode)}" aria-controls="${escAttr(`rl-list-${group.id}`)}" aria-label="${escAttr(t(collapsed ? 'expandGroup' : 'collapseGroup', { name }))}"${nameTitle}>${collapsed && !isSelectMode ? '▶' : '▼'} ${escHtml(displayName)}${isSelectMode ? ` <span class="read-later-selected-count">(${this.selectedItemIds.size})</span>` : ''}</button>
           <span class="read-later-group-actions">${headActions}</span>
         </div>
         <ul id="${escAttr(`rl-list-${group.id}`)}" class="read-later-items ${collapsed && !isSelectMode ? 'is-collapsed' : ''}" data-group-id="${escAttr(group.id)}"></ul>

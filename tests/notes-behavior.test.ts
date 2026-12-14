@@ -197,7 +197,7 @@ describe('note widget behavior', () => {
     expect(notes.map(n => n.id)).toEqual(['base', 'local', 'remote'])
   })
 
-  it('renders legacy > text as a normal checkable note and caps added text at the storage limit', async () => {
+  it('renders legacy > text as a normal checkable note and caps quick-note input at 200', async () => {
     const legacy: NoteItem = { id: 'quote', text: '> Famous quote', done: true, createdAt: 1 }
     store.set(NOTES_KEY, JSON.stringify([legacy]))
     widget = new NoteWidget([legacy])
@@ -211,11 +211,11 @@ describe('note widget behavior', () => {
     await vi.waitFor(() => expect(readJson<NoteItem[]>(NOTES_KEY)[0].done).toBe(false))
 
     const input = document.querySelector<HTMLInputElement>('#noteInputField')!
-    expect(input.maxLength).toBe(2000)
+    expect(input.maxLength).toBe(200)
     input.value = 'x'.repeat(2500)
     document.querySelector<HTMLButtonElement>('#noteSubmitBtn')!.click()
     await vi.waitFor(() => expect(readJson<NoteItem[]>(NOTES_KEY)).toHaveLength(2))
-    expect(readJson<NoteItem[]>(NOTES_KEY)[0].text).toHaveLength(2000)
+    expect(readJson<NoteItem[]>(NOTES_KEY)[0].text).toHaveLength(200)
   })
 })
 

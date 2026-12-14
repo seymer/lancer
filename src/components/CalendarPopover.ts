@@ -367,8 +367,11 @@ export class CalendarPopover {
     const anchor = document.getElementById('dateMini')
     if (!anchor || this.el.classList.contains('visible')) return
     const rect = anchor.getBoundingClientRect()
-    this.el.style.top = `${rect.bottom + 8}px`
-    this.el.style.right = `${window.innerWidth - rect.right}px`
+    // Viewport flip: open upward when there is not enough room below.
+    const popover = this.el.getBoundingClientRect()
+    const above = rect.bottom + 8 + popover.height > window.innerHeight - 8 && rect.top > popover.height
+    this.el.style.top = above ? `${rect.top - popover.height - 8}px` : `${rect.bottom + 8}px`
+    this.el.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`
     this.el.classList.add('visible')
     this.options?.onOpen?.()
     this.registerDismissHandlers(anchor)
@@ -390,8 +393,11 @@ export class CalendarPopover {
 
     const rect = anchor.getBoundingClientRect()
     this.triggerElement = anchor
-    this.el.style.top = `${rect.bottom + 8}px`
-    this.el.style.right = `${window.innerWidth - rect.right}px`
+    // Viewport flip: open upward when there is not enough room below.
+    const popover = this.el.getBoundingClientRect()
+    const above = rect.bottom + 8 + popover.height > window.innerHeight - 8 && rect.top > popover.height
+    this.el.style.top = above ? `${rect.top - popover.height - 8}px` : `${rect.bottom + 8}px`
+    this.el.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`
     this.el.classList.add('visible')
     this.options?.onOpen?.()
     this.registerDismissHandlers(anchor)

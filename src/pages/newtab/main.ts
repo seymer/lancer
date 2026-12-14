@@ -1031,6 +1031,27 @@ function renderSearchResults(q: string): void {
   })
   area.appendChild(searchAction)
 
+  // Command palette: surface matching app actions alongside nav results.
+  const actionDefs: { keys: RegExp; label: string; icon: string; run: () => void }[] = [
+    { keys: /settings|设置|設定|설정|設定/i, label: t('settings'), icon: 'ri-settings-3-line', run: () => document.getElementById('settingsBtn')?.click() },
+    { keys: /side\s*panel|侧边|側邊|サイド/i, label: t('sidePanel'), icon: 'ri-sidebar-fold-line', run: () => document.getElementById('sidePanelBtn')?.click() },
+    { keys: /new\s*group|新建分组|新增群組|グループ/i, label: t('newGroup'), icon: 'ri-folder-add-line', run: () => addGroup() },
+  ]
+  const actions = actionDefs.filter(a => a.keys.test(q))
+  if (actions.length > 0) {
+    const palette = document.createElement('div')
+    palette.className = 'command-palette-actions'
+    for (const action of actions) {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'widget-action command-palette-btn'
+      btn.innerHTML = `<i class="${action.icon}" aria-hidden="true"></i><span>${escHtml(action.label)}</span><kbd>↵</kbd>`
+      btn.addEventListener('click', () => action.run())
+      palette.appendChild(btn)
+    }
+    area.appendChild(palette)
+  }
+
   if (results.length === 0) {
     const empty = document.createElement('div')
     empty.className = 'empty-state empty-state-compact'

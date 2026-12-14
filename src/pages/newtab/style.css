@@ -63,6 +63,7 @@
   --duration-fast: .15s;
   --duration-normal: .2s;
   --duration-slow: .25s;
+  --ease-out: cubic-bezier(.32, .72, 0, 1);
   /* Fonts are self-hosted or absent: keep the intended families first, then
      real fallbacks so the page never collapses to a generic default stack. */
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
@@ -2179,7 +2180,6 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text);
   letter-spacing: -.02em;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
   margin-bottom: 4px;
 }
 
@@ -2503,6 +2503,26 @@ html.is-dragging .sidebar-sortable-chosen {
   flex-shrink: 0;
 }
 
+/* Hover reveal: keep headers calm, but never hide controls from keyboard or
+   touch users. Opacity preserves layout, pointer-events blocks phantom hits. */
+.widget-header-actions .widget-action {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-normal) var(--ease-out);
+}
+.sidebar-widget-wrap:hover .widget-header-actions .widget-action,
+.sidebar-widget-wrap:focus-within .widget-header-actions .widget-action,
+.widget-header-actions .widget-action:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .widget-header-actions .widget-action {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 .widget-read-later .widget-title {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2703,6 +2723,22 @@ html.is-dragging .sidebar-sortable-chosen {
   margin-bottom: 10px;
 }
 
+.note-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 6px 10px;
+  font-size: 11px;
+  color: var(--text3);
+  border: 1px dashed var(--border);
+  border-radius: 7px;
+}
+
+.note-empty i {
+  font-size: 14px;
+  flex-shrink: 0;
+}
 
 .note-item {
   display: flex;
@@ -3071,6 +3107,21 @@ html.is-dragging .sidebar-sortable-chosen {
   justify-content: center;
   min-width: 24px;
   min-height: 24px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  transition: background-color var(--duration-fast) var(--ease-out),
+              border-color var(--duration-fast) var(--ease-out);
+}
+
+.read-later-group-actions > [role="button"]:hover {
+  background: var(--accent-hover);
+  border-color: var(--border-h);
+}
+
+.read-later-group-actions > [role="button"]:focus-visible {
+  background: var(--accent-hover);
+  border-color: var(--accent);
 }
 
 .read-later-section-head .read-later-section-title {
@@ -3273,13 +3324,31 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .read-later-empty {
-  font-size: 12px;
-  color: var(--text3);
-  margin: 0;
-  padding: 12px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 16px 8px 18px;
   text-align: center;
+  color: var(--text3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
 }
-
+.read-later-empty-icon {
+  font-size: 22px;
+  line-height: 1;
+  color: var(--text3);
+}
+.read-later-empty-title {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text2);
+}
+.read-later-empty-hint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
 .read-later-view-toggle.is-active {
   color: var(--accent);
   border-color: var(--accent);
@@ -5162,6 +5231,16 @@ html.is-dragging .sidebar-sortable-chosen {
   inset: -13px;
 }
 
+/* Group actions sit 4px apart with visible edges now. A wide invisible hit
+   area made adjacent buttons steal each other's clicks; on pointer devices
+   keep the boxes just touching so the hovered button is the clicked one.
+   Touch devices keep the larger -13px reach above. */
+@media (hover: hover) and (pointer: fine) {
+  .read-later-group-actions > [role="button"]::after {
+    inset: -2px;
+  }
+}
+
 /* The list reserves 8px on the right; keep the delete hit area inside it. */
 .read-later-item-del::after {
   inset: -13px -8px -13px -13px;
@@ -5745,7 +5824,6 @@ html.is-dragging .sidebar-sortable-chosen {
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--text3);
-  font-variant-numeric: tabular-nums;
 }
 
 .wc-manage-actions {
@@ -6060,7 +6138,6 @@ html.is-dragging .sidebar-sortable-chosen {
 .countdown-date {
   font-size: 10px;
   color: var(--text3);
-  font-variant-numeric: tabular-nums;
   line-height: 1.2;
   align-self: end;
   grid-row: 2;
@@ -6078,7 +6155,6 @@ html.is-dragging .sidebar-sortable-chosen {
   font-size: 24px;
   font-weight: 600;
   color: var(--accent);
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   line-height: 1;
   text-align: right;
@@ -6166,3 +6242,67 @@ html.is-dragging .sidebar-sortable-chosen {
 
 /* Locale swap fade */
 html.locale-swapping body { opacity: 0; transition: opacity .15s ease; }
+
+/* ── Retained refinements — only effects that survived review ── */
+
+/* Spacing & rhythm */
+.form-group label { margin-bottom: 6px; }
+.form-group { margin-bottom: 18px; }
+.widget-actions-row { gap: 6px; }
+.group-header { gap: 6px; }
+.settings-row { border-bottom: .5px solid var(--border); }
+.settings-row:last-child { border-bottom: 0; }
+
+/* Hierarchy & alignment */
+.card-name { font-weight: 600; }
+.widget-title { letter-spacing: .1em; }
+.brand-name { letter-spacing: .04em; }
+.card-name,
+.daily-wisdom-text { text-wrap: balance; }
+.clock-time-container,
+.world-clock-time-container { align-items: baseline; }
+.read-later-item-cb { flex: 0 0 20px; width: 20px; }
+
+/* Share codes read as code, not prose */
+.read-later-import-code,
+.form-input.read-later-import-code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* Quiet radius consistency */
+.widget-note, .widget-read-later, .widget-clock,
+.widget-countdown, .widget-world-clock { border-radius: var(--radius-lg); }
+.widget-header-actions .widget-action { border-radius: var(--radius-md); }
+
+/* Note character counter */
+.note-counter {
+  align-self: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text3);
+  white-space: nowrap;
+}
+.note-counter.is-near-limit { color: var(--warning); }
+
+/* Command palette inside ⌘K search */
+.command-palette-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.command-palette-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.command-palette-btn kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text3);
+  border: .5px solid var(--border);
+  border-radius: 4px;
+  padding: 0 4px;
+}

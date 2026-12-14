@@ -19,6 +19,21 @@ export function formatTime(d: Date, format: TimeFormat = '24h'): string {
   return ms + (pm ? ' PM' : ' AM')
 }
 
+/** Compact relative time ("3 分钟前" / "yesterday"), capped so labels never grow long enough to clip. */
+export function formatRelativeTime(ts: number, lang: string, now: number = Date.now()): string {
+  const diff = ts - now
+  const abs = Math.abs(diff)
+  const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR
+  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto', style: 'short' })
+  if (abs < MIN) return rtf.format(0, 'second')
+  if (abs < HOUR) return rtf.format(Math.round(diff / MIN), 'minute')
+  if (abs < DAY) return rtf.format(Math.round(diff / HOUR), 'hour')
+  if (abs < 7 * DAY) return rtf.format(Math.round(diff / DAY), 'day')
+  if (abs < 30 * DAY) return rtf.format(Math.round(diff / (7 * DAY)), 'week')
+  // Past a month, a short absolute date is more stable than "11 个月前" etc.
+  return new Intl.DateTimeFormat(lang, { month: 'numeric', day: 'numeric' }).format(new Date(ts))
+}
+
 export function formatDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }

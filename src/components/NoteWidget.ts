@@ -1,6 +1,5 @@
 import type { NoteItem } from '../types'
 import { loadNotes, saveNotes, genId, subscribeNotesStorage } from '../store/storage'
-import { IMPORT_LIMITS } from '../validation'
 import { t } from '../i18n'
 import { escHtml, escAttr } from '../utils/escHtml'
 import { showUndoToast } from '../utils/toast'
@@ -9,6 +8,9 @@ import Sortable from 'sortablejs'
 
 type NoteFocusRole = 'note-checkbox' | 'note-del'
 interface FocusHint { id?: string; role?: NoteFocusRole }
+
+/** Quick sticky notes stay short; import validation still uses the larger global text limit. */
+const NOTE_INPUT_LIMIT = 200
 
 export class NoteWidget {
   private el: HTMLElement
@@ -53,18 +55,25 @@ export class NoteWidget {
         <input
           class="note-input"
           id="noteInputField"
-          maxlength="${IMPORT_LIMITS.text}"
+          maxlength="${NOTE_INPUT_LIMIT}"
           placeholder="${escAttr(t('notePlaceholder'))}"
           aria-label="${escAttr(t('noteTitle'))}"
         >
         <button class="note-submit" id="noteSubmitBtn" type="button" aria-label="${escAttr(t('add'))}" title="${escAttr(t('add'))}"><i class="ri-add-line" aria-hidden="true"></i></button>
+        <span class="note-counter" id="noteCounter" aria-live="off">0/${NOTE_INPUT_LIMIT}</span>
       </div>
     `
     el.querySelector('#clearDoneBtn')!.addEventListener('click', () => void this.clearDone())
     el.querySelector('#noteSubmitBtn')!.addEventListener('click', () => void this.add())
     const input = el.querySelector<HTMLInputElement>('#noteInputField')!
     input.addEventListener('keydown', e => { if (e.key === 'Enter') void this.add() })
-    input.addEventListener('input', () => { this.dirty = input.value.trim().length > 0 })
+    const counter = el.querySelector<HTMLElement>('#noteCounter')!
+    input.addEventListener('input', () => {
+      this.dirty = input.value.trim().length > 0
+      const used = input.value.length
+      counter.textContent = `${used}/${NOTE_INPUT_LIMIT}`
+      counter.classList.toggle('is-near-limit', used >= NOTE_INPUT_LIMIT * .9)
+    })
     input.addEventListener('blur', () => {
       this.dirty = false
       if (this.reloadPending) void this.reload()
@@ -94,6 +103,12 @@ export class NoteWidget {
       this.sortable = null
     }
     container.innerHTML = ''
+    if (this.notes.length === 0) {
+      const empty = document.createElement('div')
+      empty.className = 'note-empty'
+      empty.innerHTML = `<i class="ri-sticky-note-line" aria-hidden="true"></i><span>${escHtml(t('noteEmpty'))}</span>`
+      container.appendChild(empty)
+    }
     this.notes.forEach((note, i) => {
       const item = document.createElement('div')
       item.className = 'note-item'
@@ -151,11 +166,13 @@ export class NoteWidget {
 
   private async add(): Promise<void> {
     const input = this.el.querySelector<HTMLInputElement>('#noteInputField')!
-    const text = input.value.trim().slice(0, IMPORT_LIMITS.text)
+    const text = input.value.trim().slice(0, NOTE_INPUT_LIMIT)
     if (!text) return
     this.notes.unshift({ id: genId(), text, done: false, createdAt: Date.now() })
     input.value = ''
     this.dirty = false
+    this.el.querySelector<HTMLElement>('#noteCounter')!.textContent = `0/${NOTE_INPUT_LIMIT}`
+    this.el.querySelector<HTMLElement>('#noteCounter')!.classList.remove('is-near-limit')
     await this.persist()
     this.renderItems()
   }
