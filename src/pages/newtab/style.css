@@ -3024,6 +3024,7 @@ html.is-dragging .sidebar-sortable-chosen {
   justify-content: center;
   width: 16px;
   height: 16px;
+  margin-left: auto;
 }
 
 .read-later-item:hover .read-later-item-del,
