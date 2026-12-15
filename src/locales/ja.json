@@ -353,6 +353,7 @@
   "readLaterRestore": "復元",
   "readLaterRestoreKeep": "復元（残す）",
   "readLaterRestoreAndRemove": "復元して削除",
+  "readLaterItemRemoved": "削除しました：{title}",
   "readLaterConfirmRestoreMany": "{count} タブを開きますか？",
   "readLaterSelectMode": "選択",
   "readLaterSelectModeCancel": "キャンセル",

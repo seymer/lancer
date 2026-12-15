@@ -353,6 +353,7 @@
   "readLaterRestore": "Restore",
   "readLaterRestoreKeep": "Restore (keep)",
   "readLaterRestoreAndRemove": "Restore & remove",
+  "readLaterItemRemoved": "Removed: {title}",
   "readLaterConfirmRestoreMany": "Open {count} tabs?",
   "readLaterSelectMode": "Select",
   "readLaterSelectModeCancel": "Cancel",

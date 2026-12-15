@@ -353,6 +353,7 @@
   "readLaterRestore": "恢复",
   "readLaterRestoreKeep": "恢复（保留）",
   "readLaterRestoreAndRemove": "恢复并移出",
+  "readLaterItemRemoved": "已移除：{title}",
   "readLaterConfirmRestoreMany": "将打开 {count} 个标签页，确定？",
   "readLaterSelectMode": "选择",
   "readLaterSelectModeCancel": "取消",

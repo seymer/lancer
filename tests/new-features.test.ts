@@ -363,3 +363,66 @@ function ruleBody(source: string, selector: string): string {
   }
   return ''
 }
+
+describe('one shared menu surface', () => {
+  it('declares the shared layer once for both menus', () => {
+    const shared = ruleBody(css, '.card-context-menu,\n.read-later-group-menu {')
+    expect(shared).toContain('position: fixed')
+    expect(shared).toContain('background: var(--bg2)')
+    expect(shared).toContain('border-radius: 8px')
+    expect(shared).toContain('box-shadow: var(--shadow-md)')
+    // One border strength, not 7% for one menu and 15% for the other. It is the
+    // raised-edge token, which is what every other floating layer here uses.
+    expect(shared).toContain('border: 1px solid var(--border-h)')
+  })
+
+  it('leaves only width and entrance to each menu', () => {
+    const card = ruleBody(css, '.card-context-menu {')
+    const group = ruleBody(css, '.read-later-group-menu {')
+    for (const body of [card, group]) {
+      expect(body).not.toContain('background:')
+      expect(body).not.toContain('border-radius:')
+      expect(body).not.toContain('box-shadow:')
+      expect(body).not.toContain('border:')
+    }
+    expect(card).toContain('min-width: 140px')
+    expect(group).toContain('min-width: 170px')
+  })
+
+  it('matches the border token the other floating layers use', () => {
+    const menu = ruleBody(css, '.card-context-menu,\n.read-later-group-menu {')
+    for (const selector of ['.toast {', '.modal {', '.read-later-select-modal {']) {
+      expect(ruleBody(css, selector)).toContain('border: 1px solid var(--border-h)')
+    }
+    expect(menu).toContain('border: 1px solid var(--border-h)')
+  })
+
+  it('animates the group menu in and respects reduced motion', () => {
+    expect(ruleBody(css, '.read-later-group-menu {')).toContain('animation: menu-in')
+    expect(css).toContain('@keyframes menu-in')
+    const reduced = css.match(/@media \(prefers-reduced-motion: reduce\) \{\s*\.read-later-group-menu \{ animation: none; \}/)
+    expect(reduced).not.toBeNull()
+  })
+})
+
+describe('read later single-item delete', () => {
+  it('routes the row delete through the undo path', () => {
+    const src = (ReadLaterWidget.prototype as any).renderItem.toString()
+    expect(src).toContain('deleteItemWithUndo')
+    // The silent callback is gone; only the bulk restore-and-remove keeps it.
+    expect(src).not.toContain('onDelete')
+  })
+
+  it('offers an undo for the open-then-consume path too', () => {
+    const src = (ReadLaterWidget.prototype as any).renderItem.toString()
+    expect(src).toMatch(/openUrl\(item\.url\)\.then\([\s\S]*?deleteItemWithUndo/)
+  })
+
+  it('snapshots before mutating so the undo can restore the whole tree', () => {
+    const src = (ReadLaterWidget.prototype as any).deleteItemWithUndo.toString()
+    expect(src).toContain('const snapshot = this.data')
+    expect(src).toContain('this.data = snapshot')
+    expect(src).toContain('readLaterItemRemoved')
+    expect(zhCN).toContain('"readLaterItemRemoved"')
+  })
+})

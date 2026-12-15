@@ -2076,15 +2076,27 @@ html.is-dragging * {
 }
 
 /* Card context menu (dropdown) */
-.card-context-menu {
+/* ── Menu surface ──
+   Both menus are the same layer, so they share padding, background, border and
+   shadow. They had drifted apart (one 7% border, one 15%), which read as two
+   different kinds of surface for the same kind of thing.
+   Border is --border-h, the token every other floating layer uses (toast,
+   modal, select dialog): --border is for surfaces sitting *in* the page, and a
+   menu overlaps busy content where a 7% edge disappears. Only the width and
+   the entrance differ per menu. */
+.card-context-menu,
+.read-later-group-menu {
   position: fixed;
   z-index: var(--z-menu);
-  min-width: 140px;
   padding: 4px;
   background: var(--bg2);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-h);
   border-radius: 8px;
   box-shadow: var(--shadow-md);
+}
+
+.card-context-menu {
+  min-width: 140px;
   opacity: 0;
   transform: scale(.96) translateY(-4px);
   transition: opacity .12s, transform .12s;
@@ -3214,14 +3226,20 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .read-later-group-menu {
-  position: fixed;
-  z-index: var(--z-menu);
   min-width: 170px;
-  padding: 4px;
-  background: var(--bg2);
-  border: 1px solid var(--border-h);
-  border-radius: 8px;
-  box-shadow: var(--shadow-md);
+  /* Mounted fresh on every open, so a keyframe runs without a JS class toggle.
+     Transforms do not affect offsetWidth/offsetHeight, so the flip-to-fit
+     measurement in showGroupMenu still reads the real box. */
+  animation: menu-in 120ms var(--ease-out) both;
+}
+
+@keyframes menu-in {
+  from { opacity: 0; transform: scale(.96) translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .read-later-group-menu { animation: none; }
 }
 
 .read-later-group-menu button {

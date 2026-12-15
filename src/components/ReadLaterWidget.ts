@@ -325,10 +325,6 @@ export class ReadLaterWidget {
         ul.appendChild(
           this.renderItem(
             item,
-            (id) => {
-              this.data.ungrouped = this.data.ungrouped.filter((x) => x.id !== id)
-              this.persist()
-            },
             isUngroupedSelectMode ? { groupId: UNGROUPED_ID, isSelected: this.selectedItemIds.has(item.id), onToggle: () => this.toggleSelectItem(item.id) } : undefined
           )
         )
@@ -420,14 +416,6 @@ export class ReadLaterWidget {
         ul.appendChild(
           this.renderItem(
             { id: item.id, url: item.url, title: item.title, addedAt: 0 },
-            (id) => {
-              const g = this.data.groups.find((x) => x.id === group.id)
-              if (g) {
-                g.items = g.items.filter((x) => x.id !== id)
-                if (g.items.length === 0) this.data.groups = this.data.groups.filter((x) => x.id !== group.id)
-              }
-              this.persist()
-            },
             isSelectMode ? { groupId: group.id, isSelected: this.selectedItemIds.has(item.id), onToggle: () => this.toggleSelectItem(item.id) } : undefined
           )
         )
@@ -620,8 +608,8 @@ export class ReadLaterWidget {
         <ul id="${escAttr(`rl-list-domain-${domain}`)}" class="read-later-items ${collapsed ? 'is-collapsed' : ''}"></ul>
       `
       const ul = section.querySelector('ul')!
-      for (const { item, onDelete } of entries) {
-        ul.appendChild(this.renderItem(item, onDelete))
+      for (const { item } of entries) {
+        ul.appendChild(this.renderItem(item))
       }
       section.querySelector('.read-later-group-toggle')!.addEventListener('click', () => {
         this.groupCollapsed.set(`domain:${domain}`, !collapsed)
@@ -792,7 +780,6 @@ export class ReadLaterWidget {
 
   private renderItem(
     item: ReadLaterItem | { id: string; url: string; title: string; addedAt: number },
-    onDelete: (id: string) => void,
     selectMode?: { groupId: string; isSelected: boolean; onToggle: () => void }
   ): HTMLLIElement {
     const li = document.createElement('li')
@@ -822,11 +809,13 @@ export class ReadLaterWidget {
       `
       li.querySelector('.read-later-link')!.addEventListener('click', (e) => {
         e.preventDefault()
-        void this.openUrl(item.url).then(ok => { if (ok) onDelete(item.id) })
+        // Opening a read-later link consumes it, so that path needs the same
+        // recovery as the delete button.
+        void this.openUrl(item.url).then(ok => { if (ok) this.deleteItemWithUndo(item.id) })
       })
       li.querySelector('.read-later-item-del')!.addEventListener('click', (e) => {
         e.stopPropagation()
-        onDelete(item.id)
+        this.deleteItemWithUndo(item.id)
       })
     }
     return li
@@ -1725,6 +1714,47 @@ export class ReadLaterWidget {
     const message = t('readLaterDedupeDone', { count: String(removed) })
     this.options.onToast?.(message)
     showUndoToast(message, () => { this.data = snapshot; void this.persist() })
+  }
+
+  /** Look an item up across ungrouped and every group. */
+  private findItemById(id: string): { id: string; url: string; title: string } | null {
+    const own = this.data.ungrouped.find((x) => x.id === id)
+    if (own) return own
+    for (const group of this.data.groups) {
+      const hit = group.items.find((x) => x.id === id)
+      if (hit) return hit
+    }
+    return null
+  }
+
+  /**
+   * Remove one item, with an undo. Every bulk action in this widget already
+   * offers one (restoreAll, restoreGroup, restoreUngrouped, dedupe); the single
+   * row delete was the only irreversible path, and it is the easiest to hit by
+   * accident.
+   */
+  private deleteItemWithUndo(id: string): void {
+    const removed = this.findItemById(id)
+    if (!removed) return
+    const snapshot = this.data
+    const ungrouped = this.data.ungrouped.filter((x) => x.id !== id)
+    const groups: ReadLaterGroup[] = []
+    for (const group of this.data.groups) {
+      if (!group.items.some((x) => x.id === id)) {
+        groups.push(group)
+        continue
+      }
+      const items = group.items.filter((x) => x.id !== id)
+      // A group that just lost its last item disappears, as it did before.
+      if (items.length > 0) groups.push({ ...group, items })
+    }
+    this.data = { ungrouped, groups }
+    void this.persist()
+    const message = t('readLaterItemRemoved', { title: removed.title || removed.url })
+    showUndoToast(message, () => {
+      this.data = snapshot
+      void this.persist()
+    })
   }
 
   private async clearAll(): Promise<void> {

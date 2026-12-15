@@ -353,6 +353,7 @@
   "readLaterRestore": "恢復",
   "readLaterRestoreKeep": "恢復（保留）",
   "readLaterRestoreAndRemove": "恢復並移出",
+  "readLaterItemRemoved": "已移除：{title}",
   "readLaterConfirmRestoreMany": "將打開 {count} 個分頁，確定？",
   "readLaterSelectMode": "選擇",
   "readLaterSelectModeCancel": "取消",
