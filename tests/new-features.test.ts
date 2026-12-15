@@ -426,3 +426,56 @@ describe('read later single-item delete', () => {
     expect(zhCN).toContain('"readLaterItemRemoved"')
   })
 })
+
+describe('control height scale', () => {
+  it('defines four steps and nothing in between', () => {
+    for (const [name, value] of [
+      ['--control-h-icon', '24px'],
+      ['--control-h-sm', '28px'],
+      ['--control-h-md', '32px'],
+      ['--control-h-lg', '36px'],
+    ]) {
+      expect(css).toContain(`${name}: ${value};`)
+    }
+  })
+
+  it('sizes controls through the tokens, not magic numbers', () => {
+    const topbar = ruleBody(css, '.topbar-btn {')
+    expect(topbar).toContain('width: var(--control-h-md)')
+    expect(topbar).toContain('height: var(--control-h-md)')
+    expect(topbar).not.toContain('32px')
+
+    const menuBtn = ruleBody(css, '.quick-links-menu-btn {')
+    expect(menuBtn).toContain('var(--control-h-sm)')
+    expect(menuBtn).not.toContain('28px')
+
+    expect(ruleBody(css, '.widget-action {')).toContain('min-height: var(--control-h-icon)')
+    expect(ruleBody(css, '.note-submit {')).toContain('var(--control-h-md)')
+    expect(ruleBody(css, '.note-input {')).toContain('height: var(--control-h-md)')
+    expect(ruleBody(css, '.search-input {')).toContain('height: var(--control-h-md)')
+    expect(ruleBody(css, '.card-size-btn {')).toContain('min-height: var(--control-h-sm)')
+    expect(ruleBody(css, '.read-later-select-close {')).toContain('min-height: var(--control-h-sm)')
+  })
+
+  it('floors the dialog actions at the largest step', () => {
+    for (const sel of ['.btn-primary {', '.btn-cancel {']) {
+      expect(ruleBody(css, sel)).toContain('min-height: var(--control-h-lg)')
+    }
+  })
+
+  it('never applies the floor to a bare .form-input', () => {
+    // .form-input is defined twice and the later rule sits after
+    // .read-later-import-code, so a bare floor silently overrides that
+    // textarea's 110px min-height and collapses the import dialog.
+    expect(css).not.toMatch(/^\.form-input \{[^}]*min-height/m)
+    expect(css).toContain('input.form-input,\nselect.form-input {')
+    expect(ruleBody(css, '.read-later-import-code {')).toContain('min-height: 110px')
+  })
+
+  it('leaves compact controls to the touch-target overlay', () => {
+    // These stay visually small on purpose; ::after extends the hit area.
+    expect(ruleBody(css, '.settings-close {')).not.toContain('width:')
+    expect(ruleBody(css, '.settings-close {')).not.toContain('height:')
+    expect(css).toContain('.settings-close::after')
+  })
+})

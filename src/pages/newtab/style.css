@@ -56,6 +56,14 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 14px;
+  /* Control heights. One scale for every interactive box, so new work cannot
+     invent another number. Measured off the existing UI rather than invented:
+     icon buttons inside widgets 24, icon buttons in page chrome 28, standard
+     controls 32, dialog actions 36. */
+  --control-h-icon: 24px;
+  --control-h-sm: 28px;
+  --control-h-md: 32px;
+  --control-h-lg: 36px;
   /* Elevation tokens. Light mode needs much softer, tinted shadows — the same
      rgba(0,0,0,.6) that reads as depth on #0d0f12 looks like a dirty halo. */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .28);
@@ -363,6 +371,7 @@ body {
   color: var(--text);
   font-size: 13px;
   transition: border-color .2s, background .2s;
+  height: var(--control-h-md);
 }
 
 .search-input::placeholder {
@@ -436,7 +445,7 @@ body {
   font-size: 13px;
   transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast), fill var(--duration-fast), opacity var(--duration-fast), transform var(--duration-fast), box-shadow var(--duration-fast);
   min-width: 0;
-  min-height: 32px;
+  min-height: var(--control-h-md);
   max-width: clamp(100px, 20cqw, 200px);
   justify-content: space-between;
 }
@@ -568,8 +577,8 @@ body {
   justify-content: center;
   gap: 6px;
   /* Icon-only: the full date is in the tooltip and the calendar popover. */
-  width: 32px;
-  min-height: 32px;
+  width: var(--control-h-md);
+  min-height: var(--control-h-md);
   appearance: none;
   background: none;
   border: 1px solid var(--border);
@@ -971,8 +980,8 @@ body {
 
 .topbar-btn {
   position: relative;
-  width: 32px;
-  height: 32px;
+  width: var(--control-h-md);
+  height: var(--control-h-md);
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text2);
@@ -1229,8 +1238,8 @@ body.quick-links-hidden .main {
 }
 
 .quick-links-menu-btn {
-  width: 28px;
-  height: 28px;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
   border-radius: 8px;
   display: inline-flex;
   align-items: center;
@@ -1682,6 +1691,7 @@ body.quick-links-hidden .main {
   border: 1px dashed var(--border);
   border-radius: 8px;
   transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
+  min-height: var(--control-h-md);
 }
 
 .groups-toolbar .add-group-btn:hover {
@@ -2724,7 +2734,7 @@ html.is-dragging .sidebar-sortable-chosen {
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 4px 8px;
-  min-height: 24px;
+  min-height: var(--control-h-icon);
   transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
 }
 
@@ -2881,6 +2891,7 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text);
   font-size: 12px;
   transition: border-color .2s;
+  height: var(--control-h-md);
 }
 
 .note-input::placeholder {
@@ -2892,8 +2903,8 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .note-submit {
-  width: 30px;
-  height: 30px;
+  width: var(--control-h-md);
+  height: var(--control-h-md);
   background: var(--accent);
   border-radius: var(--radius-md);
   color: var(--text-on-accent);
@@ -3425,6 +3436,7 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text3);
   cursor: pointer;
   padding: 4px;
+  min-height: var(--control-h-sm);
 }
 
 .read-later-select-close:hover {
@@ -3838,6 +3850,7 @@ html.is-dragging .sidebar-sortable-chosen {
   background: transparent;
   color: var(--accent);
   font-size: 13px;
+  min-height: var(--control-h-lg);
 }
 
 .read-later-import-modal .rl-import-save-btn:disabled,
@@ -4383,6 +4396,14 @@ html.is-dragging .sidebar-sortable-chosen {
   transition: border-color .15s, background .15s;
 }
 
+/* Single-line inputs and selects get the control floor. Textareas must not:
+   .form-input is defined twice and this rule sits after .read-later-import-code,
+   so a bare .form-input floor would override its 110px min-height. */
+input.form-input,
+select.form-input {
+  min-height: var(--control-h-md);
+}
+
 .form-input:focus {
   border-color: var(--text);
   background: var(--bg2);
@@ -4720,6 +4741,7 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text2);
   font-size: 13px;
   transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
+  min-height: var(--control-h-lg);
 }
 
 .btn-cancel:hover {
@@ -4736,6 +4758,7 @@ html.is-dragging .sidebar-sortable-chosen {
   font-weight: 500;
   transition: opacity var(--duration-normal);
   border: 1px solid var(--btn-primary);
+  min-height: var(--control-h-lg);
 }
 
 .btn-primary:hover {
@@ -5297,13 +5320,14 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 .card-size-btn {
-  padding: 5px 12px;
+  padding: 4px 12px;
   font-size: 12px;
   color: var(--text3);
   background: var(--bg3);
   border: 1px solid var(--border);
   border-radius: 6px;
   transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
+  min-height: var(--control-h-sm);
 }
 
 .card-size-btn:hover {
@@ -5329,7 +5353,7 @@ html.is-dragging .sidebar-sortable-chosen {
 .action-row--data .action-btn {
   flex: 1 1 0;
   min-width: 0;
-  padding: 7px 6px;
+  padding: 5px 6px;
   font-size: 12px;
 }
 
@@ -5342,7 +5366,9 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .action-btn {
   flex: 1;
-  padding: 8px;
+  /* Inherited 1.6 line-height makes the row 19px tall, so 6px still landed on
+     33. 5px plus the --control-h-md floor gives exactly 32. */
+  padding: 5px 8px;
   background: var(--bg3);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -5350,6 +5376,7 @@ html.is-dragging .sidebar-sortable-chosen {
   font-size: 12px;
   text-align: center;
   transition: background-color .2s, border-color .2s, color .2s, fill .2s, opacity .2s, transform .2s, box-shadow .2s;
+  min-height: var(--control-h-md);
 }
 
 .action-btn:hover {
@@ -5674,8 +5701,8 @@ html.is-dragging .sidebar-sortable-chosen {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
   padding: 0;
   background: transparent;
   border: none;
