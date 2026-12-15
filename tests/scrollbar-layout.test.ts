@@ -40,6 +40,13 @@ describe('scrollbar layout', () => {
     expect(head).toContain('top: 0')
     expect(head).toContain('z-index: 2')
     expect(head).toContain('background: var(--bg2)')
+    // The gutter belongs to the pinned surface. As a margin it stays
+    // transparent and rows stop flush against the action chips, so their
+    // bottom border reads as cut off while the head is stuck.
+    expect(head).toContain('padding-bottom: 6px')
+    expect(head).not.toContain('margin-bottom')
+    expect(block('.read-later-ungrouped-head')).not.toContain('margin-bottom')
+    expect(block('.read-later-group .read-later-section-head')).not.toContain('margin-bottom')
   })
 
   it('keeps read later rows compact', () => {

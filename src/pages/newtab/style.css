@@ -2981,12 +2981,16 @@ html.is-dragging .sidebar-sortable-chosen {
   margin-bottom: 12px;
 }
 
-/* Keep each group's actions reachable while its items scroll underneath. */
+/* Keep each group's actions reachable while its items scroll underneath.
+   The 6px gap below the head is padding, not margin: rows scroll up to the
+   head's border box, so a margin gutter lets them stop flush against the
+   action chips and their bottom border reads as cut off. */
 .read-later-section-head {
   position: sticky;
   top: 0;
   z-index: 2;
   background: var(--bg2);
+  padding-bottom: 6px;
 }
 
 .read-later-section:last-child {
@@ -3009,7 +3013,6 @@ html.is-dragging .sidebar-sortable-chosen {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  margin-bottom: 6px;
 }
 
 .read-later-ungrouped-head .read-later-section-title {
@@ -3104,7 +3107,6 @@ html.is-dragging .sidebar-sortable-chosen {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 6px;
 }
 
 .read-later-group-toggle {
