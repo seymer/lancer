@@ -2,9 +2,10 @@ import type { OpenLinkIn, ReadLaterData, ReadLaterGroup, ReadLaterItem } from '.
 import { genId, getReadLaterData, saveReadLaterData, subscribeReadLaterStorage } from '../store/storage'
 import { getLocale, t } from '../i18n'
 import { escHtml, escAttr, sanitizeHref, validateUrl } from '../utils/escHtml'
-import { decodeReadLaterShare, encodeReadLaterShare, formatReadableShare } from '../utils/readLaterShare'
+import { isLocalOrPrivateUrl } from '../utils/localUrl'
+import { encodeReadLaterShare, formatReadableShare, parseReadLaterShare } from '../utils/readLaterShare'
 import { closeExtraNewTabs, resolveNewTabKeepId, retryTabOperation } from '../utils/tabCleanup'
-import { filterOpenableUrls, focusExistingTab } from '../utils/openLink'
+import { filterOpenableUrls, focusExistingTab, isFileUrl } from '../utils/openLink'
 import { extensionDetailsUrl, openExtensionDetails } from '../utils/extensionHelp'
 import { saveAsBookmarkFolder, saveAsNavGroup, type TransferItem } from '../utils/readLaterTransfer'
 import { showUndoToast } from '../utils/toast'
@@ -203,7 +204,7 @@ export class ReadLaterWidget {
     if (!this.groupMenu?.contains(e.target as Node)) this.closeGroupMenu()
   }
 
-  private showGroupMenu(anchor: HTMLElement, target: { groupId: string; name: string; items: TransferItem[] }): void {
+  private showGroupMenu(anchor: HTMLElement, target: { groupId: string; name: string; items: TransferItem[]; shareName?: string }): void {
     this.closeGroupMenu()
     const menu = document.createElement('div')
     menu.className = 'read-later-group-menu'
@@ -222,7 +223,7 @@ export class ReadLaterWidget {
       const action = btn.dataset.action
       this.closeGroupMenu()
       if (action === 'bookmarks') void this.transferBundle(target, 'bookmarks')
-      else if (action === 'share') this.share(target.items, target.name)
+      else if (action === 'share') this.share(target.items, target.shareName)
       else if (action === 'delete') {
         if (target.groupId === UNGROUPED_ID) void this.clearUngrouped()
         else void this.deleteGroup(target.groupId)
@@ -477,6 +478,9 @@ export class ReadLaterWidget {
         this.showGroupMenu(anchor, {
           groupId: group.id,
           name: group.name || this.formatAddedAt(group.addedAt),
+          // Only a real name travels with the share code; a formatted date
+          // would otherwise become the imported group's name.
+          shareName: group.name || undefined,
           items: group.items.map(x => ({ url: x.url, title: x.title })),
         })
       })
@@ -1255,16 +1259,9 @@ export class ReadLaterWidget {
     return ok
   }
 
-  private async share(items: { url: string; title: string }[], name?: string): Promise<void> {
+  private share(items: { url: string; title: string }[], name?: string): void {
     if (items.length === 0) return
-    const readable = formatReadableShare(items)
-    // Copy first, then open the modal so both formats stay visible and the
-    // hidden clipboard textarea cannot steal focus from the dialog.
-    const copied = await this.copyToClipboard(readable)
-    // Always show both formats so the LRL1 code stays discoverable and the
-    // plain list can be copied verbatim into Notes.
-    this.showShareOverlay(readable, encodeReadLaterShare({ name, items }))
-    if (copied) this.options.onToast?.(t('readLaterShareListCopied'))
+    this.showShareOverlay(items, name)
   }
 
   private shareSelected(groupId: string): void {
@@ -1279,48 +1276,180 @@ export class ReadLaterWidget {
     this.exitSelectMode()
   }
 
-  private showShareOverlay(readable: string, code: string): void {
+  private showShareOverlay(items: { url: string; title: string }[], name?: string): void {
     this.closeShareOverlay()
+    const localIndexes = items
+      .map((item, i) => (isLocalOrPrivateUrl(item.url) ? i : -1))
+      .filter(i => i >= 0)
     const overlay = document.createElement('div')
     overlay.className = 'read-later-select-overlay'
     overlay.innerHTML = `
-      <div class="read-later-select-modal" role="dialog" aria-modal="true" aria-labelledby="rlShareTitle">
+      <div class="read-later-select-modal read-later-share-modal" role="dialog" aria-modal="true" aria-labelledby="rlShareTitle">
         <div class="read-later-select-head">
-          <span id="rlShareTitle">${t('readLaterShareAll')}</span>
+          <span id="rlShareTitle">${t('readLaterShare')}</span>
           <button type="button" class="read-later-select-close" id="rlShareClose" aria-label="${escAttr(t('close'))}"><i class="ri-close-line" aria-hidden="true"></i></button>
         </div>
         <p class="read-later-addall-msg">${t('readLaterShareHint')}</p>
-        <div class="read-later-select-group-name read-later-share-fields">
-          <label class="read-later-select-label" for="rlShareReadable">${t('readLaterShareListLabel')}</label>
-          <textarea class="form-input read-later-import-code" id="rlShareReadable" readonly spellcheck="false"></textarea>
-          <label class="read-later-select-label read-later-share-code-label" for="rlShareCode">${t('readLaterShareCodeLabel')}</label>
-          <textarea class="form-input read-later-import-code" id="rlShareCode" readonly spellcheck="false"></textarea>
+        <div class="read-later-share-bar">
+          <div class="read-later-share-format" role="group" aria-label="${escAttr(t('readLaterShareFormatLabel'))}">
+            <button type="button" data-format="list" aria-pressed="true">${t('readLaterShareFormatList')}</button>
+            <button type="button" data-format="code" aria-pressed="false">${t('readLaterShareFormatCode')}</button>
+          </div>
+          <span class="read-later-share-count" id="rlShareCount" role="status" aria-live="polite"></span>
+          <button type="button" class="read-later-share-all" id="rlShareToggleAll">${t('readLaterSelectNone')}</button>
         </div>
+        <div class="read-later-share-list" id="rlShareList"></div>
         <div class="read-later-select-footer">
-          <button type="button" class="btn-cancel" id="rlShareCopyList">${t('readLaterShareReadable')}</button>
-          <button type="button" class="btn-cancel" id="rlShareCopyCode">${t('readLaterShareCode')}</button>
+          <button type="button" class="read-later-share-chip" id="rlShareFilter" aria-pressed="false"
+            aria-label="${escAttr(t('readLaterShareExcludeLocal', { count: String(localIndexes.length) }))}"
+            title="${escAttr(t('readLaterShareExcludeLocal', { count: String(localIndexes.length) }))}"${localIndexes.length === 0 ? ' hidden' : ''}>
+            <i class="ri-filter-off-line" aria-hidden="true"></i>
+            <span>${escHtml(t('readLaterShareExcludeLocalShort'))}</span>
+            <span class="read-later-share-chip-count">${localIndexes.length}</span>
+          </button>
+          <button type="button" class="btn-primary" id="rlShareCopy">${t('readLaterShareCopyList')}</button>
         </div>
       </div>
     `
-    overlay.querySelector<HTMLTextAreaElement>('#rlShareReadable')!.value = readable
-    overlay.querySelector<HTMLTextAreaElement>('#rlShareCode')!.value = code
+    const listEl = overlay.querySelector<HTMLElement>('#rlShareList')!
+    const countEl = overlay.querySelector<HTMLElement>('#rlShareCount')!
+    const allBtn = overlay.querySelector<HTMLButtonElement>('#rlShareToggleAll')!
+    const copyBtn = overlay.querySelector<HTMLButtonElement>('#rlShareCopy')!
+    const chips = [...overlay.querySelectorAll<HTMLButtonElement>('.read-later-share-format button')]
+    const excludeBtn = overlay.querySelector<HTMLButtonElement>('#rlShareFilter')!
+    const chosen = new Set(items.map((_, i) => i))
+    const rowEls: HTMLElement[] = []
+    const isLocalIndex = (index: number): boolean => localIndexes.includes(index)
+    let excludeLocal = false
+    let format: 'list' | 'code' = 'list'
+    let resetTimer = 0
+
+    // Build with DOM APIs: titles/URLs can come from an imported share code.
+    items.forEach((item, i) => {
+      const row = document.createElement('label')
+      row.className = 'read-later-share-item'
+      const cb = document.createElement('input')
+      cb.type = 'checkbox'
+      cb.className = 'read-later-share-cb'
+      cb.dataset.index = String(i)
+      cb.checked = true
+      cb.setAttribute('aria-label', `${item.title || item.url} — ${item.url}`)
+      const text = document.createElement('span')
+      text.className = 'read-later-share-item-text'
+      const title = document.createElement('span')
+      title.className = 'read-later-share-item-title'
+      title.textContent = item.title || item.url
+      const url = document.createElement('span')
+      url.className = 'read-later-share-item-url'
+      url.textContent = item.url
+      text.append(title)
+      // A bare-URL entry would otherwise print the same string twice.
+      if (item.url !== item.title) text.append(url)
+      row.append(cb, text)
+      listEl.appendChild(row)
+      rowEls.push(row)
+    })
+
+    const selectedItems = (): { url: string; title: string }[] => items.filter((_, i) => chosen.has(i))
+    const visibleIndexes = (): number[] => items
+      .map((_, i) => i)
+      .filter(i => !(excludeLocal && isLocalIndex(i)))
+
+    const syncSelection = (): void => {
+      const total = excludeLocal ? items.length - localIndexes.length : items.length
+      countEl.textContent = t('readLaterShareCount', { selected: String(chosen.size), count: String(total) })
+      allBtn.textContent = chosen.size === total ? t('readLaterSelectNone') : t('readLaterSelectAll')
+      copyBtn.disabled = chosen.size === 0
+      copyBtn.classList.remove('is-copied')
+      copyBtn.textContent = format === 'list' ? t('readLaterShareCopyList') : t('readLaterShareCopyCode')
+    }
+
+    const applyFormat = (next: 'list' | 'code'): void => {
+      format = next
+      for (const chip of chips) chip.setAttribute('aria-pressed', String(chip.dataset.format === next))
+      syncSelection()
+    }
+
+    listEl.addEventListener('change', (e) => {
+      const cb = e.target as HTMLInputElement
+      if (!cb.matches('.read-later-share-cb')) return
+      const index = Number(cb.dataset.index)
+      if (cb.checked) chosen.add(index)
+      else chosen.delete(index)
+      syncSelection()
+    })
+
+    allBtn.addEventListener('click', () => {
+      const visible = visibleIndexes()
+      if (chosen.size === visible.length) chosen.clear()
+      else visible.forEach(i => chosen.add(i))
+      listEl.querySelectorAll<HTMLInputElement>('.read-later-share-cb').forEach((cb) => {
+        cb.checked = chosen.has(Number(cb.dataset.index))
+      })
+      syncSelection()
+    })
+
+    // Opt-in only: a local-only backup is still a valid thing to share with
+    // yourself, so nothing is hidden until the chip is pressed.
+    // Pressing it off restores exactly what was picked before, so manually
+    // unticking a local link survives a round trip through the filter.
+    let localWasChosen: Set<number> | null = null
+    excludeBtn.addEventListener('click', () => {
+      excludeLocal = !excludeLocal
+      excludeBtn.setAttribute('aria-pressed', String(excludeLocal))
+      if (excludeLocal) {
+        localWasChosen = new Set(localIndexes.filter(i => chosen.has(i)))
+        localIndexes.forEach(i => chosen.delete(i))
+      } else {
+        localIndexes.forEach((i) => {
+          if (!localWasChosen || localWasChosen.has(i)) chosen.add(i)
+        })
+        localWasChosen = null
+      }
+      localIndexes.forEach((i) => {
+        rowEls[i].hidden = excludeLocal
+        const cb = rowEls[i].querySelector<HTMLInputElement>('.read-later-share-cb')
+        if (cb) cb.checked = chosen.has(i)
+      })
+      syncSelection()
+    })
+
+    for (const chip of chips) {
+      chip.addEventListener('click', () => applyFormat(chip.dataset.format as 'list' | 'code'))
+    }
+    applyFormat('list')
+
+    copyBtn.addEventListener('click', async () => {
+      const picked = selectedItems()
+      if (picked.length === 0) return
+      const text = format === 'list'
+        ? formatReadableShare(picked)
+        : encodeReadLaterShare({ name, items: picked })
+      if (!await this.copyToClipboard(text)) return
+      this.options.onToast?.(format === 'list' ? t('readLaterShareListCopied') : t('readLaterShareCopied'))
+      copyBtn.textContent = t('readLaterShareCopiedInline')
+      copyBtn.classList.add('is-copied')
+      window.clearTimeout(resetTimer)
+      resetTimer = window.setTimeout(() => {
+        // The dialog may have been closed (or re-opened) in the meantime.
+        if (copyBtn.isConnected) syncSelection()
+      }, 1400)
+    })
+
     overlay.addEventListener('click', (e) => { if (e.target === overlay) this.closeShareOverlay() })
     overlay.querySelector('#rlShareClose')!.addEventListener('click', () => this.closeShareOverlay())
-    overlay.querySelector('#rlShareCopyList')!.addEventListener('click', async () => {
-      if (await this.copyToClipboard(readable)) this.options.onToast?.(t('readLaterShareListCopied'))
-    })
-    overlay.querySelector('#rlShareCopyCode')!.addEventListener('click', async () => {
-      if (await this.copyToClipboard(code)) this.options.onToast?.(t('readLaterShareCopied'))
-    })
     document.body.appendChild(overlay)
     this.shareOverlay = overlay
     this.shareScope = new DialogFocusScope(
       this.shareOverlay.querySelector<HTMLElement>('[role="dialog"]')!,
       () => this.closeShareOverlay(),
-      () => this.shareOverlay?.querySelector<HTMLElement>('#rlShareReadable') ?? null,
+      // Focus the primary action, not the read-only preview: a focused
+      // textarea would show an input ring on something you cannot type into.
+      () => this.shareOverlay?.querySelector<HTMLElement>('#rlShareCopy') ?? null,
     )
     this.shareScope.activate()
-    requestAnimationFrame(() => this.shareOverlay?.querySelector<HTMLTextAreaElement>('#rlShareReadable')?.select())
+    // No auto-select: the copy button is the primary action, and a full-width
+    // selection highlight makes the dialog look heavier than it is.
   }
 
   private closeShareOverlay(): void {
@@ -1384,7 +1513,7 @@ export class ReadLaterWidget {
         </div>
         <p class="read-later-addall-msg">${t('readLaterImportHint')}</p>
         <div class="read-later-select-group-name">
-          <label class="read-later-select-label" for="rlImportCode">${t('readLaterImportTitle')}</label>
+          <label class="read-later-select-label" for="rlImportCode">${t('readLaterImportFieldLabel')}</label>
           <textarea class="form-input read-later-import-code" id="rlImportCode" placeholder="${t('readLaterImportPlaceholder')}" aria-describedby="rlImportStatus" spellcheck="false"></textarea>
         </div>
         <p class="read-later-import-status" id="rlImportStatus" role="status" aria-live="polite">${t('readLaterImportInvalid')}</p>
@@ -1410,7 +1539,7 @@ export class ReadLaterWidget {
     const listEl = overlay.querySelector<HTMLElement>('#rlImportList')!
     const saveBtn = overlay.querySelector<HTMLButtonElement>('#rlImportSave')!
     const openBtn = overlay.querySelector<HTMLButtonElement>('#rlImportOpen')!
-    let payload: ReturnType<typeof decodeReadLaterShare> = null
+    let payload: ReturnType<typeof parseReadLaterShare> = null
     let checked = new Set<number>()
 
     const selectedItems = () => payload
@@ -1428,6 +1557,9 @@ export class ReadLaterWidget {
     const rebuildList = () => {
       listEl.innerHTML = ''
       detailsEl.hidden = !payload
+      // Open the list once something parses: the local-file badges and the
+      // default-unchecked rows are only useful if they are visible.
+      if (payload && !detailsEl.open) detailsEl.open = true
       if (!payload) return
       // Build with DOM APIs — titles/URLs come from an untrusted share code.
       payload.items.forEach((item, i) => {
@@ -1453,7 +1585,15 @@ export class ReadLaterWidget {
         const url = document.createElement('span')
         url.className = 'read-later-import-item-url'
         url.textContent = item.url
-        text.append(title, url)
+        text.append(title)
+        // A bare-URL row uses the URL as its title; printing it twice is noise.
+        if (item.url !== item.title) text.append(url)
+        if (isFileUrl(item.url)) {
+          const badge = document.createElement('span')
+          badge.className = 'read-later-import-local'
+          badge.textContent = t('readLaterLocalFile')
+          text.append(badge)
+        }
         row.append(cb, text)
         listEl.appendChild(row)
       })
@@ -1471,11 +1611,19 @@ export class ReadLaterWidget {
     }
 
     const update = () => {
-      payload = decodeReadLaterShare(codeEl.value)
-      checked = new Set(payload ? payload.items.map((_, i) => i) : [])
+      payload = parseReadLaterShare(codeEl.value)
+      const localCount = payload ? payload.items.filter(item => isFileUrl(item.url)).length : 0
+      // Local file paths only resolve on the sender's disk, so they stay
+      // listed but unchecked — the receiver opts in explicitly.
+      checked = new Set(
+        payload
+          ? payload.items.map((item, i) => (isFileUrl(item.url) ? -1 : i)).filter(i => i >= 0)
+          : [],
+      )
       const valid = payload !== null
       statusEl.textContent = valid
         ? t('readLaterImportFound', { count: String(payload!.items.length) })
+          + (localCount > 0 ? ` · ${t('readLaterImportLocalNote', { count: String(localCount) })}` : '')
         : t('readLaterImportInvalid')
       statusEl.classList.toggle('is-valid', valid)
       rebuildList()

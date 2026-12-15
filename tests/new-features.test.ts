@@ -72,14 +72,111 @@ describe('popup select view', () => {
 })
 
 describe('read later share dialog', () => {
-  it('always exposes both the readable list and the LRL1 code with copy buttons', () => {
-    const proto = (ReadLaterWidget.prototype as any).showShareOverlay
-    expect(typeof proto).toBe('function')
-    const src = proto.toString()
-    expect(src).toContain('rlShareReadable')
-    expect(src).toContain('rlShareCode')
-    expect(src).toContain('rlShareCopyList')
-    expect(src).toContain('rlShareCopyCode')
+  const overlaySrc = () => (ReadLaterWidget.prototype as any).showShareOverlay.toString()
+
+  it('lets the user tick which links to share', () => {
+    const src = overlaySrc()
+    expect(src).toContain('rlShareList')
+    expect(src).toContain('read-later-share-cb')
+    expect(src).toContain('rlShareToggleAll')
+    expect(src).toContain('readLaterShareCount')
+    // Everything starts selected; the count and the select-all label follow.
+    expect(src).toContain('new Set(items.map((_, i) => i))')
+    expect(src).toContain('cb.checked = true')
+  })
+
+  it('copies only the selected links, in the chosen format', () => {
+    const src = overlaySrc()
+    expect(src).toContain('selectedItems()')
+    expect(src).toContain('formatReadableShare')
+    expect(src).toContain('encodeReadLaterShare')
+    expect(src).toContain('picked')
+    expect(src).toContain('copyBtn.disabled = chosen.size === 0')
+  })
+
+  it('offers to leave local and private links out of the share', () => {
+    const src = overlaySrc()
+    expect(src).toContain('isLocalOrPrivateUrl')
+    expect(src).toContain('rlShareFilter')
+    expect(src).toContain('readLaterShareExcludeLocalShort')
+    expect(src).toContain('visibleIndexes')
+    // Hidden rows also leave the selection, and the count follows.
+    expect(src).toContain('rowEls[i].hidden = excludeLocal')
+    expect(src).toContain('excludeLocal ? items.length - localIndexes.length : items.length')
+    // Unticking restores what was picked, not every local row.
+    expect(src).toContain('localWasChosen')
+    expect(src).toContain('localWasChosen.has(i)')
+    // display:flex on the row would otherwise defeat the hidden attribute.
+    expect(css).toContain('.read-later-share-item[hidden]')
+  })
+
+  it('places the exclude-local toggle in the footer as a chip', () => {
+    const src = overlaySrc()
+    // In the footer beside the primary action, not a full-width row of its own.
+    const footer = src.slice(src.indexOf('read-later-select-footer'), src.indexOf('rlShareFilter'))
+    expect(footer).toContain('read-later-select-footer')
+    const bar = src.slice(src.indexOf('read-later-share-bar'), src.indexOf('read-later-share-list'))
+    expect(bar).not.toContain('read-later-share-chip')
+    expect(src).not.toContain('read-later-share-filter')
+    // A toggle button, so the pressed state is exposed and styleable.
+    expect(src).toContain('aria-pressed="false"')
+    // Quotes are normalized by the transform, so match the call shape.
+    expect(src).toMatch(/excludeBtn\.setAttribute\(\s*['"]aria-pressed['"]/)
+    // The count moved out of the label into a badge.
+    expect(src).toContain('read-later-share-chip-count')
+    expect(css).toContain('.read-later-share-chip')
+    expect(css).toContain('.read-later-share-chip[aria-pressed="true"]')
+    // display:inline-flex on the chip would otherwise defeat hidden.
+    expect(css).toContain('.read-later-share-chip[hidden]')
+    // The footer keeps the primary action right-aligned now that it shares a row.
+    expect(css).toMatch(/#rlShareCopy \{[^}]*margin-left: auto/)
+    // A squeezed toolbar must not break chip labels across lines.
+    expect(css).toMatch(/\.read-later-share-format button \{[^}]*white-space: nowrap/)
+  })
+
+  it('offers a format switch and a single primary copy action', () => {
+    const src = overlaySrc()
+    expect(src).toContain('data-format="list"')
+    expect(src).toContain('data-format="code"')
+    expect(src).toContain('aria-pressed')
+    expect(src).toContain('id="rlShareCopy"')
+    expect(src).toContain('btn-primary')
+    // The old stacked textareas and twin secondary buttons are gone.
+    expect(src).not.toContain('rlShareReadable')
+    expect(src).not.toContain('rlShareCopyList')
+    expect(src).not.toContain('rlShareCopyCode')
+    expect(src).not.toContain('rlSharePreview')
+  })
+
+  it('does not touch the clipboard just by opening the dialog', () => {
+    const shareSrc = (ReadLaterWidget.prototype as any).share.toString()
+    expect(shareSrc).not.toContain('copyToClipboard')
+  })
+
+  it('confirms the copy in place as well as in the toast', () => {
+    expect(overlaySrc()).toContain('readLaterShareCopiedInline')
+    expect(overlaySrc()).toContain('is-copied')
+    expect(overlaySrc()).toContain('1400')
+  })
+
+  it('keeps dialog-triggered toasts above the overlay', () => {
+    expect(css).toContain('--z-toast: 560')
+    expect(css).toContain('--z-modal: 500')
+    expect(css).not.toContain('Toast must stay under modal dialogs')
+  })
+
+  it('scrolls a long list inside the dialog instead of overflowing it', () => {
+    const block = css.match(/\.read-later-share-list \{[^}]*\}/)?.[0] ?? ''
+    expect(block).toContain('max-height: 232px')
+    expect(block).toContain('overflow-y: auto')
+    expect(block).toContain('margin: 10px 16px 12px')
+    // A div sizes itself to the content box, so no width:100% overflow.
+    expect(block).not.toContain('width: 100%')
+  })
+
+  it('keeps the footer steady while the label swaps to the copied state', () => {
+    expect(css).toContain('.read-later-share-modal #rlShareCopy {')
+    expect(css).toContain('min-width: 104px')
   })
 
   it('does not use middle-ellipsis on item titles', () => {
@@ -149,8 +246,6 @@ describe('reverted effects stay gone', () => {
       '@keyframes vocab-row-in',
       '@keyframes vocab-row-out',
       '/* Line clamp — long read-later titles',
-      '.widget-action:active:not(:disabled)',
-      '.topbar-btn:active:not(:disabled)',
     ]
     for (const token of removed) {
       expect(allCss, token).not.toContain(token)
@@ -164,10 +259,44 @@ describe('reverted effects stay gone', () => {
     expect(widget).not.toContain('readLaterSelectedCount')
   })
 
-  it('keeps popup press feedback limited to the original background change', () => {
-    expect(popupCss).toContain('.popup-action:active')
-    expect(popupCss).not.toContain('--ease-out')
-    expect(popupCss).not.toMatch(/\.popup-action:active \{[^}]*transform/s)
+  it('keeps popup press feedback to the background plus the shared dip', () => {
+    const active = popupCss.match(/\.popup-action:active \{[^}]*\}/)?.[0] ?? ''
+    expect(active).toContain('background: var(--bg3)')
+    expect(active).toContain('transform: scale(.97)')
+    expect(active).toContain('transition-duration: 120ms')
+    expect(active).toContain('transition-timing-function: var(--ease-out)')
+    expect(popupCss).toContain('transform 220ms var(--ease-spring)')
+  })
+})
+
+describe('press feedback', () => {
+  const active = css.match(/\.topbar-btn:active:not\(:disabled\),[\s\S]*?\n\}/)?.[0] ?? ''
+
+  it('dips to .97 in 120ms on an ease-out curve while held', () => {
+    expect(active).toContain('transform: scale(.97)')
+    expect(active).toContain('transition-duration: 120ms')
+    expect(active).toContain('transition-timing-function: var(--ease-out)')
+  })
+
+  it('settles back on a spring curve when released', () => {
+    expect(css).toContain('--ease-spring: cubic-bezier(.34, 1.4, .64, 1)')
+    const base = css.match(/\.topbar-btn,\n\.quick-link,[\s\S]*?\n\}/)?.[0] ?? ''
+    expect(base).toContain('transition-timing-function: ease, ease, ease, ease, ease, ease, var(--ease-spring)')
+    expect(base).toContain('transform')
+  })
+
+  it('covers every compact control but leaves draggable rows alone', () => {
+    for (const selector of ['.quick-link', '.widget-action', '.btn-primary', '.btn-cancel', '.note-submit']) {
+      expect(active, selector).toContain(`${selector}:active`)
+    }
+    expect(active).toContain('.read-later-group-actions > [role="button"]:active')
+    expect(active).not.toContain('.card:active')
+    expect(active).not.toContain('.group-card:active')
+  })
+
+  it('drops the scale when reduced motion is requested', () => {
+    const reduced = css.match(/@media \(prefers-reduced-motion: reduce\) \{\n  \.topbar-btn:active[\s\S]*?\n\}/)?.[0] ?? ''
+    expect(reduced).toContain('transform: none')
   })
 })
 
@@ -193,3 +322,44 @@ describe('read-later group action buttons', () => {
     expect(fine).toContain('inset: -2px')
   })
 })
+
+describe('read later import matches what sharing produces', () => {
+  it('accepts both the LRL1 code and the readable list', () => {
+    expect(widget).toContain('parseReadLaterShare(codeEl.value)')
+    expect(widget).not.toContain('decodeReadLaterShare')
+  })
+
+  it('marks local file links and leaves them unchecked by default', () => {
+    expect(widget).toContain("badge.className = 'read-later-import-local'")
+    expect(widget).toContain('isFileUrl(item.url) ? -1 : i')
+    expect(widget).toContain('readLaterImportLocalNote')
+    expect(css).toContain('.read-later-import-local')
+    expect(zhCN).toContain('本地文件')
+  })
+
+  it('tells users that either format can be received', () => {
+    expect(zhCN).toContain('选择格式后复制')
+    expect(zhCN).toContain('粘贴 LRL1 分享码或链接列表')
+  })
+})
+
+/**
+ * Body of a rule whose selector occupies exactly these lines. Matching whole
+ * lines matters: a bare `.read-later-group-menu {` lookup would hit the second
+ * line of the shared `.card-context-menu, .read-later-group-menu` selector.
+ */
+function ruleBody(source: string, selector: string): string {
+  const lines = source.split('\n')
+  const wanted = selector.split('\n').map(l => l.trim())
+  for (let i = 0; i + wanted.length <= lines.length; i++) {
+    if (!wanted.every((w, k) => lines[i + k].trim() === w)) continue
+    // Skip a match that is only the tail of a comma-separated selector list.
+    if (i > 0 && lines[i - 1].trim().endsWith(',')) continue
+    const body: string[] = []
+    for (let j = i + wanted.length; j < lines.length; j++) {
+      if (lines[j].trim() === '}') return body.join('\n')
+      body.push(lines[j])
+    }
+  }
+  return ''
+}

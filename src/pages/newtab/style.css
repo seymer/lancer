@@ -40,7 +40,9 @@
   --z-panel: 300;
   --z-dropdown: 320;
   --z-menu: 350;
-  --z-toast: 400;
+  /* Above modal dialogs: copy/confirm feedback fired from inside a dialog
+     (share, import, file access) must not be dimmed behind the overlay. */
+  --z-toast: 560;
   --z-modal: 500;
   --z-hint: 900;
   --z-skip: 1000;
@@ -64,6 +66,9 @@
   --duration-normal: .2s;
   --duration-slow: .25s;
   --ease-out: cubic-bezier(.32, .72, 0, 1);
+  /* Release curve: settles back with a small overshoot so a press reads as
+     a physical tap instead of a snap. */
+  --ease-spring: cubic-bezier(.34, 1.4, .64, 1);
   /* Fonts are self-hosted or absent: keep the intended families first, then
      real fallbacks so the page never collapses to a generic default stack. */
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
@@ -3563,13 +3568,227 @@ html.is-dragging .sidebar-sortable-chosen {
   font-size: 10px;
 }
 
-.read-later-share-code-label {
-  margin-top: 10px;
+/* Local file badge — a file:// link points at the sender's disk, so imported
+   rows mark it and stay unchecked until the receiver opts in. */
+.read-later-import-local {
+  align-self: flex-start;
+  margin-top: 1px;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  background: var(--bg4);
+  color: var(--text3);
+  font-size: var(--text-micro);
+  line-height: 1.6;
+  white-space: nowrap;
 }
 
-.read-later-share-fields .read-later-import-code {
-  min-height: 70px;
-  resize: vertical;
+/* Share dialog: pick the items, pick the format, copy once. */
+.read-later-share-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px 0;
+}
+
+.read-later-share-format {
+  display: flex;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.read-later-share-format button {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text3);
+  font-size: 12px;
+  /* Without this a squeezed toolbar breaks "LRL1 分享码" across two lines
+     instead of overflowing, which reads as a layout bug. */
+  white-space: nowrap;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              border-color var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out);
+}
+
+.read-later-share-format button:hover {
+  border-color: var(--border-h);
+  color: var(--text2);
+}
+
+.read-later-share-format button[aria-pressed="true"] {
+  background: var(--accent-hover);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.read-later-share-count {
+  margin-left: auto;
+  flex: 0 0 auto;
+  color: var(--text3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.read-later-share-all {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.read-later-share-all:hover {
+  text-decoration: underline;
+}
+
+.read-later-share-list {
+  margin: 10px 16px 12px;
+  max-height: 232px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg3);
+}
+
+.read-later-share-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.read-later-share-item:last-child {
+  border-bottom: 0;
+}
+
+/* display:flex above outranks the UA rule for [hidden]. */
+.read-later-share-item[hidden] {
+  display: none;
+}
+
+.read-later-share-item:hover {
+  background: var(--bg4);
+}
+
+.read-later-share-cb {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.read-later-share-item-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.read-later-share-item-title,
+.read-later-share-item-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.read-later-share-item-title {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.read-later-share-item-url {
+  color: var(--text3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+/* Exclude-local toggle. A chip, not a full-width row with a bare checkbox:
+   the old sentence-style row read like a form field wedged between the toolbar
+   and the list. It is a modifier on the list, so it is styled like the format
+   chips but kept quieter — solid border, no fill until pressed. */
+.read-later-share-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  padding: 3px 9px 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text3);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              border-color var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out);
+}
+
+/* display:inline-flex above outranks the UA rule for [hidden]. */
+.read-later-share-chip[hidden] {
+  display: none;
+}
+
+.read-later-share-chip i {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.read-later-share-chip:hover {
+  border-color: var(--border-h);
+  color: var(--text2);
+}
+
+.read-later-share-chip[aria-pressed="true"] {
+  background: var(--accent-hover);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Count badge. Quiet at rest so the chip does not out-shout the format chips. */
+.read-later-share-chip-count {
+  min-width: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--bg4);
+  color: var(--text3);
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+}
+
+.read-later-share-chip[aria-pressed="true"] .read-later-share-chip-count {
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+/* Footer: quiet scope toggle on the left, the one primary action on the right.
+   The toolbar row cannot hold a fourth control at a 400px dialog width
+   (four controls need 374–408px of a 368px content box), so the exclude-local
+   toggle lives here instead of wrapping the format chips. */
+.read-later-share-modal .read-later-select-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+}
+
+/* margin-left:auto pins the action right; min-width keeps the footer steady
+   while the label swaps to the copied state. */
+.read-later-share-modal #rlShareCopy {
+  margin-left: auto;
+  min-width: 104px;
+}
+
+.read-later-share-modal #rlShareCopy:disabled {
+  opacity: .5;
+  cursor: not-allowed;
 }
 
 .read-later-file-access-url {
@@ -5522,7 +5741,7 @@ html.is-dragging .sidebar-sortable-chosen {
   opacity: 0;
   transition: background-color .25s ease-out, border-color .25s ease-out, color .25s ease-out, fill .25s ease-out, opacity .25s ease-out, transform .25s ease-out, box-shadow .25s ease-out;
   pointer-events: none;
-  /* Toast must stay under modal dialogs. */
+  /* Sits above modal dialogs (--z-modal) so dialog-triggered feedback shows. */
   z-index: var(--z-toast);
   width: max-content;
   max-width: calc(100vw - 32px);
@@ -6305,4 +6524,45 @@ html.locale-swapping body { opacity: 0; transition: opacity .15s ease; }
   border: .5px solid var(--border);
   border-radius: 4px;
   padding: 0 4px;
+}
+
+/* ── Press feedback ───────────────────────────────────────────────
+   Pressing dips to .97 over 120ms on an ease-out curve so the click
+   registers immediately; releasing hands the transform back to the base
+   rule, which uses a spring curve and settles instead of snapping.
+   Scoped to controls — draggable cards and rows keep their own motion. */
+.topbar-btn,
+.quick-link,
+.widget-action,
+.btn-primary,
+.btn-cancel,
+.note-submit,
+.read-later-group-actions > [role="button"] {
+  transition-property: background-color, border-color, color, fill, opacity, box-shadow, transform;
+  transition-duration: var(--duration-normal), var(--duration-normal), var(--duration-normal), var(--duration-normal), var(--duration-normal), var(--duration-normal), 220ms;
+  transition-timing-function: ease, ease, ease, ease, ease, ease, var(--ease-spring);
+}
+
+.topbar-btn:active:not(:disabled),
+.quick-link:active:not(:disabled),
+.widget-action:active:not(:disabled),
+.btn-primary:active:not(:disabled),
+.btn-cancel:active:not(:disabled),
+.note-submit:active:not(:disabled),
+.read-later-group-actions > [role="button"]:active {
+  transform: scale(.97);
+  transition-duration: 120ms;
+  transition-timing-function: var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar-btn:active:not(:disabled),
+  .quick-link:active:not(:disabled),
+  .widget-action:active:not(:disabled),
+  .btn-primary:active:not(:disabled),
+  .btn-cancel:active:not(:disabled),
+  .note-submit:active:not(:disabled),
+  .read-later-group-actions > [role="button"]:active {
+    transform: none;
+  }
 }

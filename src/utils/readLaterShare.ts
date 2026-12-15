@@ -34,12 +34,22 @@ function fromBase64Url(text: string): string {
   return new TextDecoder().decode(bytes)
 }
 
-/** Only absolute http(s) URLs are allowed in a share code. */
+/** Absolute local file URL, e.g. file:///Users/me/page.html */
+export function isLocalFileUrl(url: string): boolean {
+  return /^file:\/\/\//i.test(url) && url.length > 'file:///'.length
+}
+
+/**
+ * Only absolute http(s) and absolute local file URLs are allowed in a share
+ * code. `file://host/share` is a network share that the extension cannot
+ * open, so it is rejected along with javascript:/data:/chrome:.
+ */
 function normalizeUrl(raw: string): string | null {
   const cleaned = raw.replace(/[\x00-\x1f\x7f]/g, '').trim()
   if (!cleaned) return null
   try {
     const url = new URL(cleaned)
+    if (url.protocol === 'file:') return isLocalFileUrl(cleaned) ? url.href : null
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
     return url.href
   } catch {
@@ -59,10 +69,14 @@ export function encodeReadLaterShare(payload: ReadLaterSharePayload): string {
 /**
  * Human-readable sharing format: one "title — URL" line per link. This is
  * meant to be pasted straight into a chat or document, unlike the LRL1 code
- * which only Lancer can import.
+ * which only Lancer can import. A link without a distinct title prints as a
+ * bare URL so re-importing it does not produce "url — url".
  */
 export function formatReadableShare(items: { url: string; title: string }[]): string {
-  return items.map(item => `${item.title || item.url} — ${item.url}`).join('\n')
+  return items.map((item) => {
+    const title = (item.title || '').trim()
+    return !title || title === item.url ? item.url : `${title} — ${item.url}`
+  }).join('\n')
 }
 
 /**
@@ -95,4 +109,54 @@ export function decodeReadLaterShare(code: string): ReadLaterSharePayload | null
   } catch {
     return null
   }
+}
+
+/**
+ * Split one pasted line into title + URL. Our readable format is
+ * "title — URL", but titles may contain dashes themselves, so only the last
+ * separator whose right-hand side is a valid URL counts. Bare URLs are kept
+ * as-is with the URL acting as the title.
+ */
+function parseReadableLine(line: string): { url: string; title: string } | null {
+  const whole = normalizeUrl(line)
+  if (whole) return { url: whole, title: whole }
+
+  const separators = [...line.matchAll(/[—–\t]/g)].map(match => match.index ?? 0)
+  for (let i = separators.length - 1; i >= 0; i--) {
+    const url = normalizeUrl(line.slice(separators[i] + 1))
+    if (!url) continue
+    const title = line.slice(0, separators[i]).trim()
+    return { url, title: (title || url).slice(0, MAX_TITLE_LEN) }
+  }
+  return null
+}
+
+/** Parse a pasted "title — URL" / bare-URL list, dropping duplicates. */
+function parseReadableList(text: string): { url: string; title: string }[] {
+  const items: { url: string; title: string }[] = []
+  const seen = new Set<string>()
+  for (const rawLine of text.split(/\r?\n/)) {
+    if (items.length >= MAX_ITEMS) break
+    // Tolerate bullets and numbered lists pasted from Notes or a chat.
+    const line = rawLine.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()
+    if (!line) continue
+    const parsed = parseReadableLine(line)
+    if (!parsed || seen.has(parsed.url)) continue
+    seen.add(parsed.url)
+    items.push(parsed)
+  }
+  return items
+}
+
+/**
+ * Accept either share format: an `LRL1:` code, or the readable list we hand
+ * out. Sharing offers both, so importing must accept both — otherwise the
+ * list can be sent but never received. Returns null when nothing parses.
+ */
+export function parseReadLaterShare(input: string): ReadLaterSharePayload | null {
+  const trimmed = input.trim()
+  if (!trimmed) return null
+  if (trimmed.startsWith(PREFIX)) return decodeReadLaterShare(trimmed)
+  const items = parseReadableList(trimmed)
+  return items.length > 0 ? { items } : null
 }

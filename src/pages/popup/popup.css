@@ -22,6 +22,9 @@
   --text-on-success: #0d2b1a;
   --red: #dc2626;
   --warning: #8a5a00;
+  /* Press feedback: dip fast on an ease-out curve, settle back on a spring. */
+  --ease-out: cubic-bezier(.32, .72, 0, 1);
+  --ease-spring: cubic-bezier(.34, 1.4, .64, 1);
 }
 
 [data-theme="dark"] {
@@ -185,7 +188,7 @@ body {
   border: .5px solid var(--border);
   background: var(--bg);
   text-align: left;
-  transition: background .12s;
+  transition: background .12s, transform 220ms var(--ease-spring);
 }
 
 .popup-action:last-child {
@@ -198,6 +201,9 @@ body {
 
 .popup-action:active {
   background: var(--bg3);
+  transform: scale(.97);
+  transition-duration: 120ms;
+  transition-timing-function: var(--ease-out);
 }
 
 .popup-action.primary {
