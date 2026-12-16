@@ -6,6 +6,7 @@ import {
   cleanString,
   normalizeFaviconDomain,
   normalizeHttpUrl,
+  normalizeNavIcon,
   normalizeNavItemUrl,
   normalizeVersion,
   safeIconName,
@@ -34,35 +35,9 @@ export function sanitizeSettings(raw: Partial<AppSettings>, defaults: AppSetting
   return { ...normalized, syncEnabled: defaults.syncEnabled }
 }
 
-const SAFE_UPLOAD_PREFIX = ['data:image/', 'blob:']
-
-const SAFE_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/
-const SAFE_REMIX_RE = /^ri-[a-z0-9-]+$/
-
+/** Icon sanitization is shared with stored-data normalization. */
 function sanitizeIcon(raw: unknown): NavItem['icon'] {
-  const fallback = { type: 'remix' as const, value: 'ri-link-line', color: '#4f9cf9' }
-  if (!raw || typeof raw !== 'object') return fallback
-  const obj = raw as Record<string, unknown>
-  const type = obj.type as string
-  const value = typeof obj.value === 'string' ? obj.value : ''
-  const color = typeof obj.color === 'string' && SAFE_COLOR_RE.test(obj.color as string) ? obj.color as string : '#4f9cf9'
-
-  if (type === 'upload') {
-    if (!SAFE_UPLOAD_PREFIX.some(p => value.startsWith(p))) return fallback
-    // Reject SVG (can contain embedded JavaScript)
-    if (value.toLowerCase().includes('svg')) return fallback
-    // Enforce 500KB max to prevent storage exhaustion
-    if (value.length > 500_000) return fallback
-    return { type: 'upload', value, color }
-  }
-  if (type === 'remix') {
-    const safeValue = SAFE_REMIX_RE.test(value) ? value : fallback.value
-    return { type: 'remix', value: safeValue, color }
-  }
-  if (type === 'auto' || type === 'text') {
-    return { type, value: value.slice(0, 4), color }
-  }
-  return fallback
+  return normalizeNavIcon(raw)
 }
 
 function sanitizeItem(raw: Partial<NavItem>): NavItem {

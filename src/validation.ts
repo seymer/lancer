@@ -9,6 +9,7 @@ import type {
   ClockFormat,
   ConfirmPolicy,
   FaviconSource,
+  IconConfig,
   LanguageSetting,
   OpenLinkIn,
   RemixIconStyle,
@@ -41,6 +42,38 @@ export function safeIconName(value: unknown, fallback = DEFAULT_QUICK_LINK_ICON)
   return typeof value === 'string' && value.length <= 100 && SAFE_ICON_RE.test(value) ? value : fallback
 }
 
+const SAFE_UPLOAD_PREFIX = ['data:image/', 'blob:']
+const SAFE_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/
+
+/**
+ * Normalize a nav icon before it is persisted or rendered. Uploaded icons are
+ * data URLs, so cap the value here too — import sanitization alone cannot
+ * protect data written directly by an older or hostile extension context.
+ */
+export function normalizeNavIcon(raw: unknown): IconConfig {
+  const fallback: IconConfig = { type: 'remix', value: 'ri-link-line', color: '#4f9cf9' }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fallback
+  const obj = raw as Record<string, unknown>
+  const type = obj.type
+  const value = typeof obj.value === 'string' ? obj.value : ''
+  const color = typeof obj.color === 'string' && SAFE_COLOR_RE.test(obj.color)
+    ? obj.color : fallback.color
+
+  if (type === 'upload') {
+    if (!SAFE_UPLOAD_PREFIX.some(prefix => value.startsWith(prefix))) return fallback
+    if (value.toLowerCase().includes('svg')) return fallback
+    if (value.length > IMPORT_LIMITS.uploadIcon) return fallback
+    return { type: 'upload', value, color }
+  }
+  if (type === 'remix') {
+    return { type: 'remix', value: safeIconName(value, fallback.value), color }
+  }
+  if (type === 'auto' || type === 'text') {
+    return { type, value: value.slice(0, 4), color }
+  }
+  return fallback
+}
+
 export const VALID_THEMES = ['dark', 'light', 'auto'] as const
 
 export const VALID_CARD_SIZES: CardSize[] = ['s', 'm', 'l']
@@ -70,13 +103,18 @@ export const IMPORT_LIMITS = {
   countdowns: 100,
   notes: 2000,
   noteFolders: 100,
-  readLaterItems: 2000,
+  /** Global Read Later item cap across ungrouped + every group, not per group. */
+  readLaterItems: 800,
   readLaterGroups: 200,
+  readLaterUrl: 1000,
   quickLinks: 300,
   calendarNotes: 2000,
-  groups: 100,
-  groupItems: 500,
-  workspaces: 100,
+  groups: 50,
+  groupItems: 100,
+  workspaces: 20,
+  seenReminders: 500,
+  /** Uploaded icons are stored as data URLs; cap them at 500 KB of characters. */
+  uploadIcon: 500_000,
   label: 100,
   name: 200,
   title: 300,

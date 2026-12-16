@@ -1,7 +1,9 @@
 import type { AppData, AppSettings, CalendarNote, ConfirmPolicy, CountdownItem, NavGroup, NavItem, NoteFolder, NoteItem, OpenLinkIn, QuickLink, QuickLinksMode, ReadLaterGroup, ReadLaterItem, ReadLaterData, SidebarWidgetId, TimezoneConfig, Workspace, WorkspaceData } from '../types'
 import type { LocaleCode } from '../i18n'
 import { detectBrowserLocale } from '../i18n'
-import { ISO_DATE_RE, IMPORT_LIMITS, VALID_CONFIRM_POLICY, VALID_OPEN_LINK, VALID_SEARCH_ENGINES, VALID_WIDGET_IDS, cleanString, normalizeFaviconDomain, normalizeNavItemUrl, safeIconName } from '../validation'
+import { ISO_DATE_RE, IMPORT_LIMITS, VALID_CONFIRM_POLICY, VALID_OPEN_LINK, VALID_SEARCH_ENGINES, VALID_WIDGET_IDS, cleanString, normalizeFaviconDomain, normalizeNavIcon, normalizeNavItemUrl, safeIconName } from '../validation'
+import { assertStorageBudget } from '../utils/storageBudget'
+import { pruneExpiredTrash } from '../utils/notes'
 
 const DATA_KEY = 'lancer_data'
 const NOTES_KEY = 'lancer_notes'
@@ -415,6 +417,7 @@ function writeJson(key: string, value: object): Promise<void> {
         payload = JSON.stringify(mergeValues(base, value, remote))
       }
     }
+    assertStorageBudget(key, payload)
     recordSelfWrite(key, payload)
     await chromeSetChecked(key, payload)
 
@@ -427,6 +430,7 @@ function writeJson(key: string, value: object): Promise<void> {
       const base = origin && origin.key === key ? tryParse(origin.raw) : mine
       if (remote !== undefined && mine !== undefined && base !== undefined) {
         payload = JSON.stringify(mergeValues(base, mine, remote))
+        assertStorageBudget(key, payload)
         recordSelfWrite(key, payload)
         await chromeSetChecked(key, payload)
       }
@@ -545,6 +549,7 @@ export function normalizeNavItems(value: unknown): NavItem[] {
     name: item.name.slice(0, IMPORT_LIMITS.name),
     url: normalizeNavItemUrl(item.url),
     desc: item.desc.slice(0, IMPORT_LIMITS.text),
+    icon: normalizeNavIcon(item.icon),
     faviconSource: item.faviconSource,
     faviconDomain: normalizeFaviconDomain(item.faviconDomain),
   }))
@@ -678,7 +683,7 @@ export function normalizeNotes(value: unknown): NoteItem[] {
   if (!Array.isArray(value)) return []
   // Completion flags from older versions are intentionally ignored: notes are
   // plain editable text now, and their order is the only state they carry.
-  return value.slice(0, IMPORT_LIMITS.notes)
+  const notes = value.slice(0, IMPORT_LIMITS.notes)
     .filter((item): item is NoteItem => isRecord(item)
       && typeof item.id === 'string' && typeof item.text === 'string'
       && typeof item.createdAt === 'number' && Number.isFinite(item.createdAt))
@@ -694,6 +699,7 @@ export function normalizeNotes(value: unknown): NoteItem[] {
       if (typeof item.deletedAt === 'number' && Number.isFinite(item.deletedAt)) note.deletedAt = item.deletedAt
       return note
     })
+  return pruneExpiredTrash(notes)
 }
 
 export function normalizeNoteFolders(value: unknown): NoteFolder[] {
@@ -763,10 +769,60 @@ export function normalizeQuickLinks(value: unknown): QuickLink[] | null {
     }))
 }
 
+/** Groups now live only in `lancer_workspace_<id>`; lancer_data keeps settings. */
+function stripGlobalGroups(data: AppData): AppData {
+  return { version: data.version, settings: data.settings, groups: [] }
+}
+
+function stripMergedGroups(merged: unknown): unknown {
+  return isRecord(merged) ? { ...merged, groups: [] } : merged
+}
+
+function applyGlobalPersisted(data: AppData, persisted: unknown): void {
+  if (!isRecord(persisted)) return
+  if (typeof persisted.version === 'string') data.version = persisted.version
+  if (isRecord(persisted.settings)) applyMerged(data.settings, persisted.settings)
+}
+
+/** Write settings + version, merging concurrent edits without restoring duplicate groups. */
+async function writeGlobalData(data: AppData): Promise<void> {
+  await withStorageWrite(DATA_KEY, async () => {
+    const origin = readOrigin(data)
+    const value = stripGlobalGroups(data)
+    let payload = JSON.stringify(value)
+    const before = await chromeGet(DATA_KEY)
+    if (origin && origin.key === DATA_KEY && before && before !== origin.raw) {
+      const base = tryParse(origin.raw)
+      const remote = tryParse(before)
+      if (base !== undefined && remote !== undefined) {
+        payload = JSON.stringify(stripMergedGroups(mergeValues(base, value, remote)))
+      }
+    }
+    assertStorageBudget(DATA_KEY, payload)
+    recordSelfWrite(DATA_KEY, payload)
+    await chromeSetChecked(DATA_KEY, payload)
+
+    const after = await chromeGet(DATA_KEY)
+    if (after && after !== payload) {
+      const base = origin?.key === DATA_KEY ? tryParse(origin.raw) : tryParse(payload)
+      const mine = tryParse(payload)
+      const remote = tryParse(after)
+      if (base !== undefined && mine !== undefined && remote !== undefined) {
+        payload = JSON.stringify(stripMergedGroups(mergeValues(base, mine, remote)))
+        assertStorageBudget(DATA_KEY, payload)
+        recordSelfWrite(DATA_KEY, payload)
+        await chromeSetChecked(DATA_KEY, payload)
+      }
+    }
+    applyGlobalPersisted(data, tryParse(payload))
+    attachOrigin(data, DATA_KEY, payload)
+  })
+}
+
 /** Persist a default record so every caller shares the same merge baseline. */
 async function seedDefaultData(): Promise<AppData> {
   const data = getDefaultData(detectBrowserLocale())
-  const raw = JSON.stringify(data)
+  const raw = JSON.stringify(stripGlobalGroups(data))
   await withStorageWrite(DATA_KEY, async () => {
     recordSelfWrite(DATA_KEY, raw)
     await chromeSet(DATA_KEY, raw)
@@ -774,31 +830,57 @@ async function seedDefaultData(): Promise<AppData> {
   return attachOrigin(data, DATA_KEY, raw)
 }
 
+/**
+ * Load settings from lancer_data and groups from the active workspace.
+ * Existing installs that have not been migrated yet still read their legacy
+ * lancer_data.groups as a fallback.
+ */
 export async function loadData(): Promise<AppData> {
   const raw = await chromeGet(DATA_KEY)
   if (!raw) return seedDefaultData()
   try {
     const parsed: unknown = JSON.parse(raw)
     if (!isRecord(parsed)) return seedDefaultData()
-    return attachOrigin({
+    const legacyGroups = normalizeGroups(parsed.groups).slice(0, IMPORT_LIMITS.groups)
+    const workspaceId = await chromeGet(CURRENT_WORKSPACE_KEY)
+    const workspaceRaw = workspaceId ? await chromeGet(WORKSPACE_DATA_PREFIX + workspaceId) : null
+    // Fall back to legacy groups only when the referenced workspace record is
+    // missing; an existing (even empty) workspace is the source of truth.
+    const hasWorkspace = workspaceId !== null && workspaceRaw !== null
+    const groups = hasWorkspace ? (await loadWorkspaceData(workspaceId!)).groups : legacyGroups
+    const data = attachOrigin({
       version: typeof parsed.version === 'string' ? parsed.version : DATA_SCHEMA_VERSION,
-      groups: normalizeGroups(parsed.groups).slice(0, IMPORT_LIMITS.groups),
+      groups,
       settings: normalizeSettings(parsed.settings),
     }, DATA_KEY, raw)
+    if (hasWorkspace && JSON.stringify(legacyGroups) !== '[]') {
+      // One-time cleanup: the duplicate groups are no longer needed in
+      // lancer_data once the workspace record owns them.
+      try { await writeGlobalData(data) } catch { /* keep serving the clean copy */ }
+    }
+    return data
   } catch {
     return seedDefaultData()
   }
 }
 
 export async function saveData(data: AppData): Promise<void> {
-  await writeJson(DATA_KEY, data)
+  await writeGlobalData(data)
 }
 
 export async function loadNotes(): Promise<NoteItem[]> {
   const raw = await chromeGet(NOTES_KEY)
   if (!raw) return []
   try {
-    return attachOrigin(normalizeNotes(JSON.parse(raw)), NOTES_KEY, raw)
+    const parsed: unknown = JSON.parse(raw)
+    const notes = normalizeNotes(parsed)
+    const data = attachOrigin(notes, NOTES_KEY, raw)
+    if (JSON.stringify(data) !== JSON.stringify(parsed)) {
+      // Pruned trash stays pruned across contexts; failures leave the in-memory
+      // copy clean and the next successful save retries the cleanup.
+      try { await writeJson(NOTES_KEY, data) } catch { /* keep the clean copy */ }
+    }
+    return data
   } catch {
     return []
   }
@@ -1005,63 +1087,94 @@ async function pushRlRecords(data: ReadLaterData, cache: Map<string, ReadLaterSy
   }
 }
 
+function capRlEntry<T extends { id: string; url: string; title: string }>(item: T): T {
+  return {
+    ...item,
+    id: item.id.slice(0, IMPORT_LIMITS.id),
+    url: item.url.slice(0, IMPORT_LIMITS.readLaterUrl),
+    title: item.title.slice(0, IMPORT_LIMITS.title),
+  }
+}
+
+/**
+ * Enforce one global item budget across ungrouped links and every group.
+ * The old per-group limit multiplied by the group count and could theoretically
+ * store hundreds of thousands of links. Mutates the caller's arrays so write
+ * callers keep the exact object carrying its storage merge origin.
+ */
+export function capReadLaterData(data: ReadLaterData): ReadLaterData {
+  let remaining = IMPORT_LIMITS.readLaterItems
+  const ungroupedSource = Array.isArray(data.ungrouped) ? data.ungrouped : []
+  const groupSource = Array.isArray(data.groups) ? data.groups : []
+  const ungrouped: ReadLaterItem[] = ungroupedSource.slice(0, remaining).map(item => ({
+    ...capRlEntry(item),
+    addedAt: typeof item.addedAt === 'number' && Number.isFinite(item.addedAt) ? item.addedAt : 0,
+  }))
+  remaining -= ungrouped.length
+  const groups: ReadLaterGroup[] = groupSource.slice(0, IMPORT_LIMITS.readLaterGroups).map(group => {
+    const items = (Array.isArray(group.items) ? group.items : []).slice(0, remaining).map(capRlEntry)
+    remaining -= items.length
+    return {
+      ...group,
+      id: group.id.slice(0, IMPORT_LIMITS.id),
+      ...(typeof group.name === 'string' ? { name: group.name.slice(0, IMPORT_LIMITS.name) } : {}),
+      addedAt: typeof group.addedAt === 'number' && Number.isFinite(group.addedAt) ? group.addedAt : 0,
+      items,
+    }
+  })
+  data.ungrouped.splice(0, data.ungrouped.length, ...ungrouped)
+  data.groups.splice(0, data.groups.length, ...groups)
+  return data
+}
+
 /** Shared normalizer for locally stored and imported Read Later collections. */
 export function normalizeReadLaterData(value: unknown): ReadLaterData {
   if (!value || typeof value !== 'object') return { ungrouped: [], groups: [] }
   const parsed = value as Partial<ReadLaterData>
-  const ungrouped = Array.isArray(parsed.ungrouped)
-    ? parsed.ungrouped.slice(0, IMPORT_LIMITS.readLaterItems)
+  const ungrouped: ReadLaterItem[] = Array.isArray(parsed.ungrouped)
+    ? parsed.ungrouped
       .filter((x): x is ReadLaterItem => !!x && typeof x.id === 'string' && typeof x.url === 'string' && typeof x.title === 'string')
       .map(x => ({
         id: x.id.slice(0, IMPORT_LIMITS.id),
-        url: x.url.slice(0, IMPORT_LIMITS.url),
+        url: x.url.slice(0, IMPORT_LIMITS.readLaterUrl),
         title: x.title.slice(0, IMPORT_LIMITS.title),
         addedAt: typeof x.addedAt === 'number' && Number.isFinite(x.addedAt) ? x.addedAt : 0,
       }))
     : []
-  const groups = Array.isArray(parsed.groups)
-    ? parsed.groups.slice(0, IMPORT_LIMITS.readLaterGroups)
+  const groups: ReadLaterGroup[] = Array.isArray(parsed.groups)
+    ? parsed.groups
       .filter(g => !!g && typeof g.id === 'string' && Array.isArray(g.items))
       .map(g => ({
         id: g.id.slice(0, IMPORT_LIMITS.id),
         ...(typeof g.name === 'string' ? { name: g.name.slice(0, IMPORT_LIMITS.name) } : {}),
         addedAt: typeof g.addedAt === 'number' && Number.isFinite(g.addedAt) ? g.addedAt : 0,
-        items: g.items.slice(0, IMPORT_LIMITS.readLaterItems).filter((it: unknown) => !!it
-          && typeof (it as { id?: unknown }).id === 'string'
-          && typeof (it as { url?: unknown }).url === 'string'
-          && typeof (it as { title?: unknown }).title === 'string')
+        items: g.items
+          .filter((it: unknown) => !!it
+            && typeof (it as { id?: unknown }).id === 'string'
+            && typeof (it as { url?: unknown }).url === 'string'
+            && typeof (it as { title?: unknown }).title === 'string')
           .map((it: { id: string; url: string; title: string }) => ({
             id: it.id.slice(0, IMPORT_LIMITS.id),
-            url: it.url.slice(0, IMPORT_LIMITS.url),
+            url: it.url.slice(0, IMPORT_LIMITS.readLaterUrl),
             title: it.title.slice(0, IMPORT_LIMITS.title),
           })),
       }))
     : []
-  return { ungrouped, groups }
+  return capReadLaterData({ ungrouped, groups })
 }
 
 function parseLocalReadLater(raw: string | null): ReadLaterData {
   if (!raw) return { ...DEFAULT_READ_LATER, ungrouped: [], groups: [] }
-  try {
-    const parsed = JSON.parse(raw) as ReadLaterData
-    const ungrouped = Array.isArray(parsed.ungrouped)
-      ? parsed.ungrouped.filter(x => x && typeof x.id === 'string' && typeof x.url === 'string' && typeof x.title === 'string')
-      : []
-    const groups = Array.isArray(parsed.groups)
-      ? parsed.groups.filter(g => g && typeof g.id === 'string' && Array.isArray(g.items)).map(g => ({
-        ...g,
-        items: g.items.filter((it: unknown) => it && typeof (it as { id?: unknown }).id === 'string'
-          && typeof (it as { url?: unknown }).url === 'string' && typeof (it as { title?: unknown }).title === 'string'),
-      }))
-      : []
-    return { ungrouped, groups }
-  } catch {
-    return { ...DEFAULT_READ_LATER, ungrouped: [], groups: [] }
-  }
+  return normalizeReadLaterData(tryParse(raw))
 }
 
 export async function getReadLaterData(): Promise<ReadLaterData> {
-  const localData = parseLocalReadLater(await chromeGet(READ_LATER_KEY))
+  const rawLocal = await chromeGet(READ_LATER_KEY)
+  const localData = parseLocalReadLater(rawLocal)
+  // Persist one-time normalization (including the global item cap) so an old
+  // oversized record stops occupying storage on the very first read.
+  const localNeedsCleanup = rawLocal !== null
+    && JSON.stringify(localData) !== JSON.stringify(tryParse(rawLocal))
   const cache = await ensureRlSyncCache()
   const firstLoad = cache.size === 0
 
@@ -1069,18 +1182,22 @@ export async function getReadLaterData(): Promise<ReadLaterData> {
     const cached = cache.get(rec.id)
     return cached && !cached.d && rlSignature(cached) === rlSignature(rec) ? { ...rec, u: cached.u } : rec
   })
-  const data = rlDataFromRecords(rlMerge(localRecords, [...cache.values()]))
+  const merged = rlDataFromRecords(rlMerge(localRecords, [...cache.values()]))
+  const beforeCap = JSON.stringify(merged)
+  const data = capReadLaterData(merged)
+  const capped = JSON.stringify(data) !== beforeCap
 
-  if (firstLoad && (data.ungrouped.length > 0 || data.groups.length > 0)) {
+  if ((firstLoad && (data.ungrouped.length > 0 || data.groups.length > 0)) || capped) {
     await pushRlRecords(data, cache)
   }
-  if (JSON.stringify(data) !== JSON.stringify(localData)) {
+  if (localNeedsCleanup || JSON.stringify(data) !== JSON.stringify(localData)) {
     await writeJson(READ_LATER_KEY, data)
   }
   return attachOrigin(data, READ_LATER_KEY, JSON.stringify(data))
 }
 
 export async function saveReadLaterData(data: ReadLaterData): Promise<void> {
+  capReadLaterData(data)
   const cache = await ensureRlSyncCache()
   await pushRlRecords(data, cache)
   await writeJson(READ_LATER_KEY, data)
@@ -1124,6 +1241,7 @@ export function subscribeReadLaterStorage(callback: () => void): () => void {
       return cached && !cached.d && rlSignature(cached) === rlSignature(rec) ? { ...rec, u: cached.u } : rec
     })
     const merged = rlDataFromRecords(rlMerge(localRecords, [...cache.values()]))
+    capReadLaterData(merged)
     if (JSON.stringify(merged) !== JSON.stringify(localData)) {
       await writeJson(READ_LATER_KEY, merged)
       // The local onChanged listener above notifies the UI.
@@ -1324,18 +1442,33 @@ export async function clearSyncedCloudData(): Promise<void> {
  * Keys of reminder occurrences the user has already seen (`id:occurrence`).
  * Only current-window keys are kept, so the list never grows unbounded.
  */
+function capSeenReminders(keys: string[]): string[] {
+  return keys.slice(-IMPORT_LIMITS.seenReminders)
+}
+
 export async function getSeenReminders(): Promise<string[]> {
   const raw = await chromeGet(CAL_BADGE_SEEN_KEY)
   if (!raw) return []
   try {
     const parsed = JSON.parse(raw) as unknown
-    return attachOrigin(Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string') : [], CAL_BADGE_SEEN_KEY, raw)
+    const filtered = Array.isArray(parsed)
+      ? parsed.filter((k): k is string => typeof k === 'string')
+      : []
+    const capped = capSeenReminders(filtered)
+    const result = attachOrigin(capped, CAL_BADGE_SEEN_KEY, raw)
+    if (capped.length !== filtered.length) {
+      // Persist the cleanup so an old oversized record does not stay forever.
+      try { await writeJson(CAL_BADGE_SEEN_KEY, result) } catch { /* keep the capped copy in memory */ }
+    }
+    return result
   } catch {
     return []
   }
 }
 
 export async function saveSeenReminders(keys: string[]): Promise<void> {
+  const capped = capSeenReminders(keys)
+  keys.splice(0, keys.length, ...capped)
   await writeJson(CAL_BADGE_SEEN_KEY, keys)
 }
 
@@ -1451,4 +1584,6 @@ export async function migrateToWorkspaces(): Promise<void> {
   await saveWorkspaces([defaultWorkspace])
   await setCurrentWorkspaceId(defaultWorkspace.id)
   await saveWorkspaceData(defaultWorkspace.id, { groups: oldData.groups })
+  // Drop the legacy copy now that the workspace record owns the groups.
+  await saveData(oldData)
 }

@@ -4,6 +4,7 @@ import { NoteWidget } from '../src/components/NoteWidget'
 import { CalendarPopover } from '../src/components/CalendarPopover'
 import { initLocale, t } from '../src/i18n'
 import { formatNoteTimestamp } from '../src/utils/time'
+import { TRASH_RETENTION_MS } from '../src/utils/notes'
 import {
   clearSyncedCloudData,
   getCalendarNotes,
@@ -935,6 +936,28 @@ describe('note widget behavior', () => {
 
     expect(storedNotes().map(n => n.id)).toEqual(['base', 'local', 'remote'])
     expect(notes.map(n => n.id)).toEqual(['base', 'local', 'remote'])
+  })
+
+  it('retires old trash on the date tick but leaves an unsaved draft intact', async () => {
+    const now = Date.now()
+    const old: NoteItem = { id: 'old', text: 'Old trash', createdAt: 1, deletedAt: now - TRASH_RETENTION_MS - 1000 }
+    const active: NoteItem = { id: 'active', text: 'Keep me', createdAt: 2 }
+    store.set(NOTES_KEY, JSON.stringify([old, active]))
+    mount([old, active])
+
+    // An actively typed draft blocks the cleanup so a remote reload cannot
+    // discard it; the expired note must survive until the draft is safe.
+    const input = document.querySelector<HTMLTextAreaElement>('#noteInputField')!
+    input.value = 'Unsaved draft'
+    input.dispatchEvent(new Event('input'))
+    document.dispatchEvent(new CustomEvent('lancer:date-tick'))
+    expect(storedNotes().map(note => note.id)).toEqual(['old', 'active'])
+
+    input.dispatchEvent(new Event('blur'))
+    await vi.waitFor(() => expect(storedNotes().map(note => note.id)).toContain('old'))
+    document.dispatchEvent(new CustomEvent('lancer:date-tick'))
+    await vi.waitFor(() => expect(storedNotes().map(note => note.id)).toEqual(['active']))
+    expect(document.querySelectorAll('#noteItemsContainer .note-item')).toHaveLength(1)
   })
 
   it('keeps legacy > text editable and caps input at the shared limit', async () => {

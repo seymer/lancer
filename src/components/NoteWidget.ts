@@ -11,7 +11,7 @@ import {
 import { t, getLocale } from '../i18n'
 import { escHtml, escAttr } from '../utils/escHtml'
 import { showUndoToast } from '../utils/toast'
-import { restoreNoteItem } from '../utils/notes'
+import { pruneExpiredTrash, restoreNoteItem } from '../utils/notes'
 import { formatNoteDate, formatNoteTimestamp } from '../utils/time'
 import {
   applyMarkdownFormat,
@@ -113,8 +113,17 @@ export class NoteWidget {
     void this.reloadFolders()
   }
 
-  /** Refresh relative day labels without rebuilding the focused editor. */
+  /** Refresh relative day labels and retire old trash without losing a draft. */
   private refreshDates(): void {
+    if (!this.dirty && !this.composerDraft && this.writing === 0) {
+      const kept = pruneExpiredTrash(this.notes)
+      if (kept.length !== this.notes.length) {
+        this.replaceNotes(kept)
+        if (this.selectedNoteId && !kept.some(note => note.id === this.selectedNoteId)) this.selectedNoteId = null
+        if (this.newNoteId && !kept.some(note => note.id === this.newNoteId)) this.newNoteId = null
+        void this.persist()
+      }
+    }
     this.renderWidget()
     if (this.shell.isOpen) this.renderList()
   }
