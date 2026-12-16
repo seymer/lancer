@@ -5117,9 +5117,13 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text);
 }
 
-.note-ed-mode-btn[aria-pressed="true"] {
-  background: var(--bg4);
-  color: var(--text);
+/* Apple Notes-style segmented control: the selected segment is a white
+   pill with dark ink, on both themes. */
+.note-ed-mode-btn[aria-pressed="true"],
+.note-ed-mode-btn[aria-pressed="true"]:hover {
+  background: #ffffff;
+  color: #1a1d23;
+  box-shadow: var(--shadow-sm);
 }
 
 .note-ed-mode-btn:focus-visible {
