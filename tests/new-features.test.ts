@@ -479,3 +479,19 @@ describe('control height scale', () => {
     expect(css).toContain('.settings-close::after')
   })
 })
+
+describe('note row fill', () => {
+  it('gives each note a resting fill instead of blending into the card', () => {
+    const item = ruleBody(css, '.note-item {')
+    expect(item).toContain('background: var(--bg3)')
+    expect(ruleBody(css, '.note-items {')).toContain('gap: 4px')
+  })
+
+  it('keeps hover and editing states readable on top of the fill', () => {
+    const hover = ruleBody(css, '.note-item:hover {')
+    expect(hover).toContain('border-color: var(--border)')
+    // Hover moves the edge, not the fill, so the row does not jump.
+    expect(hover).not.toContain('background:')
+    expect(ruleBody(css, '.note-item.is-editing {')).toContain('border-color: var(--border-h)')
+  })
+})
