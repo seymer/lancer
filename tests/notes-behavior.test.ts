@@ -454,6 +454,7 @@ describe('note widget behavior', () => {
     overlay.querySelector<HTMLButtonElement>('[data-note-action="delete-forever"]')!.click()
     await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
     expect(confirm.mock.calls[0][0].message).toContain('Keep me')
+    expect(confirm.mock.calls[0][0].message).not.toMatch(/can't be undone/i)
     await vi.waitFor(() => expect(storedNotes().some(note => note.id === 'n1')).toBe(false))
     expect(overlay.querySelectorAll('.note-list-row')).toHaveLength(0)
     expect(document.querySelectorAll('#noteItemsContainer .note-item')).toHaveLength(1)
@@ -479,6 +480,7 @@ describe('note widget behavior', () => {
     empty.click()
     await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
     expect(confirm.mock.calls[0][0].message).toBe(t('noteEmptyTrashConfirm', { count: '2' }))
+    expect(confirm.mock.calls[0][0].message).not.toMatch(/can't be undone/i)
     await vi.waitFor(() => expect(storedNotes().map(note => note.id)).toEqual(['live']))
     expect(overlay.querySelector('.note-wb-empty')?.textContent).toContain(t('noteTrashEmpty'))
     expect(overlay.querySelector<HTMLButtonElement>('.note-trash-empty')?.disabled).toBe(true)
@@ -518,6 +520,157 @@ describe('note widget behavior', () => {
     picker.dispatchEvent(new Event('change'))
     await vi.waitFor(() => expect(storedNotes()[0].folderId).toBeUndefined())
     expect(overlay.querySelector('.note-list-folder')).toBeNull()
+  })
+
+  it('accepts drops on the default folder and Recently deleted smart rows', async () => {
+    store.set(FOLDERS_KEY, JSON.stringify([{ id: 'f1', name: 'Work', createdAt: 1 }]))
+    store.set(NOTES_KEY, JSON.stringify([
+      { id: 'n1', text: 'Task list', createdAt: 1, updatedAt: 1, folderId: 'f1' },
+      { id: 'n2', text: 'Other', createdAt: 2, updatedAt: 2 },
+    ]))
+    widget = new NoteWidget(await loadNotes())
+    await sleep(0)
+    widget.mount(document.body)
+    const overlay = openSeeAll()
+
+    const drag = (id: string, selector: string): HTMLElement => {
+      const row = overlay.querySelector<HTMLElement>(`.note-list-row[data-id="${id}"]`)!
+      row.dispatchEvent(new Event('dragstart', { bubbles: true }))
+      const target = overlay.querySelector<HTMLElement>(selector)!
+      target.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }))
+      expect(target.classList.contains('is-drop-target')).toBe(true)
+      target.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }))
+      return target
+    }
+
+    // Dragging back onto the default "Notes" row clears the folder.
+    drag('n1', '.note-folder-row[data-folder-id="default"]')
+    await vi.waitFor(() => expect(storedNotes().find(n => n.id === 'n1')?.folderId).toBeUndefined())
+    expect(overlay.querySelector('.note-folder-row[data-folder-id="default"] .note-folder-count')?.textContent).toBe('2')
+
+    // Dropping on Recently deleted is the same soft delete as the row button.
+    let undo: (() => void | Promise<void>) | null = null
+    const captureUndo = (event: Event) => { undo = (event as CustomEvent).detail.undo }
+    document.addEventListener('lancer:undo-toast', captureUndo)
+    drag('n2', '.note-folder-row[data-folder-id="trash"]')
+    await vi.waitFor(() => expect(storedNotes().find(n => n.id === 'n2')?.deletedAt).toBeTypeOf('number'))
+    expect(overlay.querySelector('.note-list-row[data-id="n2"]')).toBeNull()
+    expect(undo).not.toBeNull()
+    document.removeEventListener('lancer:undo-toast', captureUndo)
+  })
+
+  it('keeps focus in the workbench after deleting a note from the list or the editor', async () => {
+    mount([
+      { id: 'n1', text: 'First note', createdAt: 2, updatedAt: 2 },
+      { id: 'n2', text: 'Second note', createdAt: 1, updatedAt: 1 },
+    ])
+    const overlay = openRow('n1')
+    await nextFrame()
+
+    overlay.querySelector<HTMLButtonElement>('.note-list-row[data-id="n1"] .note-list-del')!.click()
+    await vi.waitFor(() => expect(storedNotes().find(n => n.id === 'n1')?.deletedAt).toBeTypeOf('number'))
+    expect(overlay.querySelector('.note-list-row.is-selected')?.getAttribute('data-id')).toBe('n2')
+    expect(document.activeElement).toBe(overlay.querySelector('.note-list-row[data-id="n2"] .note-list-btn'))
+
+    overlay.querySelector<HTMLButtonElement>('.note-ed-delete')!.click()
+    await vi.waitFor(() => expect(storedNotes().find(n => n.id === 'n2')?.deletedAt).toBeTypeOf('number'))
+    expect(overlay.querySelectorAll('.note-list-row')).toHaveLength(0)
+    expect(document.activeElement).toBe(overlay.querySelector('.note-editor-new'))
+  })
+
+  it('reports a failed save, keeps the edit dirty and retries on the next change', async () => {
+    const onToast = vi.fn()
+    const note: NoteItem = { id: 'n1', text: 'Original', createdAt: 1, updatedAt: 1 }
+    store.set(NOTES_KEY, JSON.stringify([note]))
+    mount(await loadNotes(), { onToast })
+    const overlay = openRow('n1')
+    const body = overlay.querySelector<HTMLTextAreaElement>('.note-ed-body')!
+    const status = () => overlay.querySelector<HTMLElement>('.note-ed-status')!
+
+    // Simulate Chrome's quota error: runtime.lastError is set while the set callback runs.
+    const local = (globalThis as any).chrome.storage.local
+    const realSet = local.set
+    let failNext = true
+    local.set = (obj: Record<string, string>, cb?: () => void) => {
+      if (failNext) {
+        failNext = false
+        ;(globalThis as any).chrome.runtime.lastError = { message: 'QUOTA_BYTES quota exceeded' }
+        cb?.()
+        delete (globalThis as any).chrome.runtime.lastError
+        return
+      }
+      realSet(obj, cb)
+    }
+
+    body.value = 'Edited offline'
+    body.dispatchEvent(new Event('input'))
+    expect(status().dataset.state).toBe('saving')
+    await vi.waitFor(() => expect(status().dataset.state).toBe('error'), { timeout: 2000 })
+    expect(status().textContent).toBe(t('noteSaveFailed'))
+    expect(onToast).toHaveBeenCalledWith(t('noteSaveFailed'))
+    expect(storedNotes()[0].text).toBe('Original')
+
+    body.value = 'Edited online'
+    body.dispatchEvent(new Event('input'))
+    await vi.waitFor(() => expect(storedNotes()[0].text).toContain('Edited online'), { timeout: 2000 })
+    await vi.waitFor(() => expect(status().dataset.state).toBe('saved'))
+  })
+
+  it('manages folders from the picker row on narrow widths', async () => {
+    const original = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 })
+    try {
+      const confirm = vi.fn(async () => true)
+      store.set(FOLDERS_KEY, JSON.stringify([{ id: 'f1', name: 'Work', createdAt: 1 }]))
+      widget = new NoteWidget([{ id: 'n1', text: 'Task', createdAt: 1, updatedAt: 1 }], { confirm })
+      await sleep(0)
+      widget.mount(document.body)
+      const overlay = openSeeAll()
+      const editHost = overlay.querySelector<HTMLElement>('#noteFolderNarrowEdit')!
+      const renameBtn = overlay.querySelector<HTMLButtonElement>('.note-folder-mini-rename')!
+      const deleteBtn = overlay.querySelector<HTMLButtonElement>('.note-folder-mini-delete')!
+      expect(editHost.hidden).toBe(true)
+      expect(renameBtn.hidden).toBe(true)
+      expect(deleteBtn.hidden).toBe(true)
+
+      overlay.querySelector<HTMLButtonElement>('.note-folder-mini-add')!.click()
+      expect(editHost.hidden).toBe(false)
+      const createInput = editHost.querySelector<HTMLInputElement>('.note-folder-input')!
+      expect(document.activeElement).toBe(createInput)
+      // The hidden sidebar must not render a duplicate input.
+      expect(overlay.querySelectorAll('.note-folder-input')).toHaveLength(1)
+      createInput.value = 'Ideas'
+      createInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      await vi.waitFor(() => expect(storedFolders().map(folder => folder.name)).toEqual(['Work', 'Ideas']))
+      const ideasId = storedFolders()[1].id
+      expect(overlay.querySelector<HTMLSelectElement>('.note-folder-select')?.value).toBe(ideasId)
+      expect(editHost.hidden).toBe(true)
+      expect(renameBtn.hidden).toBe(false)
+      expect(deleteBtn.hidden).toBe(false)
+
+      renameBtn.click()
+      const renameInput = editHost.querySelector<HTMLInputElement>('.note-folder-input')!
+      expect(renameInput.value).toBe('Ideas')
+      renameInput.value = 'Reading'
+      renameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      await vi.waitFor(() => expect(storedFolders()[1].name).toBe('Reading'))
+
+      renameBtn.click()
+      const cancelInput = editHost.querySelector<HTMLInputElement>('.note-folder-input')!
+      cancelInput.value = 'Nope'
+      cancelInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      expect(editHost.hidden).toBe(true)
+      expect(storedFolders()[1].name).toBe('Reading')
+      expect(document.activeElement).toBe(overlay.querySelector('.note-folder-select'))
+
+      deleteBtn.click()
+      await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
+      await vi.waitFor(() => expect(storedFolders().map(folder => folder.name)).toEqual(['Work']))
+      expect(renameBtn.hidden).toBe(true)
+      expect(deleteBtn.hidden).toBe(true)
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: original })
+    }
   })
 
   it('formats Markdown from the toolbar and renders a safe preview', () => {

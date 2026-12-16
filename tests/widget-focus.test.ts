@@ -595,4 +595,12 @@ describe('expanded widget view styles', () => {
     expect(css).toContain('.widget-footer-btn:hover')
     expect(css).toMatch(/\.widget-read-later \.widget-footer-btn \{\s*margin: 8px 0 0;/)
   })
+
+  it('keeps folder management reachable and drop targets clear on narrow widths', () => {
+    expect(css).toMatch(/\.note-folder-item\.is-drop-target,\s*\.note-folder-row\.is-drop-target \{/)
+    expect(css).toMatch(/\.note-folder-mini\[hidden\] \{\s*display: none;/)
+    expect(css).toMatch(/\.note-folder-narrow-edit\[hidden\] \{\s*display: none;/)
+    expect(css).toMatch(/\.note-ed-status\[data-state="error"\] \{\s*color: var\(--red\);/)
+    expect(css).toMatch(/\.note-md-btn \{\s*width: 34px;[\s\S]*?\.note-folder-mini \{\s*width: 32px;\s*height: 32px;/)
+  })
 })

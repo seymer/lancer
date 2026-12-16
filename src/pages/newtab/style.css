@@ -4459,12 +4459,14 @@ html.is-dragging .sidebar-sortable-chosen {
   inset: -4px -1px;
 }
 
-.note-folder-item.is-drop-target {
+.note-folder-item.is-drop-target,
+.note-folder-row.is-drop-target {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-.note-folder-item.is-drop-target .note-folder-row {
+.note-folder-item.is-drop-target .note-folder-row,
+.note-folder-row.is-drop-target {
   color: var(--text);
 }
 
@@ -4544,6 +4546,82 @@ html.is-dragging .sidebar-sortable-chosen {
   font-size: 12px;
   outline: none;
   cursor: pointer;
+}
+
+/* Compact folder management next to the picker used on narrow widths. */
+.note-folder-mini {
+  position: relative;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text3);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out);
+}
+
+.note-folder-mini[hidden] {
+  display: none;
+}
+
+.note-folder-mini::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+.note-folder-mini:hover {
+  background: var(--bg4);
+  color: var(--text);
+}
+
+.note-folder-mini-delete:hover {
+  background: var(--red-hover);
+  color: var(--red);
+}
+
+.note-folder-mini:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.note-folder-narrow-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin: 8px 12px 0;
+  padding: 0 8px;
+  min-height: var(--control-h-md);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--bg2);
+  color: var(--text3);
+}
+
+.note-folder-narrow-edit[hidden] {
+  display: none;
+}
+
+.note-folder-narrow-edit > i {
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.note-folder-narrow-edit .note-folder-input {
+  border: 0;
+  padding: 0;
+  background: transparent;
 }
 
 .note-list-toolbar {
@@ -5355,6 +5433,14 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .note-ed-status[data-state="saving"]::before {
   background: var(--warning);
+}
+
+.note-ed-status[data-state="error"] {
+  color: var(--red);
+}
+
+.note-ed-status[data-state="error"]::before {
+  background: var(--red);
 }
 
 .note-ed-meta {
@@ -7543,6 +7629,11 @@ select.form-input {
   .note-md-btn {
     width: 34px;
     height: 34px;
+  }
+
+  .note-folder-mini {
+    width: 32px;
+    height: 32px;
   }
 
   .note-list-del {

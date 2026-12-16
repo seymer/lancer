@@ -232,6 +232,34 @@ function chromeSet(key: string, value: string): Promise<void> {
   return Promise.resolve()
 }
 
+/**
+ * Like chromeSet, but rejects when the write did not land (quota exceeded,
+ * invalidated extension context). chrome.storage reports callback failures
+ * through runtime.lastError instead of throwing, so read it inside the
+ * callback to surface a real error to callers that can retry or notify.
+ */
+function chromeSetChecked(key: string, value: string): Promise<void> {
+  if (typeof chrome !== 'undefined' && chrome.storage) {
+    return new Promise((resolve, reject) => {
+      try {
+        chrome.storage.local.set({ [key]: value }, () => {
+          const err = chrome.runtime?.lastError
+          if (err) reject(new Error(err.message || 'storage write failed'))
+          else resolve()
+        })
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error(String(err)))
+      }
+    })
+  }
+  try {
+    localStorage.setItem(key, value)
+    return Promise.resolve()
+  } catch (err) {
+    return Promise.reject(err instanceof Error ? err : new Error(String(err)))
+  }
+}
+
 // ── Serialized whole-object writes ─────────────────────────────────
 // A load -> modify -> save cycle can span extension contexts (new tab, side
 // panel, popup). Writes for one key are serialized inside this context, and
@@ -388,7 +416,7 @@ function writeJson(key: string, value: object): Promise<void> {
       }
     }
     recordSelfWrite(key, payload)
-    await chromeSet(key, payload)
+    await chromeSetChecked(key, payload)
 
     // Another context may have written between our read and our set. Re-merge
     // with what is actually stored so neither side's update is discarded.
@@ -400,7 +428,7 @@ function writeJson(key: string, value: object): Promise<void> {
       if (remote !== undefined && mine !== undefined && base !== undefined) {
         payload = JSON.stringify(mergeValues(base, mine, remote))
         recordSelfWrite(key, payload)
-        await chromeSet(key, payload)
+        await chromeSetChecked(key, payload)
       }
     }
     const persisted = tryParse(payload)

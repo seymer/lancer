@@ -49,6 +49,8 @@ const COMPOSER_MAX = 120
 const NOTE_SAVE_DELAY = 500
 /** Below this width the folder sidebar collapses and list/editor become panes. */
 const NARROW_WIDTH = 640
+/** At or below this width the folder sidebar is hidden behind a picker. */
+const NARROW_FOLDER_WIDTH = 900
 
 const FOLDER_ALL = 'all'
 const FOLDER_DEFAULT = 'default'
@@ -155,15 +157,26 @@ export class NoteWidget {
     if (this.shell.isOpen) this.renderWorkbench()
   }
 
-  private async persist(): Promise<void> {
+  private async persist(): Promise<boolean> {
     this.localRev++
     this.writing++
     const before = JSON.stringify(this.notes)
+    let ok = true
     try {
       await saveNotes(this.notes)
+    } catch {
+      ok = false
+      // Stay dirty so the next save attempt retries and a remote reload
+      // cannot overwrite the unsaved edit with the older stored snapshot.
+      this.dirty = true
     } finally {
       this.writing--
       if (this.reloadPending && !this.dirty && !this.composerDraft) void this.reload()
+    }
+    if (!ok) {
+      this.setSaveStatus('error')
+      this.options.onToast?.(t('noteSaveFailed'))
+      return false
     }
     // writeJson merges in place with notes written elsewhere; surface those
     // additions right away instead of waiting for the next interaction.
@@ -171,13 +184,17 @@ export class NoteWidget {
       this.renderWidget()
       if (this.shell.isOpen) this.renderWorkbench()
     }
+    return true
   }
 
-  private async persistFolders(): Promise<void> {
+  private async persistFolders(): Promise<boolean> {
     this.foldersRev++
     this.writingFolders++
+    let ok = true
     try {
       await saveNoteFolders(this.folders)
+    } catch {
+      ok = false
     } finally {
       this.writingFolders--
       if (this.reloadFoldersPending) {
@@ -185,6 +202,8 @@ export class NoteWidget {
         void this.reloadFolders()
       }
     }
+    if (!ok) this.options.onToast?.(t('noteSaveFailed'))
+    return ok
   }
 
   private markDirty(): void {
@@ -205,8 +224,8 @@ export class NoteWidget {
     if (!this.dirty) return
     this.dirty = false
     this.setSaveStatus('saving')
-    void this.persist().then(() => {
-      if (!this.dirty) this.setSaveStatus('saved')
+    void this.persist().then(ok => {
+      if (ok && !this.dirty) this.setSaveStatus('saved')
     })
   }
 
@@ -413,6 +432,7 @@ export class NoteWidget {
     this.creatingFolder = true
     this.renamingFolderId = null
     this.renderFolderSidebar()
+    this.renderFolderNarrow()
   }
 
   private startRenameFolder(id: string): void {
@@ -420,6 +440,7 @@ export class NoteWidget {
     this.renamingFolderId = id
     this.creatingFolder = false
     this.renderFolderSidebar()
+    this.renderFolderNarrow()
   }
 
   private cancelFolderEdit(): void {
@@ -427,6 +448,54 @@ export class NoteWidget {
     this.creatingFolder = false
     this.renamingFolderId = null
     this.renderFolderSidebar()
+    this.renderFolderNarrow()
+    this.focusNarrowFolderControl()
+  }
+
+  private focusNarrowFolderControl(): void {
+    if (window.innerWidth > NARROW_FOLDER_WIDTH) return
+    this.shell.body?.querySelector<HTMLElement>('.note-folder-select')?.focus()
+  }
+
+  /** Inline folder name field for the picker row used on narrow widths. */
+  private renderFolderNarrow(): void {
+    const host = this.shell.body?.querySelector<HTMLElement>('#noteFolderNarrowEdit')
+    if (!host) return
+    const renaming = this.folders.find(folder => folder.id === this.renamingFolderId) ?? null
+    if (window.innerWidth > NARROW_FOLDER_WIDTH || (!this.creatingFolder && !renaming)) {
+      host.hidden = true
+      host.innerHTML = ''
+      return
+    }
+    host.hidden = false
+    host.innerHTML = `<i class="ri-folder-line" aria-hidden="true"></i><input type="text" class="note-folder-input" value="${escAttr(renaming ? renaming.name : '')}" maxlength="${IMPORT_LIMITS.label}" placeholder="${escAttr(t('noteFolderNamePlaceholder'))}" aria-label="${escAttr(renaming ? t('noteRenameFolder') : t('noteNewFolder'))}" autocomplete="off" spellcheck="false">`
+    const input = host.querySelector<HTMLInputElement>('.note-folder-input')!
+    input.focus()
+    if (renaming && typeof input.select === 'function') input.select()
+    const creating = this.creatingFolder
+    const renamingId = this.renamingFolderId
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing) return
+      e.preventDefault()
+      if (creating) this.commitCreateFolder(input.value)
+      else if (renamingId) this.commitRenameFolder(renamingId, input.value)
+    })
+    input.addEventListener('blur', () => {
+      if (creating && this.creatingFolder) this.commitCreateFolder(input.value)
+      else if (renamingId && this.renamingFolderId === renamingId) this.commitRenameFolder(renamingId, input.value)
+    })
+  }
+
+  private onFolderWrapClick(e: Event): void {
+    const target = e.target as HTMLElement
+    if (target.closest('.note-folder-mini-add')) {
+      this.startCreateFolder()
+      return
+    }
+    const active = this.folders.find(folder => folder.id === this.activeFolderId)
+    if (!active) return
+    if (target.closest('.note-folder-mini-rename')) this.startRenameFolder(active.id)
+    else if (target.closest('.note-folder-mini-delete')) void this.deleteFolder(active.id)
   }
 
   private commitCreateFolder(raw: string): void {
@@ -435,6 +504,8 @@ export class NoteWidget {
     const name = cleanString(raw, IMPORT_LIMITS.label)
     if (!name || this.folders.some(folder => folder.name.toLowerCase() === name.toLowerCase())) {
       this.renderFolderSidebar()
+      this.renderFolderNarrow()
+      this.focusNarrowFolderControl()
       return
     }
     const folder: NoteFolder = { id: genId(), name, createdAt: Date.now() }
@@ -443,6 +514,7 @@ export class NoteWidget {
     this.selectedNoteId = null
     void this.persistFolders()
     this.renderWorkbench()
+    this.focusNarrowFolderControl()
   }
 
   private commitRenameFolder(id: string, raw: string): void {
@@ -453,11 +525,14 @@ export class NoteWidget {
     if (!folder || !name || name === folder.name
       || this.folders.some(item => item.id !== id && item.name.toLowerCase() === name.toLowerCase())) {
       this.renderFolderSidebar()
+      this.renderFolderNarrow()
+      this.focusNarrowFolderControl()
       return
     }
     folder.name = name
     void this.persistFolders()
     this.renderWorkbench()
+    this.focusNarrowFolderControl()
   }
 
   private async deleteFolder(id: string): Promise<void> {
@@ -492,7 +567,10 @@ export class NoteWidget {
     void this.persistFolders()
     if (moved) void this.persist()
     this.renderWidget()
-    if (this.shell.isOpen) this.renderWorkbench()
+    if (this.shell.isOpen) {
+      this.renderWorkbench()
+      this.focusNarrowFolderControl()
+    }
   }
 
   // ── Workbench shell ──────────────────────────────────────────────
@@ -572,7 +650,11 @@ export class NoteWidget {
           <div class="note-folder-select-wrap">
             <i class="ri-folder-line" aria-hidden="true"></i>
             <select class="note-folder-select" aria-label="${escAttr(t('noteSelectFolder'))}"></select>
+            <button type="button" class="note-folder-mini note-folder-mini-add" aria-label="${escAttr(t('noteNewFolder'))}" title="${escAttr(t('noteNewFolder'))}"><i class="ri-folder-add-line" aria-hidden="true"></i></button>
+            <button type="button" class="note-folder-mini note-folder-mini-rename" aria-label="${escAttr(t('noteRenameFolder'))}" title="${escAttr(t('noteRenameFolder'))}" hidden><i class="ri-edit-line" aria-hidden="true"></i></button>
+            <button type="button" class="note-folder-mini note-folder-mini-delete" aria-label="${escAttr(t('noteDeleteFolder'))}" title="${escAttr(t('noteDeleteFolder'))}" hidden><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
           </div>
+          <div class="note-folder-narrow-edit" id="noteFolderNarrowEdit" hidden></div>
           <div class="note-list-toolbar">
             <div class="note-wb-search">
               <i class="ri-search-line" aria-hidden="true"></i>
@@ -598,6 +680,8 @@ export class NoteWidget {
 
     const folderSelect = app.querySelector<HTMLSelectElement>('.note-folder-select')!
     folderSelect.addEventListener('change', () => this.setActiveFolder(folderSelect.value))
+    app.querySelector<HTMLElement>('.note-folder-select-wrap')!
+      .addEventListener('click', (e) => this.onFolderWrapClick(e))
 
     const search = app.querySelector<HTMLInputElement>('.note-wb-search-input')!
     search.addEventListener('input', () => {
@@ -626,6 +710,7 @@ export class NoteWidget {
     this.shell.setSummary(t('noteWorkbenchSummary', { count: String(active.length), chars: String(chars) }))
     this.renderFolderSidebar()
     this.renderFolderSelect()
+    this.renderFolderNarrow()
     this.renderList()
     this.renderEditor()
     this.updateAppSelectionClass()
@@ -646,23 +731,47 @@ export class NoteWidget {
       .map(entry => `<option value="${escAttr(entry.id)}">${escHtml(entry.name)} (${entry.count})</option>`)
       .join('')
     select.value = entries.some(entry => entry.id === this.activeFolderId) ? this.activeFolderId : FOLDER_ALL
+    // Rename / delete only apply to custom folders; the smart views stay fixed.
+    const activeFolder = this.folders.find(folder => folder.id === this.activeFolderId) ?? null
+    const renameBtn = this.shell.body?.querySelector<HTMLButtonElement>('.note-folder-mini-rename')
+    const deleteBtn = this.shell.body?.querySelector<HTMLButtonElement>('.note-folder-mini-delete')
+    if (renameBtn) {
+      renameBtn.hidden = !activeFolder
+      if (activeFolder) {
+        const label = `${t('noteRenameFolder')}: ${activeFolder.name}`
+        renameBtn.setAttribute('aria-label', label)
+        renameBtn.title = label
+      }
+    }
+    if (deleteBtn) {
+      deleteBtn.hidden = !activeFolder
+      if (activeFolder) {
+        const label = `${t('noteDeleteFolder')}: ${activeFolder.name}`
+        deleteBtn.setAttribute('aria-label', label)
+        deleteBtn.title = label
+      }
+    }
   }
 
   private renderFolderSidebar(): void {
     const list = this.shell.body?.querySelector<HTMLElement>('#noteFolderList')
     if (!list) return
+    const narrow = window.innerWidth <= NARROW_FOLDER_WIDTH
     const entries = this.folderEntries()
     const active = this.activeFolderId
     const row = (entry: FolderEntry, custom: boolean): string => {
       const isActive = entry.id === active
       const activeAttr = isActive ? ' is-active' : ''
       const current = isActive ? ' aria-current="true"' : ''
-      if (custom && this.renamingFolderId === entry.id) {
+      if (custom && this.renamingFolderId === entry.id && !narrow) {
         return `<div class="note-folder-item note-folder-item--input"><input type="text" class="note-folder-input" value="${escAttr(entry.name)}" maxlength="${IMPORT_LIMITS.label}" placeholder="${escAttr(t('noteFolderNamePlaceholder'))}" aria-label="${escAttr(t('noteRenameFolder'))}" autocomplete="off" spellcheck="false"></div>`
       }
       const inner = `<i class="${entry.icon}" aria-hidden="true"></i><span class="note-folder-name">${escHtml(entry.name)}</span><span class="note-folder-count">${entry.count}</span>`
       if (!custom) {
-        return `<button type="button" class="note-folder-row${activeAttr}" data-folder-id="${escAttr(entry.id)}"${current}>${inner}</button>`
+        const dropAttr = entry.id === FOLDER_DEFAULT || entry.id === FOLDER_TRASH
+          ? ` data-drop-folder="${escAttr(entry.id)}"`
+          : ''
+        return `<button type="button" class="note-folder-row${activeAttr}" data-folder-id="${escAttr(entry.id)}"${dropAttr}${current}>${inner}</button>`
       }
       return `<div class="note-folder-item" data-drop-folder="${escAttr(entry.id)}">
         <button type="button" class="note-folder-row${activeAttr}" data-folder-id="${escAttr(entry.id)}"${current}>${inner}</button>
@@ -678,7 +787,7 @@ export class NoteWidget {
     const trash = entries.find(entry => entry.id === FOLDER_TRASH)!
     let html = smartTop.map(entry => row(entry, false)).join('')
     html += custom.map(entry => row(entry, true)).join('')
-    if (this.creatingFolder) {
+    if (this.creatingFolder && !narrow) {
       html += `<div class="note-folder-item note-folder-item--input"><input type="text" class="note-folder-input" maxlength="${IMPORT_LIMITS.label}" placeholder="${escAttr(t('noteFolderNamePlaceholder'))}" aria-label="${escAttr(t('noteNewFolder'))}" autocomplete="off" spellcheck="false"></div>`
     }
     html += row(trash, false)
@@ -848,7 +957,7 @@ export class NoteWidget {
     if (del) {
       e.stopPropagation()
       const id = del.closest<HTMLElement>('.note-list-row')?.dataset.id
-      if (id) void this.deleteNote(id)
+      if (id) void this.deleteNote(id, 'list')
       return
     }
     const row = target.closest<HTMLElement>('.note-list-row')
@@ -925,11 +1034,11 @@ export class NoteWidget {
     return this.notes.find(note => note.id === this.selectedNoteId) ?? null
   }
 
-  private async deleteNote(id: string): Promise<void> {
+  private async deleteNote(id: string, origin: 'list' | 'editor' = 'editor'): Promise<void> {
     const note = this.notes.find(item => item.id === id)
     if (!note) return
     if (note.deletedAt) {
-      await this.deleteForever(id)
+      await this.deleteForever(id, origin)
       return
     }
     this.flushSave()
@@ -940,7 +1049,10 @@ export class NoteWidget {
     if (this.newNoteId === id) this.newNoteId = null
     if (wasSelected) this.selectedNoteId = pickNextId(this.listNotes(), index)
     this.renderWidget()
-    if (this.shell.isOpen) this.renderWorkbench()
+    if (this.shell.isOpen) {
+      this.renderWorkbench()
+      this.focusAfterWorkbenchChange(origin)
+    }
     await this.persist()
     showUndoToast(t('noteDeleted'), () => {
       const current = this.notes.find(item => item.id === id)
@@ -967,7 +1079,7 @@ export class NoteWidget {
     this.options.onToast?.(t('noteRestored'))
   }
 
-  private async deleteForever(id: string): Promise<void> {
+  private async deleteForever(id: string, origin: 'list' | 'editor' = 'editor'): Promise<void> {
     const note = this.notes.find(item => item.id === id)
     if (!note) return
     const title = noteTitle(note) || t('noteUntitled')
@@ -993,7 +1105,10 @@ export class NoteWidget {
     if (this.newNoteId === id) this.newNoteId = null
     if (wasSelected) this.selectedNoteId = pickNextId(this.listNotes(), index)
     this.renderWidget()
-    if (this.shell.isOpen) this.renderWorkbench()
+    if (this.shell.isOpen) {
+      this.renderWorkbench()
+      this.focusAfterWorkbenchChange(origin)
+    }
     await this.persist()
     showUndoToast(t('noteDeleted'), () => {
       const restored = restoreNoteItem(this.notes, live, arrayIndex)
@@ -1003,6 +1118,24 @@ export class NoteWidget {
       if (this.shell.isOpen) this.renderWorkbench()
       void this.persist()
     })
+  }
+
+  /** Keep keyboard focus inside the workbench after the row that had it disappears. */
+  private focusAfterWorkbenchChange(origin: 'list' | 'editor'): void {
+    const body = this.shell.body
+    if (!body) return
+    const rowTarget = body.querySelector<HTMLElement>('.note-list-row.is-selected .note-list-btn')
+      ?? body.querySelector<HTMLElement>('.note-list-row .note-list-btn')
+    const editorTarget = body.querySelector<HTMLElement>('.note-ed-body')
+      ?? body.querySelector<HTMLElement>('.note-ed-preview')
+      ?? body.querySelector<HTMLElement>('.note-editor-new')
+    const fallback = body.querySelector<HTMLElement>('.note-wb-search-input')
+      ?? body.querySelector<HTMLElement>('.note-new-btn')
+      ?? body.querySelector<HTMLElement>('.note-trash-empty')
+    const target = origin === 'list'
+      ? rowTarget ?? editorTarget ?? fallback
+      : editorTarget ?? rowTarget ?? fallback
+    target?.focus()
   }
 
   private async emptyTrash(): Promise<void> {
@@ -1098,7 +1231,12 @@ export class NoteWidget {
   private moveNoteToFolder(noteId: string, folderId: string): void {
     const note = this.notes.find(item => item.id === noteId)
     if (!note || note.deletedAt) return
-    if (folderId === FOLDER_ALL || folderId === FOLDER_TRASH) return
+    if (folderId === FOLDER_ALL) return
+    if (folderId === FOLDER_TRASH) {
+      // Dropping on Recently deleted is the same soft delete as the row button.
+      void this.deleteNote(noteId, 'list')
+      return
+    }
     if (folderId !== FOLDER_DEFAULT && !this.folders.some(folder => folder.id === folderId)) return
     if (this.folderOf(note) === folderId) return
     if (folderId === FOLDER_DEFAULT) delete note.folderId
@@ -1285,11 +1423,11 @@ export class NoteWidget {
     if (meta) meta.textContent = this.editorMetaText(note)
   }
 
-  private setSaveStatus(state: 'saving' | 'saved'): void {
+  private setSaveStatus(state: 'saving' | 'saved' | 'error'): void {
     const status = this.shell.body?.querySelector<HTMLElement>('.note-ed-status')
     if (!status) return
     status.dataset.state = state
-    status.textContent = t(state === 'saving' ? 'noteSaving' : 'noteSaved')
+    status.textContent = t(state === 'saving' ? 'noteSaving' : state === 'error' ? 'noteSaveFailed' : 'noteSaved')
   }
 
   private togglePin(id: string): void {
