@@ -1,10 +1,12 @@
 import type { NoteItem } from '../types'
 import { loadNotes, saveNotes, genId, subscribeNotesStorage } from '../store/storage'
-import { t } from '../i18n'
+import { t, getLocale } from '../i18n'
 import { escHtml, escAttr } from '../utils/escHtml'
 import { showUndoToast } from '../utils/toast'
 import { restoreNoteItem } from '../utils/notes'
+import { formatRelativeTime } from '../utils/time'
 import { IMPORT_LIMITS } from '../validation'
+import { WidgetFocusShell } from './WidgetFocusShell'
 import Sortable from 'sortablejs'
 
 type NoteFocusRole = 'note-text' | 'note-del' | 'note-edit' | 'note-save' | 'note-cancel'
@@ -15,11 +17,18 @@ interface EditingNote { id: string; draft: string }
 const NOTE_TEXT_LIMIT = IMPORT_LIMITS.text
 /** Only surface the character count when the remaining room is worth seeing. */
 const NOTE_COUNTER_GAP = 200
+const SIDEBAR_COMPOSER_MIN = 32
+const SIDEBAR_COMPOSER_MAX = 120
+const WORKBENCH_COMPOSER_MIN = 140
+const WORKBENCH_COMPOSER_MAX = 300
 
 export class NoteWidget {
   private el: HTMLElement
   private notes: NoteItem[]
   private sortable: Sortable | null = null
+  private wbSortable: Sortable | null = null
+  private shell = new WidgetFocusShell()
+  private wbQuery = ''
   private unsubscribeStorage: () => void = () => {}
   /** Ignore own writes and edits in progress while applying remote changes. */
   private writing = 0
@@ -52,7 +61,10 @@ export class NoteWidget {
     el.className = 'widget-note'
     el.innerHTML = `
       <div class="widget-header">
-        <h2 class="widget-title">${escHtml(t('noteTitle'))}</h2>
+        <div class="widget-title-row">
+          <h2 class="widget-title">${escHtml(t('noteTitle'))}</h2>
+          <button type="button" class="widget-expand-btn" id="noteExpandBtn" aria-label="${escAttr(t('widgetExpand'))}" title="${escAttr(t('widgetExpand'))}" aria-haspopup="dialog"><i class="ri-expand-diagonal-line" aria-hidden="true"></i></button>
+        </div>
       </div>
       <div class="note-items" id="noteItemsContainer"></div>
       <div class="note-compose">
@@ -62,6 +74,8 @@ export class NoteWidget {
             id="noteInputField"
             rows="1"
             maxlength="${NOTE_TEXT_LIMIT}"
+            data-min="${SIDEBAR_COMPOSER_MIN}"
+            data-max="${SIDEBAR_COMPOSER_MAX}"
             placeholder="${escAttr(t('notePlaceholder'))}"
             aria-label="${escAttr(t('noteInputLabel'))}"
           ></textarea>
@@ -70,8 +84,16 @@ export class NoteWidget {
         <div class="note-counter" id="noteCounter" hidden>0/${NOTE_TEXT_LIMIT}</div>
       </div>
     `
-    const input = el.querySelector<HTMLTextAreaElement>('#noteInputField')!
-    const counter = el.querySelector<HTMLElement>('#noteCounter')!
+    this.bindComposer(el)
+    el.querySelector('#noteExpandBtn')!.addEventListener('click', () => this.openWorkbench())
+    return el
+  }
+
+  /** Wire a composer (sidebar or workbench): counter, Enter-to-add and auto height. */
+  private bindComposer(root: HTMLElement): void {
+    const input = root.querySelector<HTMLTextAreaElement>('.note-input')!
+    const counter = root.querySelector<HTMLElement>('.note-counter')!
+    const submit = root.querySelector<HTMLButtonElement>('.note-submit, .note-wb-add')!
     const syncCounter = () => {
       const used = input.value.length
       counter.textContent = `${used}/${NOTE_TEXT_LIMIT}`
@@ -79,10 +101,11 @@ export class NoteWidget {
       counter.classList.toggle('is-near-limit', used >= NOTE_TEXT_LIMIT - NOTE_COUNTER_GAP)
       this.dirty = input.value.trim().length > 0
     }
-    el.querySelector('#noteSubmitBtn')!.addEventListener('click', () => void this.add())
+    submit.addEventListener('click', () => void this.add())
     input.addEventListener('input', () => {
       syncCounter()
-      this.resize(input, 32, 120)
+      const [min, max] = this.composerBounds(input)
+      this.resize(input, min, max)
     })
     input.addEventListener('keydown', e => {
       // Shift+Enter inserts a line break; Enter saves, matching the old shortcut.
@@ -94,7 +117,29 @@ export class NoteWidget {
       this.dirty = false
       if (this.reloadPending) void this.reload()
     })
-    return el
+  }
+
+  private composerBounds(input: HTMLTextAreaElement): [number, number] {
+    const min = Number(input.dataset.min) || SIDEBAR_COMPOSER_MIN
+    const max = Number(input.dataset.max) || SIDEBAR_COMPOSER_MAX
+    return [min, max]
+  }
+
+  private resetComposer(input: HTMLTextAreaElement): void {
+    input.value = ''
+    const [min, max] = this.composerBounds(input)
+    this.resize(input, min, max)
+    const counter = input.closest('.note-compose, .note-wb-compose')?.querySelector<HTMLElement>('.note-counter')
+    if (counter) {
+      counter.textContent = `0/${NOTE_TEXT_LIMIT}`
+      counter.hidden = true
+      counter.classList.remove('is-near-limit')
+    }
+  }
+
+  /** The root that currently owns interaction: the workbench when open, else the sidebar. */
+  private activeRoot(): HTMLElement {
+    return this.shell.isOpen && this.shell.body ? this.shell.body : this.el
   }
 
   /** Mutate in place so storage.ts keeps the merge origin attached to the array. */
@@ -103,12 +148,12 @@ export class NoteWidget {
   }
 
   private renderItems(hint?: FocusHint | null): void {
-    const container = this.el.querySelector<HTMLElement>('#noteItemsContainer')!
+    const root = this.activeRoot()
     const active = document.activeElement as HTMLElement | null
     const activeItem = active?.closest<HTMLElement>('.note-item')
     const focus: FocusHint | null = hint !== undefined
       ? hint
-      : activeItem && container.contains(activeItem)
+      : activeItem && root.contains(activeItem)
         ? {
             id: activeItem.dataset.id,
             index: Number(activeItem.dataset.idx),
@@ -125,6 +170,43 @@ export class NoteWidget {
       this.editing = null
     }
 
+    this.renderSidebarList()
+    if (this.shell.isOpen) this.renderWorkbenchList()
+
+    if (!focus?.id) return
+    this.applyFocus(root, focus)
+  }
+
+  private applyFocus(root: HTMLElement, focus: FocusHint): void {
+    const container = root === this.el
+      ? this.el.querySelector<HTMLElement>('#noteItemsContainer')!
+      : root.querySelector<HTMLElement>('.note-wb-list')!
+    const items = Array.from(container.querySelectorAll<HTMLElement>('.note-item'))
+    let targetItem = items.find(el => el.dataset.id === focus.id)
+    if (!targetItem) {
+      // The focused note disappeared; keep keyboard focus near its old position.
+      const oldIndex = focus.index ?? this.notes.findIndex(n => n.id === focus.id)
+      targetItem = items[Math.min(Math.max(oldIndex, 0), items.length - 1)]
+    }
+    const target = focus.role
+      ? targetItem?.querySelector<HTMLElement>(this.roleSelector(focus.role))
+      : targetItem?.querySelector<HTMLElement>('.note-text, .note-del')
+    if (!target) {
+      this.composerInput(root)?.focus()
+      return
+    }
+    target.focus()
+    if (target instanceof HTMLTextAreaElement && focus.role === 'note-edit') {
+      target.setSelectionRange(target.value.length, target.value.length)
+    }
+  }
+
+  private composerInput(root: HTMLElement): HTMLTextAreaElement | null {
+    return root.querySelector<HTMLTextAreaElement>('.note-input')
+  }
+
+  private renderSidebarList(): void {
+    const container = this.el.querySelector<HTMLElement>('#noteItemsContainer')!
     if (this.sortable) {
       this.sortable.destroy()
       this.sortable = null
@@ -138,7 +220,7 @@ export class NoteWidget {
     }
     this.notes.forEach((note, i) => {
       if (this.editing?.id === note.id) {
-        const item = this.buildEditor(note)
+        const item = this.buildEditor(note, false)
         container.appendChild(item)
         const editor = item.querySelector<HTMLTextAreaElement>('.note-edit-input')
         if (editor) this.resize(editor, 64, 180)
@@ -172,26 +254,84 @@ export class NoteWidget {
         void this.persist().then(() => this.renderItems({ id: (evt.item as HTMLElement).dataset.id, role: 'note-text' }))
       },
     })
+  }
 
-    if (!focus?.id) return
-    const items = Array.from(container.querySelectorAll<HTMLElement>('.note-item'))
-    let targetItem = items.find(el => el.dataset.id === focus.id)
-    if (!targetItem) {
-      // The focused note disappeared; keep keyboard focus near its old position.
-      const oldIndex = focus.index ?? this.notes.findIndex(n => n.id === focus.id)
-      targetItem = items[Math.min(Math.max(oldIndex, 0), items.length - 1)]
+  private renderWorkbenchList(): void {
+    const body = this.shell.body
+    if (!body) return
+    const totalChars = this.notes.reduce((sum, note) => sum + Array.from(note.text).length, 0)
+    this.shell.setSummary(t('noteWorkbenchSummary', {
+      count: String(this.notes.length),
+      chars: String(totalChars),
+    }))
+
+    const listEl = body.querySelector<HTMLElement>('.note-wb-list')!
+    const countEl = body.querySelector<HTMLElement>('.note-wb-count')!
+    const query = this.wbQuery.trim().toLowerCase()
+    const visible = this.notes
+      .map((note, index) => ({ note, index }))
+      .filter(({ note }) => !query || note.text.toLowerCase().includes(query))
+    countEl.hidden = !query
+    countEl.textContent = query ? `${visible.length}/${this.notes.length}` : ''
+
+    if (this.wbSortable) {
+      this.wbSortable.destroy()
+      this.wbSortable = null
     }
-    const target = focus.role
-      ? targetItem?.querySelector<HTMLElement>(this.roleSelector(focus.role))
-      : targetItem?.querySelector<HTMLElement>('.note-text, .note-del')
-    if (!target) {
-      this.el.querySelector<HTMLTextAreaElement>('#noteInputField')?.focus()
+    listEl.innerHTML = ''
+    listEl.classList.toggle('is-filtered', Boolean(query))
+
+    if (this.notes.length === 0) {
+      const empty = document.createElement('div')
+      empty.className = 'note-wb-empty'
+      empty.innerHTML = `<i class="ri-sticky-note-line" aria-hidden="true"></i><span>${escHtml(t('noteWorkbenchEmpty'))}</span>`
+      listEl.appendChild(empty)
       return
     }
-    target.focus()
-    if (target instanceof HTMLTextAreaElement && focus.role === 'note-edit') {
-      target.setSelectionRange(target.value.length, target.value.length)
+    if (visible.length === 0) {
+      const empty = document.createElement('div')
+      empty.className = 'note-wb-empty'
+      empty.innerHTML = `<i class="ri-search-line" aria-hidden="true"></i><span>${escHtml(t('noteSearchEmpty'))}</span>`
+      listEl.appendChild(empty)
+      return
     }
+    for (const { note, index } of visible) {
+      if (this.editing?.id === note.id) {
+        const item = this.buildEditor(note, true)
+        listEl.appendChild(item)
+        const editor = item.querySelector<HTMLTextAreaElement>('.note-edit-input')
+        if (editor) this.resize(editor, 120, 320)
+      } else {
+        listEl.appendChild(this.buildWorkbenchRow(note, index))
+      }
+    }
+    this.wbSortable = Sortable.create(listEl, {
+      draggable: '.note-item:not(.is-editing)',
+      group: { name: 'note-items-wb', pull: false, put: false },
+      disabled: Boolean(query),
+      forceFallback: true,
+      fallbackTolerance: 6,
+      filter: '.note-del',
+      preventOnFilter: false,
+      animation: 150,
+      ghostClass: 'sortable-ghost',
+      chosenClass: 'sortable-chosen',
+      dragClass: 'sortable-drag',
+      onMove(evt) {
+        return evt.to === listEl
+      },
+      onStart: () => { document.documentElement.classList.add('is-dragging') },
+      onEnd: (evt: Sortable.SortableEvent) => {
+        document.documentElement.classList.remove('is-dragging')
+        if (evt.to !== listEl) {
+          this.renderItems()
+          return
+        }
+        const items = listEl.querySelectorAll<HTMLElement>('.note-item')
+        this.replaceNotes(Array.from(items).map(el => this.notes[Number(el.dataset.idx)]).filter(Boolean))
+        void this.persist().then(() => this.renderItems({ id: (evt.item as HTMLElement).dataset.id, role: 'note-text' }))
+      },
+    })
   }
 
   private roleSelector(role: NoteFocusRole): string {
@@ -219,9 +359,33 @@ export class NoteWidget {
     return item
   }
 
-  private buildEditor(note: NoteItem): HTMLElement {
+  private buildWorkbenchRow(note: NoteItem, index: number): HTMLElement {
     const item = document.createElement('div')
-    item.className = 'note-item is-editing'
+    item.className = 'note-item note-item--wb'
+    item.dataset.id = note.id
+    item.dataset.idx = String(index)
+    const label = compactNoteText(note.text)
+    const chars = Array.from(note.text).length
+    const relative = formatRelativeTime(note.createdAt, getLocale())
+    const absolute = new Date(note.createdAt).toLocaleString()
+    item.innerHTML = `
+      <div class="note-wb-main-col">
+        <button type="button" class="note-text" data-idx="${index}" title="${escAttr(t('editNote'))}" aria-label="${escAttr(`${t('editNote')}: ${label}`)}">${escHtml(note.text)}</button>
+        <div class="note-wb-meta">
+          <span class="note-wb-time" title="${escAttr(absolute)}">${escHtml(relative)}</span>
+          <span class="note-wb-meta-dot">${escHtml(t('noteChars', { count: String(chars) }))}</span>
+        </div>
+      </div>
+      <button type="button" class="note-del" data-idx="${index}" aria-label="${escAttr(`${t('delete')}: ${label}`)}"><i class="ri-close-line" aria-hidden="true"></i></button>
+    `
+    item.querySelector<HTMLButtonElement>('.note-text')!.addEventListener('click', () => this.openEditor(note.id))
+    item.querySelector<HTMLButtonElement>('.note-del')!.addEventListener('click', () => void this.delete(index))
+    return item
+  }
+
+  private buildEditor(note: NoteItem, workbench: boolean): HTMLElement {
+    const item = document.createElement('div')
+    item.className = `note-item${workbench ? ' note-item--wb' : ''} is-editing`
     item.dataset.id = note.id
     item.dataset.idx = String(this.notes.findIndex(entry => entry.id === note.id))
     item.innerHTML = `
@@ -238,7 +402,7 @@ export class NoteWidget {
     input.addEventListener('input', () => {
       if (this.editing?.id !== note.id) return
       this.editing.draft = input.value
-      this.resize(input, 64, 180)
+      this.resize(input, workbench ? 120 : 64, workbench ? 320 : 180)
     })
     input.addEventListener('keydown', e => {
       if (e.isComposing) return
@@ -315,17 +479,19 @@ export class NoteWidget {
   }
 
   private async add(): Promise<void> {
-    const input = this.el.querySelector<HTMLTextAreaElement>('#noteInputField')!
+    const root = this.activeRoot()
+    const input = this.composerInput(root)
+    if (!input) return
     const text = input.value.trim().slice(0, NOTE_TEXT_LIMIT)
     if (!text) return
     this.notes.unshift({ id: genId(), text, createdAt: Date.now() })
-    input.value = ''
     this.dirty = false
-    this.resize(input, 32, 120)
-    const counter = this.el.querySelector<HTMLElement>('#noteCounter')!
-    counter.textContent = `0/${NOTE_TEXT_LIMIT}`
-    counter.hidden = true
-    counter.classList.remove('is-near-limit')
+    this.resetComposer(input)
+    if (this.shell.isOpen) {
+      // Keep the sidebar composer mirroring the workbench draft in step.
+      const sideInput = this.composerInput(this.el)
+      if (sideInput) this.resetComposer(sideInput)
+    }
     await this.persist()
     this.renderItems()
   }
@@ -337,7 +503,7 @@ export class NoteWidget {
     const nextId = this.notes[i + 1]?.id ?? this.notes[i - 1]?.id
     this.notes.splice(i, 1)
     this.renderItems(nextId ? { id: nextId, role: 'note-text' } : null)
-    if (!nextId) this.el.querySelector<HTMLTextAreaElement>('#noteInputField')?.focus()
+    if (!nextId) this.composerInput(this.activeRoot())?.focus()
     await this.persist()
     const message = `${t('delete')} ✓`
     showUndoToast(message, async () => {
@@ -347,6 +513,79 @@ export class NoteWidget {
       this.renderItems({ id: deleted.id, role: 'note-text' })
       await this.persist()
     })
+  }
+
+  private openWorkbench(): void {
+    if (this.shell.isOpen) return
+    const body = this.shell.open({
+      id: 'noteFocus',
+      title: t('noteTitle'),
+      icon: 'ri-sticky-note-line',
+      dialogClass: 'widget-focus-dialog--note',
+      initialFocus: (root) => root.querySelector<HTMLElement>('.note-wb-compose .note-input'),
+      // Escape cancels an open editor first; only an idle workbench closes.
+      beforeEscape: () => {
+        if (!this.editing) return false
+        this.cancelEdit()
+        return true
+      },
+      onClose: () => {
+        if (this.wbSortable) {
+          this.wbSortable.destroy()
+          this.wbSortable = null
+        }
+        this.wbQuery = ''
+      },
+    })
+    body.innerHTML = `
+      <div class="note-wb">
+        <div class="note-wb-main">
+          <div class="note-wb-toolbar">
+            <div class="note-wb-search">
+              <i class="ri-search-line" aria-hidden="true"></i>
+              <input type="search" class="note-wb-search-input" placeholder="${escAttr(t('noteSearchPlaceholder'))}" aria-label="${escAttr(t('noteSearchPlaceholder'))}" autocomplete="off" spellcheck="false">
+            </div>
+            <span class="note-wb-count" hidden></span>
+          </div>
+          <div class="note-items note-wb-list"></div>
+        </div>
+        <aside class="note-wb-compose">
+          <h3 class="note-wb-compose-title">${escHtml(t('noteComposeTitle'))}</h3>
+          <textarea
+            class="note-input"
+            rows="5"
+            maxlength="${NOTE_TEXT_LIMIT}"
+            data-min="${WORKBENCH_COMPOSER_MIN}"
+            data-max="${WORKBENCH_COMPOSER_MAX}"
+            placeholder="${escAttr(t('notePlaceholder'))}"
+            aria-label="${escAttr(t('noteInputLabel'))}"
+          ></textarea>
+          <p class="note-wb-compose-hint">${escHtml(t('noteComposeHint'))}</p>
+          <button type="button" class="btn-primary note-wb-add">${escHtml(t('noteAddButton'))}</button>
+          <div class="note-counter" hidden>0/${NOTE_TEXT_LIMIT}</div>
+        </aside>
+      </div>
+    `
+    const compose = body.querySelector<HTMLElement>('.note-wb-compose')!
+    this.bindComposer(compose)
+    const wbInput = compose.querySelector<HTMLTextAreaElement>('.note-input')!
+    const sideInput = this.el.querySelector<HTMLTextAreaElement>('#noteInputField')!
+    // Mirror the draft between both composers so expanding or closing never
+    // strands half-written text.
+    wbInput.addEventListener('input', () => {
+      sideInput.value = wbInput.value
+      sideInput.dispatchEvent(new Event('input'))
+    })
+    if (sideInput.value) {
+      wbInput.value = sideInput.value
+      wbInput.dispatchEvent(new Event('input'))
+    }
+    const search = body.querySelector<HTMLInputElement>('.note-wb-search-input')!
+    search.addEventListener('input', () => {
+      this.wbQuery = search.value
+      this.renderWorkbenchList()
+    })
+    this.renderWorkbenchList()
   }
 
   private async persist(): Promise<void> {
@@ -362,9 +601,14 @@ export class NoteWidget {
   destroy(): void {
     this.editing = null
     this.unsubscribeStorage()
+    this.shell.close()
     if (this.sortable) {
       this.sortable.destroy()
       this.sortable = null
+    }
+    if (this.wbSortable) {
+      this.wbSortable.destroy()
+      this.wbSortable = null
     }
   }
 

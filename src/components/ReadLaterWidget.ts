@@ -12,6 +12,7 @@ import { showUndoToast } from '../utils/toast'
 import { formatRelativeTime } from '../utils/time'
 import type { ConfirmOptions } from './ConfirmModal'
 import { DialogFocusScope } from './dialogA11y'
+import { WidgetFocusShell } from './WidgetFocusShell'
 
 /** Sentinel for selection mode when source is ungrouped items */
 const UNGROUPED_ID = '__ungrouped__'
@@ -49,6 +50,10 @@ export class ReadLaterWidget {
   private unsubscribeStorage: () => void = () => {}
   /** View mode: default list or grouped by domain */
   private viewMode: 'default' | 'byDomain' = 'default'
+  private focusShell = new WidgetFocusShell()
+  private wbQuery = ''
+  private wbSearchInput: HTMLInputElement | null = null
+  private wbListEl: HTMLElement | null = null
 
   constructor(options: ReadLaterWidgetOptions) {
     this.options = options
@@ -60,6 +65,7 @@ export class ReadLaterWidget {
   destroy(): void {
     this.unsubscribeStorage()
     this.closeGroupMenu()
+    this.focusShell.close()
     this.closeSelectOverlay()
     this.closeAddAllOverlay()
     this.closeRegroupOverlay()
@@ -73,7 +79,10 @@ export class ReadLaterWidget {
     el.className = 'widget-read-later'
     el.innerHTML = `
       <div class="widget-header">
-        <h2 class="widget-title">${t('readLaterTitle')}</h2>
+        <div class="widget-title-row">
+          <h2 class="widget-title">${t('readLaterTitle')}</h2>
+          <button type="button" class="widget-expand-btn" id="rlExpandBtn" aria-label="${escAttr(t('widgetExpand'))}" title="${escAttr(t('widgetExpand'))}" aria-haspopup="dialog"><i class="ri-expand-diagonal-line" aria-hidden="true"></i></button>
+        </div>
         <div class="widget-header-actions">
           <button type="button" class="widget-action" id="rlShareAll" title="${t('readLaterShareAll')}" aria-label="${t('readLaterShareAll')}"><i class="ri-share-forward-line" aria-hidden="true"></i></button>
           <button type="button" class="widget-action" id="rlImport" title="${t('readLaterImport')}" aria-label="${t('readLaterImport')}"><i class="ri-clipboard-line" aria-hidden="true"></i></button>
@@ -89,29 +98,50 @@ export class ReadLaterWidget {
       </div>
       <div class="read-later-list" id="rlList"></div>
     `
+    el.querySelector('#rlExpandBtn')!.addEventListener('click', () => this.openFocusView())
     el.querySelector('#rlAddAll')!.addEventListener('click', () => this.openAddAllOverlay())
     el.querySelector('#rlRestoreAll')!.addEventListener('click', () => this.restoreAll())
     el.querySelector('#rlSelectSome')!.addEventListener('click', () => this.openSelectTabs())
     el.querySelector('#rlClearAll')!.addEventListener('click', () => this.clearAll())
     el.querySelector('#rlDedupe')!.addEventListener('click', () => { void this.dedupeAll() })
-    el.querySelector('#rlShareAll')!.addEventListener('click', () => this.share(
-      [
-        ...this.data.ungrouped.map(x => ({ url: x.url, title: x.title })),
-        ...this.data.groups.flatMap(g => g.items.map(x => ({ url: x.url, title: x.title }))),
-      ],
-    ))
+    el.querySelector('#rlShareAll')!.addEventListener('click', () => this.shareAll())
     el.querySelector('#rlImport')!.addEventListener('click', () => this.openImportOverlay())
     el.querySelector('#rlViewToggle')!.addEventListener('click', () => {
-      this.viewMode = this.viewMode === 'default' ? 'byDomain' : 'default'
-      const btn = el.querySelector<HTMLButtonElement>('#rlViewToggle')!
-      const byDomain = this.viewMode === 'byDomain'
-      btn.classList.toggle('is-active', byDomain)
-      btn.setAttribute('aria-pressed', String(byDomain))
-      btn.title = byDomain ? t('readLaterViewDefault') : t('readLaterViewByDomain')
-      btn.setAttribute('aria-label', btn.title)
-      this.render()
+      this.setViewMode(this.viewMode === 'default' ? 'byDomain' : 'default')
     })
     return el
+  }
+
+  private shareAll(): void {
+    this.share([
+      ...this.data.ungrouped.map(x => ({ url: x.url, title: x.title })),
+      ...this.data.groups.flatMap(g => g.items.map(x => ({ url: x.url, title: x.title }))),
+    ])
+  }
+
+  private setViewMode(mode: 'default' | 'byDomain'): void {
+    if (this.viewMode === mode) return
+    this.viewMode = mode
+    // By-domain view has no selection affordance, so a pending selection
+    // would be invisible; drop it instead of carrying hidden state.
+    if (this.selectionModeGroupId) {
+      this.selectionModeGroupId = null
+      this.selectedItemIds.clear()
+      this.closeRegroupOverlay()
+    }
+    this.syncViewToggle()
+    this.render()
+  }
+
+  /** Keep the sidebar's view-toggle button in step with the shared view mode. */
+  private syncViewToggle(): void {
+    const btn = this.el.querySelector<HTMLButtonElement>('#rlViewToggle')
+    if (!btn) return
+    const byDomain = this.viewMode === 'byDomain'
+    btn.classList.toggle('is-active', byDomain)
+    btn.setAttribute('aria-pressed', String(byDomain))
+    btn.title = byDomain ? t('readLaterViewDefault') : t('readLaterViewByDomain')
+    btn.setAttribute('aria-label', btn.title)
   }
 
   private async load(): Promise<void> {
@@ -212,6 +242,7 @@ export class ReadLaterWidget {
     this.closeGroupMenu()
     const menu = document.createElement('div')
     menu.className = 'read-later-group-menu'
+    if (anchor.closest('.widget-focus-overlay')) menu.classList.add('read-later-group-menu--modal')
     menu.setAttribute('role', 'menu')
     menu.setAttribute('aria-label', `${t('readLaterGroupMenu')}: ${target.name}`)
     // The menu also carries restore-and-remove and move-to-navigation so the
@@ -290,6 +321,16 @@ export class ReadLaterWidget {
 
   private render(): void {
     this.closeGroupMenu()
+    this.renderSidebar()
+    if (this.focusShell.isOpen) this.renderWorkbench()
+  }
+
+  /** The root that currently owns interaction: the workbench when open, else the sidebar. */
+  private activeRoot(): ParentNode {
+    return this.focusShell.isOpen && this.focusShell.body ? this.focusShell.body : this.el
+  }
+
+  private renderSidebar(): void {
     const list = this.el.querySelector('#rlList')!
     list.innerHTML = ''
 
@@ -611,7 +652,7 @@ export class ReadLaterWidget {
     const sorted = [...domainMap.entries()].sort((a, b) => a[0].localeCompare(b[0]))
 
     for (const [domain, entries] of sorted) {
-      const label = ReadLaterWidget.formatDomainLabel(domain)
+      const label = ReadLaterWidget.formatDomainLabel(domain) || t('readLaterLocalFile')
       const collapsed = this.groupCollapsed.get(`domain:${domain}`) ?? false
       const section = document.createElement('div')
       section.className = 'read-later-section read-later-group'
@@ -655,7 +696,7 @@ export class ReadLaterWidget {
     this.render()
     // render() replaces the Select trigger with Cancel; move focus to the
     // direct replacement so keyboard users are not dropped back on <body>.
-    this.el
+    this.activeRoot()
       .querySelector<HTMLElement>(`.read-later-group-select-cancel${this.groupScopeSelector(groupId)}`)
       ?.focus()
   }
@@ -667,7 +708,7 @@ export class ReadLaterWidget {
     this.closeRegroupOverlay()
     this.render()
     if (groupId) {
-      this.el
+      this.activeRoot()
         .querySelector<HTMLElement>(`.read-later-group-select-btn${this.groupScopeSelector(groupId)}`)
         ?.focus()
     }
@@ -677,11 +718,11 @@ export class ReadLaterWidget {
     if (this.selectedItemIds.has(itemId)) this.selectedItemIds.delete(itemId)
     else this.selectedItemIds.add(itemId)
     const active = document.activeElement as HTMLElement | null
-    const focusedId = active?.closest<HTMLElement>('.read-later-item')?.dataset.id
+    const focusedId = active?.closest<HTMLElement>('.read-later-item, .rl-wb-item')?.dataset.id
     this.render()
     if (focusedId) {
-      this.el.querySelector<HTMLElement>(
-        `.read-later-item[data-id="${CSS.escape(focusedId)}"] .read-later-item-cb`
+      this.activeRoot().querySelector<HTMLElement>(
+        `[data-id="${CSS.escape(focusedId)}"] .read-later-item-cb`
       )?.focus()
     }
   }
@@ -1832,6 +1873,396 @@ export class ReadLaterWidget {
     this.data = { ungrouped: [], groups: [] }
     await this.persist()
     this.options.onToast?.(t('readLaterClearAll') + ' ✓')
+  }
+
+  private static displayHost(url: string): string {
+    try {
+      const parsed = new URL(url)
+      if (parsed.protocol === 'file:') return 'file'
+      return parsed.host.replace(/^www\./, '') || parsed.protocol.replace(/:$/, '')
+    } catch {
+      return url
+    }
+  }
+
+  private openFocusView(): void {
+    if (this.focusShell.isOpen) return
+    const body = this.focusShell.open({
+      id: 'rlFocus',
+      title: t('readLaterTitle'),
+      icon: 'ri-bookmark-3-line',
+      dialogClass: 'widget-focus-dialog--read-later',
+      initialFocus: (root) => root.querySelector<HTMLElement>('.rl-wb-search-input'),
+      beforeEscape: () => {
+        if (!this.groupMenu) return false
+        this.closeGroupMenu()
+        return true
+      },
+      onClose: () => {
+        this.wbSearchInput = null
+        this.wbListEl = null
+        this.wbQuery = ''
+      },
+    })
+    body.innerHTML = `
+      <div class="rl-wb">
+        <div class="rl-wb-toolbar">
+          <div class="rl-wb-search">
+            <i class="ri-search-line" aria-hidden="true"></i>
+            <input type="search" class="rl-wb-search-input" placeholder="${escAttr(t('readLaterSearchPlaceholder'))}" aria-label="${escAttr(t('readLaterSearchPlaceholder'))}" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="rl-wb-viewtoggle">
+            <button type="button" data-wb-view="default" aria-pressed="${String(this.viewMode === 'default')}">${escHtml(t('readLaterViewDefault'))}</button>
+            <button type="button" data-wb-view="byDomain" aria-pressed="${String(this.viewMode === 'byDomain')}">${escHtml(t('readLaterViewByDomain'))}</button>
+          </div>
+        </div>
+        <div class="rl-wb-actions">
+          <button type="button" class="rl-wb-action" data-wb-action="addAll">${escHtml(t('readLaterAddAll'))}</button>
+          <button type="button" class="rl-wb-action" data-wb-action="selectTabs">${escHtml(t('readLaterSelectSome'))}</button>
+          <button type="button" class="rl-wb-action" data-wb-action="import">${escHtml(t('readLaterImport'))}</button>
+          <button type="button" class="rl-wb-action" data-wb-action="shareAll">${escHtml(t('readLaterShareAll'))}</button>
+          <button type="button" class="rl-wb-action" data-wb-action="restoreAll">${escHtml(t('readLaterRestoreAll'))}</button>
+          <button type="button" class="rl-wb-action" data-wb-action="dedupe">${escHtml(t('readLaterDedupe'))}</button>
+          <button type="button" class="rl-wb-action rl-wb-action--danger" data-wb-action="clearAll">${escHtml(t('readLaterClearAll'))}</button>
+        </div>
+        <div class="rl-wb-list" id="rlWbList"></div>
+      </div>
+    `
+    this.wbSearchInput = body.querySelector<HTMLInputElement>('.rl-wb-search-input')
+    this.wbListEl = body.querySelector<HTMLElement>('#rlWbList')
+    this.wbSearchInput!.addEventListener('input', () => {
+      this.wbQuery = this.wbSearchInput!.value
+      this.renderWorkbenchList()
+    })
+    body.querySelectorAll<HTMLButtonElement>('[data-wb-view]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.setViewMode(btn.dataset.wbView === 'byDomain' ? 'byDomain' : 'default')
+      })
+    })
+    body.querySelectorAll<HTMLButtonElement>('[data-wb-action]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        switch (btn.dataset.wbAction) {
+          case 'addAll': this.openAddAllOverlay(); break
+          case 'selectTabs': this.openSelectTabs(); break
+          case 'import': this.openImportOverlay(); break
+          case 'shareAll': this.shareAll(); break
+          case 'restoreAll': void this.restoreAll(); break
+          case 'dedupe': void this.dedupeAll(); break
+          case 'clearAll': void this.clearAll(); break
+        }
+      })
+    })
+    this.renderWorkbench()
+  }
+
+  private renderWorkbench(): void {
+    if (!this.focusShell.isOpen) return
+    const body = this.focusShell.body
+    if (!body) return
+    body.querySelectorAll<HTMLButtonElement>('[data-wb-view]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.wbView === this.viewMode))
+    })
+    this.renderWorkbenchList()
+  }
+
+  private renderWorkbenchList(): void {
+    const listEl = this.wbListEl
+    if (!listEl) return
+    const total = this.data.ungrouped.length + this.data.groups.reduce((sum, group) => sum + group.items.length, 0)
+    const query = this.wbQuery.trim().toLowerCase()
+    listEl.innerHTML = ''
+
+    if (total === 0) {
+      this.focusShell.setSummary(t('readLaterWorkbenchSummary', { links: '0', groups: '0' }))
+      const empty = document.createElement('div')
+      empty.className = 'read-later-empty rl-wb-empty'
+      empty.innerHTML = `
+        <i class="ri-bookmark-line read-later-empty-icon" aria-hidden="true"></i>
+        <p class="read-later-empty-title">${escHtml(t('readLaterEmpty'))}</p>
+        <p class="read-later-empty-hint">${escHtml(t('readLaterEmptyHint'))}</p>
+      `
+      listEl.appendChild(empty)
+      return
+    }
+
+    if (this.viewMode === 'byDomain') {
+      this.renderWorkbenchByDomain(listEl, query, total)
+      return
+    }
+
+    const textMatch = (text: string) => !query || text.toLowerCase().includes(query)
+    const itemMatch = (item: { url: string; title: string }) => textMatch(item.title) || textMatch(item.url)
+    let shown = 0
+    const sections: HTMLElement[] = []
+
+    if (this.data.ungrouped.length > 0) {
+      const name = t('readLaterUngrouped')
+      const items = textMatch(name) ? this.data.ungrouped : this.data.ungrouped.filter(itemMatch)
+      if (items.length > 0) {
+        shown += items.length
+        const isSelectMode = this.selectionModeGroupId === UNGROUPED_ID
+        sections.push(this.buildWorkbenchSection({
+          groupId: UNGROUPED_ID,
+          displayName: name,
+          items: this.data.ungrouped,
+          visibleItems: items,
+          isSelectMode,
+          collapsed: (this.groupCollapsed.get(UNGROUPED_ID) ?? false) && !isSelectMode,
+          ungrouped: true,
+        }))
+      }
+    }
+
+    this.data.groups.forEach((group, gIdx) => {
+      const rawName = group.name || this.formatAddedAt(group.addedAt) || `${t('readLaterUngrouped')} ${gIdx + 1}`
+      const displayName = group.name || formatRelativeTime(group.addedAt, getLocale())
+      const groupHit = textMatch(rawName) || textMatch(displayName)
+      const items = groupHit ? group.items : group.items.filter(itemMatch)
+      if (items.length === 0) return
+      shown += items.length
+      const isSelectMode = this.selectionModeGroupId === group.id
+      sections.push(this.buildWorkbenchSection({
+        groupId: group.id,
+        displayName,
+        menuName: rawName,
+        nameTitle: group.name ? undefined : ` title="${escAttr(this.formatAddedAt(group.addedAt))}"`,
+        items: group.items,
+        visibleItems: items,
+        isSelectMode,
+        collapsed: (this.groupCollapsed.get(group.id) ?? false) && !isSelectMode,
+        shareName: group.name || undefined,
+      }))
+    })
+
+    this.focusShell.setSummary(query
+      ? t('readLaterSearchCount', { shown: String(shown), total: String(total) })
+      : t('readLaterWorkbenchSummary', { links: String(total), groups: String(this.data.groups.length) }))
+
+    if (sections.length === 0) {
+      const none = document.createElement('div')
+      none.className = 'rl-wb-noresults'
+      none.innerHTML = `<i class="ri-search-line" aria-hidden="true"></i><span>${escHtml(t('readLaterSearchEmpty'))}</span>`
+      listEl.appendChild(none)
+      return
+    }
+    sections.forEach(section => listEl.appendChild(section))
+    this.enableKeyboardButtons(listEl)
+  }
+
+  private renderWorkbenchByDomain(listEl: HTMLElement, query: string, total: number): void {
+    const textMatch = (text: string) => !query || text.toLowerCase().includes(query)
+    const all: { id: string; url: string; title: string }[] = [
+      ...this.data.ungrouped.map(item => ({ id: item.id, url: item.url, title: item.title })),
+      ...this.data.groups.flatMap(group => group.items.map(item => ({ id: item.id, url: item.url, title: item.title }))),
+    ]
+    const byDomain = new Map<string, { id: string; url: string; title: string }[]>()
+    for (const item of all) {
+      let key = item.url
+      try { key = ReadLaterWidget.domainKeyFromUrl(new URL(item.url)) } catch { /* keep raw url */ }
+      const label = ReadLaterWidget.formatDomainLabel(key)
+      if (query && !textMatch(item.title) && !textMatch(item.url) && !textMatch(label)) continue
+      if (!byDomain.has(key)) byDomain.set(key, [])
+      byDomain.get(key)!.push(item)
+    }
+    const sorted = [...byDomain.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+    const shown = sorted.reduce((sum, [, items]) => sum + items.length, 0)
+    this.focusShell.setSummary(query
+      ? t('readLaterSearchCount', { shown: String(shown), total: String(total) })
+      : t('readLaterWorkbenchSummary', { links: String(total), groups: String(this.data.groups.length) }))
+
+    if (sorted.length === 0) {
+      const none = document.createElement('div')
+      none.className = 'rl-wb-noresults'
+      none.innerHTML = `<i class="ri-search-line" aria-hidden="true"></i><span>${escHtml(t('readLaterSearchEmpty'))}</span>`
+      listEl.appendChild(none)
+      return
+    }
+
+    for (const [domain, items] of sorted) {
+      const label = ReadLaterWidget.formatDomainLabel(domain) || t('readLaterLocalFile')
+      const collapseKey = `domain:${domain}`
+      const collapsed = this.groupCollapsed.get(collapseKey) ?? false
+      const section = document.createElement('section')
+      section.className = 'rl-wb-section rl-wb-domain'
+      section.innerHTML = `
+        <div class="rl-wb-group-head">
+          <button type="button" class="rl-wb-group-toggle" aria-expanded="${String(!collapsed)}">
+            <span class="rl-wb-caret" aria-hidden="true">${collapsed ? '▶' : '▼'}</span>
+            <span class="rl-wb-group-name">${escHtml(label)}</span>
+            <span class="rl-wb-group-count">${items.length}</span>
+          </button>
+          <div class="rl-wb-group-actions">
+            <button type="button" class="rl-wb-group-btn rl-wb-domain-open" title="${escAttr(t('readLaterRestoreAndRemove'))}">${escHtml(t('readLaterRestoreAndRemove'))}</button>
+          </div>
+        </div>
+        <ul class="rl-wb-items${collapsed ? ' is-collapsed' : ''}"></ul>
+      `
+      const ul = section.querySelector('ul')!
+      items.forEach(item => ul.appendChild(this.buildWorkbenchItem(item)))
+      section.querySelector<HTMLButtonElement>('.rl-wb-group-toggle')!.addEventListener('click', () => {
+        this.groupCollapsed.set(collapseKey, !collapsed)
+        this.render()
+      })
+      section.querySelector<HTMLButtonElement>('.rl-wb-domain-open')!.addEventListener('click', () => {
+        void this.openDomainAndRemove(domain, items)
+      })
+      listEl.appendChild(section)
+    }
+    this.enableKeyboardButtons(listEl)
+  }
+
+  private buildWorkbenchSection(args: {
+    groupId: string
+    displayName: string
+    menuName?: string
+    nameTitle?: string
+    items: { id: string; url: string; title: string }[]
+    visibleItems: { id: string; url: string; title: string }[]
+    isSelectMode: boolean
+    collapsed: boolean
+    shareName?: string
+    ungrouped?: boolean
+  }): HTMLElement {
+    const { groupId, visibleItems, isSelectMode, collapsed } = args
+    const section = document.createElement('section')
+    section.className = 'rl-wb-section'
+    const count = isSelectMode
+      ? `${visibleItems.length} <span class="read-later-selected-count">(${this.selectedItemIds.size})</span>`
+      : String(visibleItems.length)
+    section.innerHTML = `
+      <div class="rl-wb-group-head">
+        <button type="button" class="rl-wb-group-toggle" aria-expanded="${String(!collapsed)}">
+          <span class="rl-wb-caret" aria-hidden="true">${collapsed ? '▶' : '▼'}</span>
+          ${args.ungrouped ? '<i class="ri-inbox-line" aria-hidden="true"></i>' : ''}
+          <span class="rl-wb-group-name"${args.nameTitle ?? ''}>${escHtml(args.displayName)}</span>
+          <span class="rl-wb-group-count">${count}</span>
+        </button>
+        <div class="rl-wb-group-actions">${this.workbenchGroupActions(groupId, isSelectMode, visibleItems.length > 0)}</div>
+      </div>
+      <ul class="rl-wb-items${collapsed ? ' is-collapsed' : ''}"></ul>
+    `
+    const ul = section.querySelector('ul')!
+    visibleItems.forEach(item => {
+      ul.appendChild(this.buildWorkbenchItem(item, isSelectMode
+        ? { groupId, isSelected: this.selectedItemIds.has(item.id), onToggle: () => this.toggleSelectItem(item.id) }
+        : undefined))
+    })
+    section.querySelector<HTMLButtonElement>('.rl-wb-group-toggle')!.addEventListener('click', () => {
+      if (isSelectMode) return
+      this.groupCollapsed.set(groupId, !collapsed)
+      this.render()
+    })
+    if (isSelectMode) {
+      section.querySelector('.read-later-group-select-cancel')!.addEventListener('click', () => this.exitSelectMode())
+      section.querySelector('.read-later-group-share-selected')!.addEventListener('click', () => this.shareSelected(groupId))
+      section.querySelector('.read-later-group-move-btn')!.addEventListener('click', () => {
+        if (this.selectedItemIds.size === 0) return
+        this.showRegroupOverlay(groupId)
+      })
+    } else {
+      section.querySelector('.read-later-group-select-btn')?.addEventListener('click', () => this.enterSelectMode(groupId))
+      section.querySelector<HTMLElement>('[data-wb-restore]')?.addEventListener('click', () => {
+        if (groupId === UNGROUPED_ID) void this.restoreUngrouped(false)
+        else void this.restoreGroup(groupId, false)
+      })
+      section.querySelector<HTMLElement>('[data-wb-more]')?.addEventListener('click', (e) => {
+        const anchor = e.currentTarget as HTMLElement
+        this.showGroupMenu(anchor, {
+          groupId,
+          name: args.menuName ?? args.displayName,
+          shareName: args.shareName,
+          items: args.items.map(item => ({ url: item.url, title: item.title })),
+        })
+      })
+    }
+    return section
+  }
+
+  private workbenchGroupActions(groupId: string, isSelectMode: boolean, canSelect: boolean): string {
+    const scope = groupId === UNGROUPED_ID ? 'data-ungrouped' : `data-group-id="${escAttr(groupId)}"`
+    if (isSelectMode) {
+      return `
+        <button type="button" class="rl-wb-group-btn read-later-group-select-cancel" ${scope}>${escHtml(t('readLaterSelectModeCancel'))}</button>
+        <button type="button" class="rl-wb-group-btn read-later-group-share-selected" ${scope} title="${escAttr(t('readLaterShareSelected'))}">${escHtml(t('readLaterShare'))}</button>
+        <button type="button" class="rl-wb-group-btn read-later-group-move-btn" ${scope} title="${escAttr(t('readLaterMoveSelected'))}">${escHtml(t('readLaterMoveSelected'))}</button>
+      `
+    }
+    return `
+      ${canSelect ? `<button type="button" class="rl-wb-group-btn read-later-group-select-btn" ${scope} aria-label="${escAttr(t('readLaterSelectMode'))}" title="${escAttr(t('readLaterSelectMode'))}">${escHtml(t('readLaterSelectMode'))}</button>` : ''}
+      <button type="button" class="rl-wb-group-btn" data-wb-restore ${scope} title="${escAttr(t('readLaterRestoreKeep'))}">${escHtml(t('readLaterRestore'))}</button>
+      <button type="button" class="rl-wb-group-btn rl-wb-more-btn" data-wb-more ${scope} aria-label="${escAttr(t('readLaterGroupMenu'))}" title="${escAttr(t('readLaterGroupMenu'))}" aria-haspopup="menu" aria-expanded="false"><i class="ri-more-2-line" aria-hidden="true"></i></button>
+    `
+  }
+
+  private buildWorkbenchItem(
+    item: { id: string; url: string; title: string },
+    selectMode?: { groupId: string; isSelected: boolean; onToggle: () => void },
+  ): HTMLLIElement {
+    const li = document.createElement('li')
+    li.className = 'rl-wb-item' + (selectMode?.isSelected ? ' is-selected' : '')
+    li.dataset.id = item.id
+    const title = ReadLaterWidget.displayTitle(item.url, item.title)
+    const host = ReadLaterWidget.displayHost(item.url)
+    if (selectMode) {
+      li.innerHTML = `
+        <span class="read-later-item-cb" role="button" tabindex="0" aria-pressed="${selectMode.isSelected}"
+          aria-label="${escAttr(`${t('readLaterSelectMode')}: ${title}`)}"><i class="ri-${selectMode.isSelected ? 'checkbox' : 'checkbox-blank'}-line" aria-hidden="true"></i></span>
+        <div class="rl-wb-item-main">
+          <span class="rl-wb-item-title rl-wb-item-title--static">${escHtml(title)}</span>
+          <span class="rl-wb-item-host">${escHtml(host)}</span>
+        </div>
+      `
+      li.addEventListener('click', (e) => {
+        e.preventDefault()
+        selectMode.onToggle()
+      })
+      li.querySelector<HTMLElement>('.read-later-item-cb')?.addEventListener('keydown', (e: KeyboardEvent) => {
+        if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return
+        e.preventDefault()
+        e.stopPropagation()
+        selectMode.onToggle()
+      })
+    } else {
+      li.innerHTML = `
+        <div class="rl-wb-item-main">
+          <a href="${sanitizeHref(item.url)}" class="rl-wb-item-title" data-url="${escAttr(item.url)}" target="_blank" rel="noopener noreferrer">${escHtml(title)}</a>
+          <span class="rl-wb-item-host">${escHtml(host)}</span>
+        </div>
+        <button type="button" class="rl-wb-item-del" data-id="${escAttr(item.id)}" aria-label="${escAttr(`${t('delete')}: ${title}`)}"><i class="ri-close-line" aria-hidden="true"></i></button>
+      `
+      li.querySelector('.rl-wb-item-title')!.addEventListener('click', (e) => {
+        e.preventDefault()
+        // Opening consumes the item, so it takes the same undo path as delete.
+        void this.openUrl(item.url).then(ok => { if (ok) this.deleteItemWithUndo(item.id) })
+      })
+      li.querySelector('.rl-wb-item-del')!.addEventListener('click', (e) => {
+        e.stopPropagation()
+        this.deleteItemWithUndo(item.id)
+      })
+    }
+    return li
+  }
+
+  private async openDomainAndRemove(domain: string, items: { id: string; url: string; title: string }[]): Promise<void> {
+    if (items.length === 0) return
+    const ids = new Set(items.map(item => item.id))
+    const snapshot = this.data
+    this.data = {
+      ungrouped: this.data.ungrouped.filter(item => !ids.has(item.id)),
+      groups: this.data.groups
+        .map(group => ({ ...group, items: group.items.filter(item => !ids.has(item.id)) }))
+        .filter(group => group.items.length > 0),
+    }
+    await this.persist()
+    const opened = await this.openUrls(items.map(item => item.url))
+    const label = ReadLaterWidget.formatDomainLabel(domain) || t('readLaterLocalFile')
+    const message = `${t('readLaterRestoreAndRemove')}: ${label} ✓`
+    this.options.onToast?.(message)
+    showUndoToast(message, () => {
+      this.data = snapshot
+      void this.persist()
+      this.closeOpenedTabs(opened)
+    })
   }
 
   mount(parent: HTMLElement): void {

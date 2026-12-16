@@ -111,12 +111,18 @@ export function syncBackgroundInert(): void {
 }
 
 /** Focus a dialog's preferred element (or its first focusable element). */
-export function focusDialog(dialog: HTMLElement, preferred?: HTMLElement | null): void {
+export function focusDialog(
+  dialog: HTMLElement,
+  preferred?: HTMLElement | null | (() => HTMLElement | null),
+): void {
   syncBackgroundInert()
   requestAnimationFrame(() => {
     if (!isVisible(dialog)) return
-    const target = preferred && dialog.contains(preferred) && isVisible(preferred)
-      ? preferred
+    // Resolve lazy targets inside the frame: callers that build the dialog's
+    // body right after creating it have their content in place by now.
+    const candidate = typeof preferred === 'function' ? preferred() : preferred
+    const target = candidate && dialog.contains(candidate) && isVisible(candidate)
+      ? candidate
       : getDialogFocusable(dialog)[0]
     target?.focus()
   })
@@ -154,7 +160,7 @@ export class DialogFocusScope {
     this.previouslyFocused = document.activeElement as HTMLElement | null
     this.handler = (e: KeyboardEvent) => handleDialogKeydown(e, this.dialog, this.onEscape)
     document.addEventListener('keydown', this.handler, true)
-    focusDialog(this.dialog, this.preferredFocus?.() ?? null)
+    focusDialog(this.dialog, () => this.preferredFocus?.() ?? null)
   }
 
   deactivate(): void {

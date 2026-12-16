@@ -4064,6 +4064,881 @@ html.is-dragging .sidebar-sortable-chosen {
 }
 
 /* ═══════════════════════════════════════════════
+   EXPANDED WIDGET VIEW
+   ═══════════════════════════════════════════════ */
+
+/* Expand affordance next to the widget title. Always visible (unlike the
+   hover-revealed header actions) so the larger workbench is discoverable. */
+.widget-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.widget-title-row .widget-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.widget-expand-btn {
+  width: var(--control-h-icon);
+  height: var(--control-h-icon);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text3);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out);
+}
+
+.widget-expand-btn:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+
+.widget-expand-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Shared centered shell. Matches the read-later dialogs' backdrop and edge
+   treatment, but sized as a workbench rather than a confirm sheet. */
+.widget-focus-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, .5);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+.widget-focus-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(860px, calc(100vw - 32px));
+  height: min(84vh, 700px);
+  max-height: calc(100vh - 32px);
+  background: var(--bg2);
+  border: 1px solid var(--border-h);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-modal);
+  overflow: hidden;
+  animation: modalPop .2s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+.widget-focus-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 13px 16px 13px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.widget-focus-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.widget-focus-icon {
+  flex-shrink: 0;
+  font-size: 17px;
+  line-height: 1;
+  color: var(--text3);
+}
+
+.widget-focus-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.widget-focus-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text3);
+}
+
+.widget-focus-close {
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text3);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out);
+}
+
+.widget-focus-close:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+
+.widget-focus-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.widget-focus-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* The group menu is appended to <body>, so inside the expanded dialog it
+   needs to sit above the modal layer instead of behind it. */
+.read-later-group-menu--modal {
+  z-index: calc(var(--z-modal) + 5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .widget-focus-dialog { animation: none; }
+}
+
+@media (max-width: 600px) {
+  .widget-focus-overlay { padding: 8px; }
+  .widget-focus-dialog {
+    width: calc(100vw - 16px);
+    height: calc(100vh - 16px);
+    max-height: none;
+  }
+}
+
+/* ── Notes workbench ── */
+.note-wb {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 272px;
+  flex: 1;
+  min-height: 0;
+}
+
+.note-wb-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px 18px;
+  border-right: 1px solid var(--border);
+}
+
+.note-wb-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.note-wb-search {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-h-md);
+  padding: 0 10px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text3);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.note-wb-search:focus-within {
+  border-color: var(--accent);
+}
+
+.note-wb-search > i {
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.note-wb-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.note-wb-search input::placeholder {
+  color: var(--text3);
+}
+
+.note-wb-count {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text3);
+  white-space: nowrap;
+}
+
+.note-wb-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 0;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+
+.note-wb-list .note-empty {
+  flex: 1;
+  justify-content: center;
+  border-radius: var(--radius-md);
+}
+
+/* .note-item carries an explicit min-height (32px), which overrides the
+   automatic content minimum of a flex item. Without flex-shrink:0 a long
+   list shrinks rows below their content and the meta line spills out. */
+.note-wb-list > .note-item {
+  flex-shrink: 0;
+}
+
+.note-wb-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  color: var(--text3);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.note-wb-empty i {
+  font-size: 26px;
+  line-height: 1;
+}
+
+/* Workbench rows reuse .note-item / .note-text / .note-del so the sidebar's
+   focus roles and drag handlers apply unchanged; only the scale differs. */
+.note-item--wb {
+  padding: 11px 12px 11px 14px;
+  gap: 10px;
+  border-radius: var(--radius-md);
+}
+
+.note-item--wb:hover {
+  border-color: var(--border-h);
+}
+
+.note-item--wb.is-editing {
+  padding: 12px 14px;
+  border-color: var(--border-h);
+}
+
+.note-wb-main-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.note-item--wb .note-text {
+  display: block;
+  padding: 0;
+  overflow: visible;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.note-item--wb .note-text:hover {
+  color: var(--text);
+}
+
+.note-wb-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text3);
+}
+
+.note-wb-meta-dot::before {
+  content: '·';
+  margin-right: 6px;
+}
+
+.note-item--wb .note-del {
+  width: 24px;
+  height: 24px;
+  margin: -1px -4px 0 0;
+  border-radius: 6px;
+  font-size: 14px;
+  opacity: .55;
+}
+
+.note-item--wb .note-del::after {
+  inset: -8px;
+}
+
+.note-item--wb .note-del:hover {
+  background: var(--red-hover);
+}
+
+.note-item--wb:hover .note-del,
+.note-item--wb:focus-within .note-del {
+  opacity: 1;
+}
+
+.note-item--wb .note-edit-input {
+  min-height: 120px;
+  max-height: 320px;
+  padding: 9px 11px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.note-item--wb .note-edit-btn {
+  min-height: var(--control-h-md);
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.note-wb-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px 18px;
+}
+
+.note-wb-compose-title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: var(--label-tracking-wide);
+}
+
+.note-wb-compose .note-input {
+  flex: 1;
+  min-height: 140px;
+  max-height: 300px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  border-radius: var(--radius-md);
+}
+
+.note-wb-compose-hint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text3);
+}
+
+.note-wb-add {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 720px) {
+  .note-wb {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .note-wb-compose {
+    order: 1;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .note-wb-compose .note-input {
+    flex: none;
+    min-height: 84px;
+  }
+
+  .note-wb-main {
+    order: 2;
+    border-right: 0;
+  }
+}
+
+/* ── Read later workbench ── */
+.rl-wb {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.rl-wb-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.rl-wb-search {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-h-md);
+  padding: 0 10px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text3);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.rl-wb-search:focus-within {
+  border-color: var(--accent);
+}
+
+.rl-wb-search > i {
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.rl-wb-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.rl-wb-search input::placeholder {
+  color: var(--text3);
+}
+
+.rl-wb-viewtoggle {
+  display: inline-flex;
+  gap: 2px;
+  flex-shrink: 0;
+  padding: 2px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.rl-wb-viewtoggle button {
+  min-height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text3);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out);
+}
+
+.rl-wb-viewtoggle button:hover {
+  color: var(--text2);
+}
+
+.rl-wb-viewtoggle button[aria-pressed="true"] {
+  background: var(--bg4);
+  color: var(--text);
+}
+
+.rl-wb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.rl-wb-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h-md);
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg3);
+  color: var(--text2);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              border-color var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out);
+}
+
+.rl-wb-action:hover {
+  border-color: var(--border-h);
+  color: var(--text);
+}
+
+.rl-wb-action--danger {
+  margin-left: auto;
+  color: var(--red);
+  border-color: var(--red);
+  background: transparent;
+}
+
+.rl-wb-action--danger:hover {
+  background: var(--red-hover);
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.rl-wb-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 14px 18px 18px;
+  scrollbar-width: thin;
+}
+
+.rl-wb-section {
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.rl-wb-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+
+.rl-wb-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rl-wb-group-toggle:hover {
+  color: var(--text);
+}
+
+.rl-wb-caret {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: var(--text3);
+}
+
+.rl-wb-group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rl-wb-group-count {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg3);
+  color: var(--text3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.rl-wb-group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.rl-wb-group-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: var(--control-h-sm);
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text3);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out);
+}
+
+.rl-wb-group-btn:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+
+/* Selection-mode chips inherit accent coloring from the sidebar rules; keep
+   them on the same compact button box here. */
+.rl-wb-group-actions .read-later-group-share-selected,
+.rl-wb-group-actions .read-later-group-move-btn,
+.rl-wb-group-actions .read-later-group-select-cancel {
+  padding: 0 8px;
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.rl-wb-more-btn {
+  padding: 0 6px;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.rl-wb-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rl-wb-items.is-collapsed {
+  display: none;
+}
+
+.rl-wb-items > .rl-wb-item {
+  flex-shrink: 0;
+}
+
+.rl-wb-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 10px 10px 12px;
+  background: var(--bg3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  transition: border-color var(--duration-fast) var(--ease-out);
+  cursor: pointer;
+}
+
+.rl-wb-item:hover {
+  border-color: var(--border);
+}
+
+.rl-wb-item.is-selected {
+  border-color: var(--accent);
+}
+
+.rl-wb-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rl-wb-item-title {
+  display: -webkit-box;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.rl-wb-item-title:hover {
+  color: var(--accent);
+}
+
+.rl-wb-item-title--static {
+  color: var(--text2);
+}
+
+.rl-wb-item-host {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--text3);
+}
+
+.rl-wb-item-del {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  margin: -2px -3px 0 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text3);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: .55;
+  transition: opacity var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out),
+              background-color var(--duration-fast) var(--ease-out);
+}
+
+.rl-wb-item:hover .rl-wb-item-del,
+.rl-wb-item:focus-within .rl-wb-item-del {
+  opacity: 1;
+}
+
+.rl-wb-item-del:hover {
+  background: var(--red-hover);
+  color: var(--red);
+}
+
+.rl-wb-item .read-later-item-cb {
+  flex: 0 0 20px;
+  width: 20px;
+  margin-top: 1px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.rl-wb-empty {
+  margin: auto;
+  width: 100%;
+  max-width: 380px;
+  padding: 40px 24px;
+}
+
+.rl-wb-empty .read-later-empty-icon {
+  font-size: 30px;
+}
+
+.rl-wb-empty .read-later-empty-title {
+  font-size: 13px;
+}
+
+.rl-wb-empty .read-later-empty-hint {
+  font-size: 12px;
+}
+
+.rl-wb-noresults {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 48px 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text3);
+}
+
+.rl-wb-noresults i {
+  font-size: 24px;
+  line-height: 1;
+}
+
+@media (max-width: 600px) {
+  .rl-wb-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .rl-wb-viewtoggle {
+    width: 100%;
+  }
+
+  .rl-wb-viewtoggle button {
+    flex: 1;
+  }
+
+  .rl-wb-action--danger {
+    margin-left: 0;
+  }
+}
+
+/* ═══════════════════════════════════════════════
    MODALS
    ═══════════════════════════════════════════════ */
 .modal-overlay {
@@ -5520,18 +6395,22 @@ select.form-input {
 .cal-note-remind-btn::after,
 .cal-note-del::after,
 .widget-action::after,
+.widget-expand-btn::after,
 .note-submit::after,
 .quick-link-add::after,
 .group-drag-handle::after,
 .world-clock-delete::after,
 .countdown-delete-badge::after,
 .modal-close::after,
+.widget-focus-close::after,
 .btn-icon::after,
 .ws-dot::after,
 .card-size-btn::after,
 .settings-close::after,
 .welcome-banner-close::after,
 .read-later-item-del::after,
+.rl-wb-item-del::after,
+.rl-wb-group-toggle::after,
 .read-later-group-actions > [role="button"]::after,
 .read-later-group-restore::after,
 .read-later-group-restore-remove::after,
@@ -5557,15 +6436,19 @@ select.form-input {
 .cal-note-remind-btn,
 .cal-note-del,
 .widget-action,
+.widget-expand-btn,
 .note-submit,
 .group-drag-handle,
 .modal-close,
+.widget-focus-close,
 .btn-icon,
 .ws-dot,
 .card-size-btn,
 .settings-close,
 .welcome-banner-close,
 .read-later-item-del,
+.rl-wb-item-del,
+.rl-wb-group-toggle,
 .read-later-group-actions > [role="button"],
 .read-later-group-restore,
 .read-later-group-restore-remove,
@@ -5657,11 +6540,32 @@ select.form-input {
   .read-later-group-actions > [role="button"]::after {
     inset: -13px -4px;
   }
+
+  .rl-wb-viewtoggle button {
+    min-height: 34px;
+  }
+
+  .rl-wb-group-btn {
+    min-height: 36px;
+    padding: 0 10px;
+  }
 }
 
 /* The list reserves 8px on the right; keep the delete hit area inside it. */
 .read-later-item-del::after {
   inset: -13px -8px -13px -13px;
+}
+
+/* Workbench rows are roomier and spaced 6px apart; keep the delete reach
+   inside the row so neighbouring rows never share a hit edge. */
+.rl-wb-item-del::after {
+  inset: -8px -7px;
+}
+
+/* The group title is a bare text toggle; give it a taller hit box without
+   changing the compact group header. */
+.rl-wb-group-toggle::after {
+  inset: -8px -5px;
 }
 
 /* Hover-only affordances must stay visible for keyboard and touch users. */
