@@ -112,11 +112,7 @@ function sanitizeGroup(g: Partial<NavGroup>, index: number): NavGroup {
 
 /** Notes are capped in count and length by the shared storage normalizer. */
 function sanitizeNotes(raw: unknown): NoteItem[] {
-  return normalizeNotes(raw).map(n => ({
-    ...n,
-    done: n.done === true,
-    createdAt: Number.isFinite(n.createdAt) ? n.createdAt : Date.now(),
-  }))
+  return normalizeNotes(raw)
 }
 
 /**

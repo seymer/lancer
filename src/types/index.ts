@@ -115,7 +115,6 @@ export interface AppData {
 export interface NoteItem {
   id: string
   text: string
-  done: boolean
   createdAt: number
 }
 

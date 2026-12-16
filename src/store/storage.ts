@@ -647,12 +647,17 @@ export function normalizeNavGroups(value: unknown): NavGroup[] {
 
 export function normalizeNotes(value: unknown): NoteItem[] {
   if (!Array.isArray(value)) return []
+  // Completion flags from older versions are intentionally ignored: notes are
+  // plain editable text now, and their order is the only state they carry.
   return value.slice(0, IMPORT_LIMITS.notes)
     .filter((item): item is NoteItem => isRecord(item)
       && typeof item.id === 'string' && typeof item.text === 'string'
-      && typeof item.done === 'boolean'
       && typeof item.createdAt === 'number' && Number.isFinite(item.createdAt))
-    .map(item => ({ ...item, id: item.id.slice(0, IMPORT_LIMITS.id), text: item.text.slice(0, IMPORT_LIMITS.text) }))
+    .map(item => ({
+      id: item.id.slice(0, IMPORT_LIMITS.id),
+      text: item.text.slice(0, IMPORT_LIMITS.text),
+      createdAt: item.createdAt,
+    }))
 }
 
 function normalizeWorkspaces(value: unknown): Workspace[] {

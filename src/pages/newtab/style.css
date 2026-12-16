@@ -2736,6 +2736,7 @@ html.is-dragging .sidebar-sortable-chosen {
   border-radius: 12px;
   padding: 16px;
   flex: 1;
+  min-width: 0;
 }
 
 .widget-header {
@@ -2774,7 +2775,7 @@ html.is-dragging .sidebar-sortable-chosen {
 .note-items {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 2px;
   margin-bottom: 10px;
 }
 
@@ -2795,85 +2796,59 @@ html.is-dragging .sidebar-sortable-chosen {
   flex-shrink: 0;
 }
 
+/* A note is a quiet row, not a nested card. The row stays draggable; clicking
+   the text opens it in place. */
 .note-item {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 6px;
   min-height: 32px;
-  padding: 6px 10px;
-  background: var(--bg3);
-  border-radius: 7px;
+  padding: 5px 8px;
   border: 1px solid transparent;
-  transition: border-color .15s;
+  border-radius: 7px;
   cursor: grab;
+  transition: background-color .15s, border-color .15s;
 }
 
 .note-item:hover {
+  background: var(--bg3);
+}
+
+.note-item.is-editing {
+  padding: 8px;
+  background: var(--bg3);
   border-color: var(--border);
+  cursor: default;
 }
-
-.note-checkbox {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  border: 1.5px solid var(--border-h);
-  border-radius: 3px;
-  padding: 0;
-  background: transparent;
-  font-family: inherit;
-  flex-shrink: 0;
-  position: relative;
-  cursor: pointer;
-  transition: background-color .15s, border-color .15s, color .15s, fill .15s, opacity .15s, transform .15s, box-shadow .15s;
-}
-
-/* Keep the compact visual but give the control a 44px hit area. */
-.note-checkbox::after {
-  content: '';
-  position: absolute;
-  inset: -14px;
-}
-
-.note-checkbox:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
-.note-checkbox.done {
-  background: var(--green);
-  border-color: var(--green);
-}
-
-.note-checkbox.done::before {
-  content: '✓';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -51%);
-  color: var(--bg);
-  font-size: 9px;
-  line-height: 1;
-}
-
 
 .note-text {
-  font-size: 12px;
-  color: var(--text2);
+  display: -webkit-box;
   flex: 1;
-  line-height: 1.5;
-  word-break: break-word;
   min-width: 0;
+  padding: 1px 0;
+  border: 0;
+  background: none;
+  color: var(--text2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
 }
 
-.note-text.done {
-  text-decoration: line-through;
-  color: var(--text3);
+.note-text:hover {
+  color: var(--text);
 }
 
 .note-del {
   width: 16px;
   height: 16px;
-  margin: 0;
+  margin: 3px 0 0;
   padding: 0;
   border: 0;
   background: none;
@@ -2888,16 +2863,19 @@ html.is-dragging .sidebar-sortable-chosen {
   justify-content: center;
   cursor: pointer;
   opacity: 0;
-  transition: opacity .15s;
+  transition: opacity .15s, color .15s;
 }
 
+/* A 30 x 32 target stays inside the row, so neighbouring notes never compete
+   for the same edge. The visual icon remains aligned with the first line. */
 .note-del::after {
   content: '';
   position: absolute;
-  inset: -14px;
+  inset: -3px -8px -13px -6px;
 }
 
-.note-item:hover .note-del {
+.note-item:hover .note-del,
+.note-item:focus-within .note-del {
   opacity: 1;
 }
 
@@ -2905,21 +2883,97 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--red);
 }
 
+.note-editor {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.note-edit-input {
+  width: 100%;
+  min-height: 64px;
+  max-height: 180px;
+  resize: none;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg2);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-y: auto;
+  transition: border-color .2s;
+}
+
+.note-edit-input::placeholder {
+  color: var(--text3);
+}
+
+.note-edit-input:focus {
+  border-color: var(--accent);
+}
+
+.note-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.note-edit-btn {
+  min-height: var(--control-h-sm);
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg2);
+  color: var(--text2);
+  font-family: var(--font-body);
+  font-size: 11px;
+  transition: background-color .15s, border-color .15s, color .15s, opacity .15s;
+}
+
+.note-edit-btn:hover {
+  border-color: var(--border-h);
+  color: var(--text);
+}
+
+.note-edit-save {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.note-edit-save:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  opacity: .9;
+}
+
 .note-input-wrap {
   display: flex;
+  align-items: flex-end;
   gap: 6px;
 }
 
 .note-input {
   flex: 1;
-  background: var(--bg3);
+  min-width: 0;
+  min-height: var(--control-h-md);
+  max-height: 120px;
+  resize: none;
+  padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 7px;
-  padding: 6px 10px;
+  background: var(--bg3);
   color: var(--text);
+  font-family: var(--font-body);
   font-size: 12px;
+  line-height: 1.5;
+  overflow-y: auto;
   transition: border-color .2s;
-  height: var(--control-h-md);
 }
 
 .note-input::placeholder {
@@ -2933,6 +2987,7 @@ html.is-dragging .sidebar-sortable-chosen {
 .note-submit {
   width: var(--control-h-md);
   height: var(--control-h-md);
+  flex-shrink: 0;
   background: var(--accent);
   border-radius: var(--radius-md);
   color: var(--text-on-accent);
@@ -2953,6 +3008,21 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .note-del .remix-icon {
   font-size: 12px;
+}
+
+/* Only visible near the limit, so the quiet state stays quiet. */
+.note-counter {
+  margin-top: 4px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--text3);
+  white-space: nowrap;
+}
+
+.note-counter.is-near-limit {
+  color: var(--warning);
 }
 
 /* ── Read Later ── */
@@ -6621,16 +6691,6 @@ html.locale-swapping body { opacity: 0; transition: opacity .15s ease; }
 .widget-note, .widget-read-later, .widget-clock,
 .widget-countdown, .widget-world-clock { border-radius: var(--radius-lg); }
 .widget-header-actions .widget-action { border-radius: var(--radius-md); }
-
-/* Note character counter */
-.note-counter {
-  align-self: center;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--text3);
-  white-space: nowrap;
-}
-.note-counter.is-near-limit { color: var(--warning); }
 
 /* Command palette inside ⌘K search */
 .command-palette-actions {

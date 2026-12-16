@@ -90,13 +90,13 @@ describe('note widget behavior', () => {
   })
 
   it('applies remote notes after a draft loses focus', async () => {
-    const local: NoteItem = { id: 'local', text: 'Local', done: false, createdAt: 1 }
-    const remote: NoteItem = { id: 'remote', text: 'Remote', done: false, createdAt: 2 }
+    const local: NoteItem = { id: 'local', text: 'Local', createdAt: 1 }
+    const remote: NoteItem = { id: 'remote', text: 'Remote', createdAt: 2 }
     store.set(NOTES_KEY, JSON.stringify([local]))
     widget = new NoteWidget([local])
     widget.mount(document.body)
 
-    const input = document.querySelector<HTMLInputElement>('#noteInputField')!
+    const input = document.querySelector<HTMLTextAreaElement>('#noteInputField')!
     input.value = 'draft'
     input.dispatchEvent(new Event('input'))
     store.set(NOTES_KEY, JSON.stringify([remote]))
@@ -109,22 +109,136 @@ describe('note widget behavior', () => {
     expect(input.value).toBe('draft')
   })
 
-  it('keeps focus on the checkbox after toggling a note', async () => {
-    const note: NoteItem = { id: 'n1', text: 'Pay rent', done: false, createdAt: 1 }
+  it('opens a note in place and saves a multi-line edit', async () => {
+    const note: NoteItem = { id: 'n1', text: 'Pay rent', createdAt: 1 }
     store.set(NOTES_KEY, JSON.stringify([note]))
     widget = new NoteWidget([note])
     widget.mount(document.body)
 
-    document.querySelector<HTMLButtonElement>('.note-checkbox')!.click()
-    await vi.waitFor(() => expect(readJson<NoteItem[]>(NOTES_KEY)[0].done).toBe(true))
-    const focused = document.activeElement as HTMLElement
-    expect(focused.classList.contains('note-checkbox')).toBe(true)
-    expect(focused.getAttribute('aria-pressed')).toBe('true')
+    const text = document.querySelector<HTMLButtonElement>('.note-text')!
+    expect(text.title).toBe('Edit note')
+    text.click()
+
+    const editor = document.querySelector<HTMLTextAreaElement>('.note-edit-input')!
+    expect(document.activeElement).toBe(editor)
+    expect(editor.value).toBe('Pay rent')
+
+    editor.value = 'Line one\nLine two'
+    editor.dispatchEvent(new Event('input'))
+    document.querySelector<HTMLButtonElement>('.note-edit-save')!.click()
+
+    await vi.waitFor(() => {
+      expect(readJson<NoteItem[]>(NOTES_KEY)[0].text).toBe('Line one\nLine two')
+    })
+    expect(document.querySelector('.note-edit-input')).toBeNull()
+    expect(document.activeElement?.classList.contains('note-text')).toBe(true)
+  })
+
+  it('saves the composer with Enter but leaves Shift+Enter and IME alone', async () => {
+    widget = new NoteWidget([])
+    widget.mount(document.body)
+    const input = document.querySelector<HTMLTextAreaElement>('#noteInputField')!
+
+    input.value = 'First note'
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await vi.waitFor(() => expect(readJson<NoteItem[]>(NOTES_KEY)).toHaveLength(1))
+    expect(readJson<NoteItem[]>(NOTES_KEY)[0].text).toBe('First note')
+
+    input.value = 'Still drafting'
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }))
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(input.value).toBe('Still drafting')
+    expect(readJson<NoteItem[]>(NOTES_KEY)).toHaveLength(1)
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }))
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(input.value).toBe('Still drafting')
+    expect(readJson<NoteItem[]>(NOTES_KEY)).toHaveLength(1)
+  })
+
+  it('commits the open draft when another note is opened', async () => {
+    const first: NoteItem = { id: 'first', text: 'First', createdAt: 1 }
+    const second: NoteItem = { id: 'second', text: 'Second', createdAt: 2 }
+    store.set(NOTES_KEY, JSON.stringify([first, second]))
+    widget = new NoteWidget([first, second])
+    widget.mount(document.body)
+
+    document.querySelectorAll<HTMLButtonElement>('.note-text')[0].click()
+    const editor = document.querySelector<HTMLTextAreaElement>('.note-edit-input')!
+    editor.value = 'First, revised'
+    editor.dispatchEvent(new Event('input'))
+
+    document.querySelectorAll<HTMLButtonElement>('.note-text')[0].click()
+    expect(document.querySelector<HTMLTextAreaElement>('.note-edit-input')?.value).toBe('Second')
+    await vi.waitFor(() => {
+      expect(readJson<NoteItem[]>(NOTES_KEY).map(n => n.text)).toEqual(['First, revised', 'Second'])
+    })
+  })
+
+  it('closes the editor with Escape without writing the draft', () => {
+    const note: NoteItem = { id: 'n1', text: 'Original', createdAt: 1 }
+    store.set(NOTES_KEY, JSON.stringify([note]))
+    widget = new NoteWidget([note])
+    widget.mount(document.body)
+
+    document.querySelector<HTMLButtonElement>('.note-text')!.click()
+    const editor = document.querySelector<HTMLTextAreaElement>('.note-edit-input')!
+    editor.value = 'Changed'
+    editor.dispatchEvent(new Event('input'))
+    editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+
+    expect(document.querySelector('.note-edit-input')).toBeNull()
+    expect(document.querySelector('.note-text')?.textContent).toBe('Original')
+    expect(readJson<NoteItem[]>(NOTES_KEY)[0].text).toBe('Original')
+  })
+
+  it('saves an edit on blur without pulling focus back into the widget', async () => {
+    const note: NoteItem = { id: 'n1', text: 'Original', createdAt: 1 }
+    const outside = document.createElement('input')
+    document.body.appendChild(outside)
+    store.set(NOTES_KEY, JSON.stringify([note]))
+    widget = new NoteWidget([note])
+    widget.mount(document.body)
+
+    document.querySelector<HTMLButtonElement>('.note-text')!.click()
+    const editor = document.querySelector<HTMLTextAreaElement>('.note-edit-input')!
+    editor.value = 'Blurred edit'
+    editor.dispatchEvent(new Event('input'))
+
+    outside.focus()
+    editor.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+
+    await vi.waitFor(() => {
+      expect(readJson<NoteItem[]>(NOTES_KEY)[0].text).toBe('Blurred edit')
+    })
+    expect(document.querySelector('.note-edit-input')).toBeNull()
+    expect(document.activeElement).toBe(outside)
+  })
+
+  it('holds remote reloads while a note editor is open', async () => {
+    const local: NoteItem = { id: 'local', text: 'Local', createdAt: 1 }
+    const remote: NoteItem = { id: 'remote', text: 'Remote', createdAt: 2 }
+    store.set(NOTES_KEY, JSON.stringify([local]))
+    widget = new NoteWidget([local])
+    widget.mount(document.body)
+
+    document.querySelector<HTMLButtonElement>('.note-text')!.click()
+    const editor = document.querySelector<HTMLTextAreaElement>('.note-edit-input')!
+    editor.value = 'Draft'
+    editor.dispatchEvent(new Event('input'))
+
+    store.set(NOTES_KEY, JSON.stringify([remote]))
+    emit({ [NOTES_KEY]: { newValue: store.get(NOTES_KEY) } })
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(document.querySelector<HTMLTextAreaElement>('.note-edit-input')?.value).toBe('Draft')
+
+    document.querySelector<HTMLButtonElement>('.note-edit-cancel')!.click()
+    await vi.waitFor(() => expect(document.querySelector('.note-text')?.textContent).toBe('Remote'))
   })
 
   it('undoes a delete by id without clobbering notes added elsewhere', async () => {
-    const note: NoteItem = { id: 'n1', text: 'Original', done: false, createdAt: 1 }
-    const remote: NoteItem = { id: 'remote', text: 'Remote', done: false, createdAt: 2 }
+    const note: NoteItem = { id: 'n1', text: 'Original', createdAt: 1 }
+    const remote: NoteItem = { id: 'remote', text: 'Remote', createdAt: 2 }
     store.set(NOTES_KEY, JSON.stringify([note]))
     widget = new NoteWidget([note])
     widget.mount(document.body)
@@ -147,26 +261,6 @@ describe('note widget behavior', () => {
     document.removeEventListener('lancer:undo-toast', captureUndo)
   })
 
-  it('undoes clear-done in place', async () => {
-    const done: NoteItem = { id: 'done', text: 'Done', done: true, createdAt: 1 }
-    const open: NoteItem = { id: 'open', text: 'Open', done: false, createdAt: 2 }
-    store.set(NOTES_KEY, JSON.stringify([done, open]))
-    widget = new NoteWidget([done, open])
-    widget.mount(document.body)
-
-    let undo: (() => void | Promise<void>) | null = null
-    const captureUndo = (event: Event) => { undo = (event as CustomEvent).detail.undo }
-    document.addEventListener('lancer:undo-toast', captureUndo)
-    document.querySelector<HTMLButtonElement>('#clearDoneBtn')!.click()
-    await vi.waitFor(() => expect(readJson<NoteItem[]>(NOTES_KEY).map(n => n.id)).toEqual(['open']))
-
-    await undo!()
-    await vi.waitFor(() => {
-      expect(readJson<NoteItem[]>(NOTES_KEY).map(n => n.id)).toEqual(['done', 'open'])
-    })
-    document.removeEventListener('lancer:undo-toast', captureUndo)
-  })
-
   it('labels the icon-only add button', () => {
     widget = new NoteWidget([])
     widget.mount(document.body)
@@ -175,20 +269,21 @@ describe('note widget behavior', () => {
     expect(button.getAttribute('title')).toBe('Add')
   })
 
-  it('uses natural English copy for clearing completed notes', () => {
+  it('no longer renders task-completion controls', () => {
     widget = new NoteWidget([])
     widget.mount(document.body)
-    expect(document.querySelector('#clearDoneBtn')?.textContent).toBe('Clear completed')
+    expect(document.querySelector('#clearDoneBtn')).toBeNull()
+    expect(document.querySelector('.note-checkbox')).toBeNull()
   })
 
   it('merges concurrent note writes by id instead of replacing them', async () => {
-    const base: NoteItem[] = [{ id: 'base', text: 'Base', done: false, createdAt: 1 }]
+    const base: NoteItem[] = [{ id: 'base', text: 'Base', createdAt: 1 }]
     store.set(NOTES_KEY, JSON.stringify(base))
     const notes = await loadNotes()
-    notes.push({ id: 'local', text: 'Local', done: false, createdAt: 2 })
+    notes.push({ id: 'local', text: 'Local', createdAt: 2 })
     store.set(NOTES_KEY, JSON.stringify([
       ...base,
-      { id: 'remote', text: 'Remote', done: false, createdAt: 3 },
+      { id: 'remote', text: 'Remote', createdAt: 3 },
     ]))
 
     await saveNotes(notes)
@@ -197,25 +292,26 @@ describe('note widget behavior', () => {
     expect(notes.map(n => n.id)).toEqual(['base', 'local', 'remote'])
   })
 
-  it('renders legacy > text as a normal checkable note and caps quick-note input at 200', async () => {
-    const legacy: NoteItem = { id: 'quote', text: '> Famous quote', done: true, createdAt: 1 }
+  it('renders legacy > text as a plain editable note and caps input at the shared limit', async () => {
+    const legacy: NoteItem = { id: 'quote', text: '> Famous quote', createdAt: 1 }
     store.set(NOTES_KEY, JSON.stringify([legacy]))
     widget = new NoteWidget([legacy])
     widget.mount(document.body)
 
-    const checkbox = document.querySelector<HTMLButtonElement>('.note-checkbox')
-    expect(checkbox?.getAttribute('aria-pressed')).toBe('true')
+    expect(document.querySelector('.note-checkbox')).toBeNull()
     expect(document.querySelector('.note-text')?.textContent).toBe('> Famous quote')
-    expect(document.querySelector('.note-blockquote')).toBeNull()
-    checkbox!.click()
-    await vi.waitFor(() => expect(readJson<NoteItem[]>(NOTES_KEY)[0].done).toBe(false))
 
-    const input = document.querySelector<HTMLInputElement>('#noteInputField')!
-    expect(input.maxLength).toBe(200)
+    document.querySelector<HTMLButtonElement>('.note-text')!.click()
+    expect(document.querySelector<HTMLTextAreaElement>('.note-edit-input')?.value).toBe('> Famous quote')
+    document.querySelector<HTMLButtonElement>('.note-edit-cancel')!.click()
+
+    const input = document.querySelector<HTMLTextAreaElement>('#noteInputField')!
+    expect(input.maxLength).toBe(2000)
     input.value = 'x'.repeat(2500)
+    input.dispatchEvent(new Event('input'))
     document.querySelector<HTMLButtonElement>('#noteSubmitBtn')!.click()
     await vi.waitFor(() => expect(readJson<NoteItem[]>(NOTES_KEY)).toHaveLength(2))
-    expect(readJson<NoteItem[]>(NOTES_KEY)[0].text).toHaveLength(200)
+    expect(readJson<NoteItem[]>(NOTES_KEY)[0].text).toHaveLength(2000)
   })
 })
 

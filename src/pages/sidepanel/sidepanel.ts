@@ -207,7 +207,7 @@ function syncWidgets() {
     forceFallback: true,
     fallbackTolerance: 6,
     animation: 200,
-    filter: 'input, textarea, button, a, select, [contenteditable], .toggle, .note-checkbox, .note-item, .note-del, .read-later-list, [role="button"]',
+    filter: 'input, textarea, button, a, select, [contenteditable], .toggle, .note-item, .note-del, .read-later-list, [role="button"]',
     preventOnFilter: false,
     ghostClass: 'sidebar-sortable-ghost',
     chosenClass: 'sidebar-sortable-chosen',

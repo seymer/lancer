@@ -23,26 +23,24 @@ describe('keyboard-accessible widget controls', () => {
     document.body.innerHTML = ''
   })
 
-  it('renders note completion as a labeled, stateful native button', async () => {
-    const note: NoteItem = { id: 'n1', text: 'Pay rent', done: false, createdAt: 1 }
+  it('opens a note editor from a native, labeled text button', () => {
+    const note: NoteItem = { id: 'n1', text: 'Pay rent', createdAt: 1 }
     noteWidget = new NoteWidget([note])
     noteWidget.mount(document.body)
 
-    const checkbox = document.querySelector<HTMLButtonElement>('.note-checkbox')
-    expect(checkbox?.tagName).toBe('BUTTON')
-    expect(checkbox?.getAttribute('aria-pressed')).toBe('false')
-    expect(checkbox?.getAttribute('aria-label')).toContain('Pay rent')
+    const text = document.querySelector<HTMLButtonElement>('.note-text')
+    expect(text?.tagName).toBe('BUTTON')
+    expect(text?.textContent).toContain('Pay rent')
+    expect(text?.title).toBe('Edit note')
+    expect(text?.getAttribute('aria-label')).toBe('Edit note: Pay rent')
 
-    checkbox?.click()
-    const toggled = document.querySelector<HTMLButtonElement>('.note-checkbox')
-    expect(toggled?.getAttribute('aria-pressed')).toBe('true')
-    await vi.waitFor(() => {
-      expect(JSON.parse(localStorage.getItem('lancer_notes') ?? '[]')[0].done).toBe(true)
-    })
+    text?.click()
+    expect(document.querySelector<HTMLTextAreaElement>('.note-edit-input')?.value).toBe('Pay rent')
+    expect(document.querySelector('.note-checkbox')).toBeNull()
   })
 
   it('gives note deletion a native button and an accessible name', () => {
-    noteWidget = new NoteWidget([{ id: 'n1', text: 'Pay rent', done: false, createdAt: 1 }])
+    noteWidget = new NoteWidget([{ id: 'n1', text: 'Pay rent', createdAt: 1 }])
     noteWidget.mount(document.body)
 
     const deleteButton = document.querySelector<HTMLButtonElement>('.note-del')
@@ -80,7 +78,7 @@ describe('stored data validation', () => {
       { id: 'good', text: 'Keep', done: false, createdAt: 1 },
       { id: 'bad', text: 42, done: false, createdAt: 1 },
     ]))
-    expect(await loadNotes()).toEqual([{ id: 'good', text: 'Keep', done: false, createdAt: 1 }])
+    expect(await loadNotes()).toEqual([{ id: 'good', text: 'Keep', createdAt: 1 }])
   })
 
   it('falls back to empty workspace collections when stored shapes are invalid', async () => {

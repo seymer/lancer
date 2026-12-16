@@ -126,7 +126,7 @@ describe('backup import hardening', () => {
         },
       },
       {
-        notes: [{ id: 'n1', text: 'x'.repeat(5000), done: false, createdAt: 1 }],
+        notes: [{ id: 'n1', text: 'x'.repeat(5000), createdAt: 1 }],
         readLater: {
           ungrouped: [
             { id: 'r1', url: 'javascript:alert(1)', title: 'Bad', addedAt: 1 },

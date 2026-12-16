@@ -192,13 +192,13 @@ describe('retained effects after review', () => {
     expect(css).toContain('--ease-out: cubic-bezier(.32, .72, 0, 1)')
   })
 
-  it('keeps a short note counter instead of the oversized import limit', () => {
-    expect(note).toContain('const NOTE_INPUT_LIMIT = 200')
-    expect(note).toContain('maxlength="${NOTE_INPUT_LIMIT}"')
-    expect(note).toContain('0/${NOTE_INPUT_LIMIT}')
+  it('only shows the note counter near the shared text limit', () => {
+    expect(note).toContain('const NOTE_TEXT_LIMIT = IMPORT_LIMITS.text')
+    expect(note).toContain('maxlength="${NOTE_TEXT_LIMIT}"')
+    expect(note).toContain('NOTE_COUNTER_GAP')
     expect(note).toContain('is-near-limit')
-    expect(note).not.toContain('IMPORT_LIMITS.text')
     expect(css).toContain('.note-counter')
+    expect(css).toContain('.note-edit-input')
   })
 
   it('exposes matching actions in the ⌘K search', () => {
@@ -451,7 +451,7 @@ describe('control height scale', () => {
 
     expect(ruleBody(css, '.widget-action {')).toContain('min-height: var(--control-h-icon)')
     expect(ruleBody(css, '.note-submit {')).toContain('var(--control-h-md)')
-    expect(ruleBody(css, '.note-input {')).toContain('height: var(--control-h-md)')
+    expect(ruleBody(css, '.note-input {')).toContain('min-height: var(--control-h-md)')
     expect(ruleBody(css, '.search-input {')).toContain('height: var(--control-h-md)')
     expect(ruleBody(css, '.card-size-btn {')).toContain('min-height: var(--control-h-sm)')
     expect(ruleBody(css, '.read-later-select-close {')).toContain('min-height: var(--control-h-sm)')
