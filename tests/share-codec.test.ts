@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   decodeReadLaterShare,
   encodeReadLaterShare,
+  fitReadLaterShare,
   formatReadableShare,
   parseReadLaterShare,
 } from '../src/utils/readLaterShare'
@@ -56,6 +57,34 @@ describe('read later share codec', () => {
     expect(decoded).not.toBeNull()
     expect(decoded?.items).toHaveLength(1)
     expect(decoded?.items[0].url).toBe('https://safe.example.com/')
+  })
+
+  it('caps a share code at the decoder item budget instead of emitting a truncated code', () => {
+    const items = Array.from({ length: 600 }, (_, i) => ({
+      url: `https://example.com/article/${i}`,
+      title: `Article ${i}`,
+    }))
+    const fit = fitReadLaterShare({ items })
+
+    expect(fit.total).toBe(600)
+    expect(fit.included).toBe(500)
+    expect(fit.code.length).toBeLessThanOrEqual(200_000)
+    expect(decodeReadLaterShare(fit.code)?.items).toHaveLength(500)
+    expect(encodeReadLaterShare({ items })).toBe(fit.code)
+  })
+
+  it('trims the tail when titles or URLs hit the byte budget', () => {
+    const items = Array.from({ length: 500 }, (_, i) => ({
+      url: `https://example.com/${'a'.repeat(300)}/${i}`,
+      title: 't'.repeat(500),
+    }))
+    const fit = fitReadLaterShare({ items })
+
+    expect(fit.total).toBe(500)
+    expect(fit.included).toBeGreaterThan(0)
+    expect(fit.included).toBeLessThan(500)
+    expect(fit.code.length).toBeLessThanOrEqual(200_000)
+    expect(decodeReadLaterShare(fit.code)?.items).toHaveLength(fit.included)
   })
 })
 

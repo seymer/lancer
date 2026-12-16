@@ -3,7 +3,7 @@ import { genId, getReadLaterData, saveReadLaterData, subscribeReadLaterStorage }
 import { getLocale, t } from '../i18n'
 import { escHtml, escAttr, sanitizeHref, validateUrl } from '../utils/escHtml'
 import { isLocalOrPrivateUrl } from '../utils/localUrl'
-import { encodeReadLaterShare, formatReadableShare, parseReadLaterShare } from '../utils/readLaterShare'
+import { encodeReadLaterShare, fitReadLaterShare, formatReadableShare, parseReadLaterShare } from '../utils/readLaterShare'
 import { closeExtraNewTabs, resolveNewTabKeepId, retryTabOperation } from '../utils/tabCleanup'
 import { filterOpenableUrls, focusExistingTab, isFileUrl } from '../utils/openLink'
 import { extensionDetailsUrl, openExtensionDetails } from '../utils/extensionHelp'
@@ -77,7 +77,7 @@ export class ReadLaterWidget {
         <div class="widget-header-actions">
           <button type="button" class="widget-action" id="rlShareAll" title="${t('readLaterShareAll')}" aria-label="${t('readLaterShareAll')}"><i class="ri-share-forward-line" aria-hidden="true"></i></button>
           <button type="button" class="widget-action" id="rlImport" title="${t('readLaterImport')}" aria-label="${t('readLaterImport')}"><i class="ri-clipboard-line" aria-hidden="true"></i></button>
-          <button type="button" class="widget-action read-later-view-toggle" id="rlViewToggle" title="${t('readLaterViewByDomain')}" aria-label="${t('readLaterViewByDomain')}"><i class="ri-node-tree" aria-hidden="true"></i></button>
+          <button type="button" class="widget-action read-later-view-toggle" id="rlViewToggle" title="${t('readLaterViewByDomain')}" aria-label="${t('readLaterViewByDomain')}" aria-pressed="false"><i class="ri-node-tree" aria-hidden="true"></i></button>
           <button type="button" class="widget-action widget-action-danger" id="rlClearAll">${t('readLaterClearAll')}</button>
         </div>
       </div>
@@ -104,8 +104,11 @@ export class ReadLaterWidget {
     el.querySelector('#rlViewToggle')!.addEventListener('click', () => {
       this.viewMode = this.viewMode === 'default' ? 'byDomain' : 'default'
       const btn = el.querySelector<HTMLButtonElement>('#rlViewToggle')!
-      btn.classList.toggle('is-active', this.viewMode === 'byDomain')
-      btn.title = this.viewMode === 'byDomain' ? t('readLaterViewDefault') : t('readLaterViewByDomain')
+      const byDomain = this.viewMode === 'byDomain'
+      btn.classList.toggle('is-active', byDomain)
+      btn.setAttribute('aria-pressed', String(byDomain))
+      btn.title = byDomain ? t('readLaterViewDefault') : t('readLaterViewByDomain')
+      btn.setAttribute('aria-label', btn.title)
       this.render()
     })
     return el
@@ -188,6 +191,7 @@ export class ReadLaterWidget {
 
   private closeGroupMenu(): void {
     const anchor = this.groupMenuAnchor
+    if (anchor?.isConnected) anchor.setAttribute('aria-expanded', 'false')
     this.groupMenu?.remove()
     this.groupMenu = null
     this.groupMenuAnchor = null
@@ -210,9 +214,15 @@ export class ReadLaterWidget {
     menu.className = 'read-later-group-menu'
     menu.setAttribute('role', 'menu')
     menu.setAttribute('aria-label', `${t('readLaterGroupMenu')}: ${target.name}`)
+    // The menu also carries restore-and-remove and move-to-navigation so the
+    // touch layout can drop those two header chips without losing the actions.
     menu.innerHTML = `
       <button type="button" role="menuitem" data-action="share"><i class="ri-share-line" aria-hidden="true"></i> ${t('readLaterShare')}</button>
       <button type="button" role="menuitem" data-action="bookmarks"><i class="ri-bookmark-line" aria-hidden="true"></i> ${t('readLaterExportBookmarks')}</button>
+      <div class="read-later-menu-sep"></div>
+      <button type="button" role="menuitem" data-action="restore"><i class="ri-restart-line" aria-hidden="true"></i> ${t('readLaterRestoreKeep')}</button>
+      <button type="button" role="menuitem" data-action="restore-remove"><i class="ri-external-link-line" aria-hidden="true"></i> ${t('readLaterRestoreAndRemove')}</button>
+      <button type="button" role="menuitem" data-action="to-nav"><i class="ri-folder-transfer-line" aria-hidden="true"></i> ${t('readLaterMoveToNav')}</button>
       <div class="read-later-menu-sep"></div>
       <button type="button" role="menuitem" class="is-danger" data-action="delete"><i class="ri-close-line" aria-hidden="true"></i> ${t('delete')}</button>
     `
@@ -224,6 +234,12 @@ export class ReadLaterWidget {
       this.closeGroupMenu()
       if (action === 'bookmarks') void this.transferBundle(target, 'bookmarks')
       else if (action === 'share') this.share(target.items, target.shareName)
+      else if (action === 'restore' || action === 'restore-remove') {
+        const remove = action === 'restore-remove'
+        if (target.groupId === UNGROUPED_ID) void this.restoreUngrouped(remove)
+        else void this.restoreGroup(target.groupId, remove)
+      }
+      else if (action === 'to-nav') void this.transferBundle(target, 'nav')
       else if (action === 'delete') {
         if (target.groupId === UNGROUPED_ID) void this.clearUngrouped()
         else void this.deleteGroup(target.groupId)
@@ -237,6 +253,7 @@ export class ReadLaterWidget {
     menu.style.left = `${Math.max(8, left)}px`
     this.groupMenu = menu
     this.groupMenuAnchor = anchor
+    anchor.setAttribute('aria-expanded', 'true')
     const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'))
     menu.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
@@ -258,7 +275,7 @@ export class ReadLaterWidget {
     const result = kind === 'nav'
       ? await saveAsNavGroup(target.items, target.name)
       : await saveAsBookmarkFolder(target.items, `Lancer / ${target.name}`)
-    if (!result.ok) {
+    if (!result.ok || result.count === 0) {
       this.options.onToast?.(t('readLaterTransferFailed'))
       return
     }
@@ -311,7 +328,7 @@ export class ReadLaterWidget {
           <span class="read-later-group-restore" data-ungrouped role="button" tabindex="0" aria-label="${t('readLaterRestoreKeep')}" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
           <span class="read-later-group-restore-remove" data-ungrouped role="button" tabindex="0" aria-label="${t('readLaterRestoreAndRemove')}" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
           <span class="read-later-group-to-nav" data-ungrouped role="button" tabindex="0" aria-label="${t('readLaterMoveToNav')}" title="${t('readLaterMoveToNav')}"><i class="ri-folder-transfer-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-more" data-ungrouped role="button" tabindex="0" aria-label="${t('readLaterGroupMenu')}" title="${t('readLaterGroupMenu')}"><i class="ri-more-2-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-more" data-ungrouped role="button" tabindex="0" aria-label="${t('readLaterGroupMenu')}" title="${t('readLaterGroupMenu')}" aria-haspopup="menu" aria-expanded="false"><i class="ri-more-2-line" aria-hidden="true"></i></span>
         `
       section.innerHTML = `
         <div class="read-later-section-head read-later-ungrouped-head ${isUngroupedSelectMode ? 'is-select-mode' : ''}">
@@ -402,7 +419,7 @@ export class ReadLaterWidget {
           <span class="read-later-group-restore" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" aria-label="${t('readLaterRestoreKeep')}" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
           <span class="read-later-group-restore-remove" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" aria-label="${t('readLaterRestoreAndRemove')}" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
           <span class="read-later-group-to-nav" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" aria-label="${t('readLaterMoveToNav')}" title="${t('readLaterMoveToNav')}"><i class="ri-folder-transfer-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-more" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" aria-label="${t('readLaterGroupMenu')}" title="${t('readLaterGroupMenu')}"><i class="ri-more-2-line" aria-hidden="true"></i></span>
+          <span class="read-later-group-more" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" aria-label="${t('readLaterGroupMenu')}" title="${t('readLaterGroupMenu')}" aria-haspopup="menu" aria-expanded="false"><i class="ri-more-2-line" aria-hidden="true"></i></span>
         `
       section.innerHTML = `
         <div class="read-later-section-head ${isSelectMode ? 'is-select-mode' : ''}" data-group-id="${escAttr(group.id)}">
@@ -627,18 +644,33 @@ export class ReadLaterWidget {
     this.enableKeyboardButtons(list)
   }
 
+  private groupScopeSelector(groupId: string): string {
+    return groupId === UNGROUPED_ID ? '[data-ungrouped]' : `[data-group-id="${CSS.escape(groupId)}"]`
+  }
+
   private enterSelectMode(groupId: string): void {
     this.selectionModeGroupId = groupId
     this.selectedItemIds.clear()
     this.groupCollapsed.set(groupId, false)
     this.render()
+    // render() replaces the Select trigger with Cancel; move focus to the
+    // direct replacement so keyboard users are not dropped back on <body>.
+    this.el
+      .querySelector<HTMLElement>(`.read-later-group-select-cancel${this.groupScopeSelector(groupId)}`)
+      ?.focus()
   }
 
   private exitSelectMode(): void {
+    const groupId = this.selectionModeGroupId
     this.selectionModeGroupId = null
     this.selectedItemIds.clear()
     this.closeRegroupOverlay()
     this.render()
+    if (groupId) {
+      this.el
+        .querySelector<HTMLElement>(`.read-later-group-select-btn${this.groupScopeSelector(groupId)}`)
+        ?.focus()
+    }
   }
 
   private toggleSelectItem(itemId: string): void {
@@ -1261,8 +1293,8 @@ export class ReadLaterWidget {
       .filter(x => this.selectedItemIds.has(x.id))
       .map(x => ({ url: x.url, title: x.title }))
     if (selected.length === 0) return
-    this.share(selected)
     this.exitSelectMode()
+    this.share(selected)
   }
 
   private showShareOverlay(items: { url: string; title: string }[], name?: string): void {
@@ -1288,6 +1320,7 @@ export class ReadLaterWidget {
           <button type="button" class="read-later-share-all" id="rlShareToggleAll">${t('readLaterSelectNone')}</button>
         </div>
         <div class="read-later-share-list" id="rlShareList"></div>
+        <p class="read-later-share-capacity" id="rlShareCapacity" role="status" aria-live="polite" hidden></p>
         <div class="read-later-select-footer">
           <button type="button" class="read-later-share-chip" id="rlShareFilter" aria-pressed="false"
             aria-label="${escAttr(t('readLaterShareExcludeLocal', { count: String(localIndexes.length) }))}"
@@ -1302,6 +1335,7 @@ export class ReadLaterWidget {
     `
     const listEl = overlay.querySelector<HTMLElement>('#rlShareList')!
     const countEl = overlay.querySelector<HTMLElement>('#rlShareCount')!
+    const capacityEl = overlay.querySelector<HTMLElement>('#rlShareCapacity')!
     const allBtn = overlay.querySelector<HTMLButtonElement>('#rlShareToggleAll')!
     const copyBtn = overlay.querySelector<HTMLButtonElement>('#rlShareCopy')!
     const chips = [...overlay.querySelectorAll<HTMLButtonElement>('.read-later-share-format button')]
@@ -1346,11 +1380,25 @@ export class ReadLaterWidget {
 
     const syncSelection = (): void => {
       const total = excludeLocal ? items.length - localIndexes.length : items.length
+      const picked = selectedItems()
+      const fit = format === 'code' && picked.length > 0
+        ? fitReadLaterShare({ name, items: picked })
+        : null
       countEl.textContent = t('readLaterShareCount', { selected: String(chosen.size), count: String(total) })
       allBtn.textContent = chosen.size === total ? t('readLaterSelectNone') : t('readLaterSelectAll')
-      copyBtn.disabled = chosen.size === 0
+      copyBtn.disabled = picked.length === 0 || (fit !== null && fit.included === 0)
       copyBtn.classList.remove('is-copied')
       copyBtn.textContent = format === 'list' ? t('readLaterShareCopyList') : t('readLaterShareCopyCode')
+      if (fit && fit.included < picked.length) {
+        capacityEl.textContent = t('readLaterShareCodeLimit', {
+          included: String(fit.included),
+          total: String(picked.length),
+        })
+        capacityEl.hidden = false
+      } else {
+        capacityEl.textContent = ''
+        capacityEl.hidden = true
+      }
     }
 
     const applyFormat = (next: 'list' | 'code'): void => {
@@ -1505,7 +1553,7 @@ export class ReadLaterWidget {
           <label class="read-later-select-label" for="rlImportCode">${t('readLaterImportFieldLabel')}</label>
           <textarea class="form-input read-later-import-code" id="rlImportCode" placeholder="${t('readLaterImportPlaceholder')}" aria-describedby="rlImportStatus" spellcheck="false"></textarea>
         </div>
-        <p class="read-later-import-status" id="rlImportStatus" role="status" aria-live="polite">${t('readLaterImportInvalid')}</p>
+        <p class="read-later-import-status" id="rlImportStatus" role="status" aria-live="polite"></p>
         <details class="read-later-import-links" id="rlImportDetails" hidden>
           <summary class="read-later-import-links-head" id="rlImportListLabel"></summary>
           <div class="read-later-import-tools">
@@ -1516,8 +1564,8 @@ export class ReadLaterWidget {
         </details>
         <div class="read-later-select-footer">
           <button type="button" class="btn-cancel" id="rlImportCancel">${t('cancel')}</button>
-          <button type="button" class="rl-import-save-btn" id="rlImportSave" disabled>${t('readLaterImportSaveSelected')}</button>
-          <button type="button" class="btn-primary" id="rlImportOpen" disabled>${t('readLaterImportOpenSelected')}</button>
+          <button type="button" class="btn-primary" id="rlImportSave" disabled>${t('readLaterImportSaveSelected')}</button>
+          <button type="button" class="btn-cancel" id="rlImportOpen" disabled>${t('readLaterImportOpenSelected')}</button>
         </div>
       </div>
     `
@@ -1600,7 +1648,8 @@ export class ReadLaterWidget {
     }
 
     const update = () => {
-      payload = parseReadLaterShare(codeEl.value)
+      const raw = codeEl.value.trim()
+      payload = raw ? parseReadLaterShare(codeEl.value) : null
       const localCount = payload ? payload.items.filter(item => isFileUrl(item.url)).length : 0
       // Local file paths only resolve on the sender's disk, so they stay
       // listed but unchecked — the receiver opts in explicitly.
@@ -1610,10 +1659,12 @@ export class ReadLaterWidget {
           : [],
       )
       const valid = payload !== null
-      statusEl.textContent = valid
-        ? t('readLaterImportFound', { count: String(payload!.items.length) })
-          + (localCount > 0 ? ` · ${t('readLaterImportLocalNote', { count: String(localCount) })}` : '')
-        : t('readLaterImportInvalid')
+      statusEl.textContent = !raw
+        ? ''
+        : valid
+          ? t('readLaterImportFound', { count: String(payload!.items.length) })
+            + (localCount > 0 ? ` · ${t('readLaterImportLocalNote', { count: String(localCount) })}` : '')
+          : t('readLaterImportInvalid')
       statusEl.classList.toggle('is-valid', valid)
       rebuildList()
     }
@@ -1638,6 +1689,17 @@ export class ReadLaterWidget {
       const items = selectedItems()
       if (items.length === 0) return
       const count = items.length
+      // Opening a whole 500-link share is a tab storm; ask first once the
+      // batch is clearly larger than a normal read-later session.
+      if (count > 10) {
+        const ok = await this.options.confirm({
+          title: t('readLaterImportOpenSelected'),
+          message: t('readLaterConfirmRestoreMany', { count: String(count) }),
+          confirmText: t('confirm'),
+          cancelText: t('cancel'),
+        })
+        if (!ok) return
+      }
       const opened = await this.openUrls(items.map(x => x.url))
       this.closeImportOverlay()
       const message = t('readLaterOpened', { count: String(count) })

@@ -376,6 +376,7 @@
   "readLaterShareCopied": "共有コードをクリップボードにコピーしました",
   "readLaterShareHint": "共有するリンクを選び、形式を選んでコピーします。",
   "readLaterShareCount": "{selected}/{count} 件選択",
+  "readLaterShareCodeLimit": "1 つの共有コードに収まるのは {included}/{total} 件です。すべて共有するにはリスト形式を使ってください。",
   "readLaterShareExcludeLocal": "ローカル・社内リンクを除外（{count}）",
   "readLaterShareExcludeLocalShort": "ローカル除外",
   "readLaterShareFormatLabel": "共有形式",

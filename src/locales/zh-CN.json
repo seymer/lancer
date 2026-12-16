@@ -376,6 +376,7 @@
   "readLaterShareCopied": "分享码已复制到剪贴板",
   "readLaterShareHint": "勾选要分享的链接，选择格式后复制。",
   "readLaterShareCount": "已选 {selected}/{count}",
+  "readLaterShareCodeLimit": "一个分享码最多容纳 {included}/{total} 条链接，使用列表格式可分享全部。",
   "readLaterShareExcludeLocal": "排除本地与内网链接（{count}）",
   "readLaterShareExcludeLocalShort": "排除本地",
   "readLaterShareFormatLabel": "分享方式",

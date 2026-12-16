@@ -1,4 +1,20 @@
 /* Side panel specific overrides */
+
+/* Also declared in newtab/style.css, but that stylesheet arrives with the
+   module script; this copy keeps the h1 hidden from the first paint. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 body {
   background: var(--bg);
   color: var(--text);

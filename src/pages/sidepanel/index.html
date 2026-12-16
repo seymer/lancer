@@ -8,6 +8,9 @@
   <link rel="stylesheet" href="./sidepanel.css">
 </head>
 <body>
+  <!-- The mounted widgets only provide h2s; keep a page-level heading so the
+       outline is stable without adding visual chrome. -->
+  <h1 class="sr-only">Lancer</h1>
   <div class="sidepanel-widgets" id="widgets"></div>
   <script type="module" src="./sidepanel.ts"></script>
 </body>

@@ -376,6 +376,7 @@
   "readLaterShareCopied": "Share code copied to clipboard",
   "readLaterShareHint": "Tick the links to share, pick a format, then copy.",
   "readLaterShareCount": "{selected}/{count} selected",
+  "readLaterShareCodeLimit": "Only {included} of {total} links fit in one code. Use the list format to share all.",
   "readLaterShareExcludeLocal": "Exclude local and private links ({count})",
   "readLaterShareExcludeLocalShort": "Hide local",
   "readLaterShareFormatLabel": "Share as",

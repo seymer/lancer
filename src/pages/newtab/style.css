@@ -300,9 +300,20 @@ body {
   min-width: 0;
 }
 
-/* Wordmark only on wide bars: narrow windows keep the whole row for search. */
+/* Wordmark only on wide bars: narrow windows keep the whole row for search.
+   The h1 stays in the accessibility tree at every width, so hide it visually
+   instead of display:none — otherwise the heading outline starts at h2. */
 .brand {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
   align-items: center;
   flex: 0 0 auto;
   color: var(--text);
@@ -319,6 +330,13 @@ body {
 
 @container topbar (min-width: 760px) {
   .brand {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
     display: inline-flex;
   }
 }
@@ -2152,17 +2170,27 @@ html.is-dragging * {
    SIDEBAR & WIDGETS
    ═══════════════════════════════════════════════ */
 .sidebar {
-  display: flex;
-  flex-direction: column;
   gap: 16px;
   /* A long unbreakable widget value (e.g. a Read Later title) must not set the
      grid track's minimum width and push the whole page past the viewport. */
   min-width: 0;
 }
 
+/* The desktop stack lives in its own min-width query. Keeping it unscoped
+   after the ≤900px grid rule made the grid dead code: media queries carry no
+   specificity, so a later display:flex always won. */
+@media (min-width: 901px) {
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
 /* Sidebar widget wrapper for drag-and-drop */
 .sidebar-widget-wrap {
   cursor: grab;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .sidebar-sortable-ghost {
@@ -3490,6 +3518,14 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text3);
 }
 
+/* Empty on open: an aria-live "no links found" before the user pastes
+   anything reads as a failure. Collapse the padding but keep the region
+   rendered, so its first real message is still announced. */
+.read-later-import-status:empty {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
 .read-later-import-status.is-valid {
   color: var(--accent);
 }
@@ -3818,6 +3854,18 @@ html.is-dragging .sidebar-sortable-chosen {
   min-width: 104px;
 }
 
+.read-later-share-capacity {
+  margin: 0;
+  padding: 6px 16px 0;
+  font-size: 12px;
+  color: var(--text3);
+  line-height: 1.5;
+}
+
+.read-later-share-capacity[hidden] {
+  display: none;
+}
+
 .read-later-share-modal #rlShareCopy:disabled {
   opacity: .5;
   cursor: not-allowed;
@@ -3845,18 +3893,8 @@ html.is-dragging .sidebar-sortable-chosen {
   justify-content: flex-end;
 }
 
-.read-later-import-modal .rl-import-save-btn {
-  padding: 8px 16px;
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--accent);
-  font-size: 13px;
-  min-height: var(--control-h-lg);
-}
-
-.read-later-import-modal .rl-import-save-btn:disabled,
-.read-later-import-modal .btn-primary:disabled {
+.read-later-import-modal .btn-primary:disabled,
+.read-later-import-modal .btn-cancel:disabled {
   opacity: .4;
   cursor: not-allowed;
 }
@@ -5435,6 +5473,12 @@ select.form-input {
   inset: -10px;
 }
 
+/* Header chips sit 4px apart. Horizontal reach must stop at half the gap or
+   the neighbouring chip owns the right edge of the visible button. */
+.widget-action::after {
+  inset: -10px -2px;
+}
+
 .topbar-btn,
 .date-mini,
 .cal-nav,
@@ -5497,6 +5541,19 @@ select.form-input {
   inset: -13px;
 }
 
+/* Same 4px gap as the header chips: reach up/down freely, but only 2px to
+   the sides so the neighbouring action never owns this button's edge. */
+.read-later-group-actions > [role="button"]::after,
+.read-later-group-restore::after,
+.read-later-group-restore-remove::after,
+.read-later-group-share::after,
+.read-later-group-del::after,
+.read-later-group-select-btn::after,
+.read-later-group-to-nav::after,
+.read-later-group-more::after {
+  inset: -13px -2px;
+}
+
 /* Group actions sit 4px apart with visible edges now. A wide invisible hit
    area made adjacent buttons steal each other's clicks; on pointer devices
    keep the boxes just touching so the hovered button is the clicked one.
@@ -5504,6 +5561,29 @@ select.form-input {
 @media (hover: hover) and (pointer: fine) {
   .read-later-group-actions > [role="button"]::after {
     inset: -2px;
+  }
+}
+
+/* Touch: five 24px chips on a 4px pitch stay too dense even without overlap.
+   Drop the two actions that also live in the menu, grow the remaining three
+   to 36px with an 8px gap, and let their 44px hit boxes meet edge to edge. */
+@media (pointer: coarse) {
+  .read-later-group-actions {
+    gap: 8px;
+  }
+
+  .read-later-group-actions > [role="button"] {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .read-later-group-actions > .read-later-group-restore-remove,
+  .read-later-group-actions > .read-later-group-to-nav {
+    display: none;
+  }
+
+  .read-later-group-actions > [role="button"]::after {
+    inset: -13px -4px;
   }
 }
 

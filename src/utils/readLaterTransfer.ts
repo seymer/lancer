@@ -74,6 +74,12 @@ export async function saveAsNavGroup(items: TransferItem[], name: string): Promi
 /** Create a folder under "Other bookmarks" with one bookmark per link. */
 export async function saveAsBookmarkFolder(items: TransferItem[], name: string): Promise<TransferResult> {
   if (typeof chrome === 'undefined' || !chrome.bookmarks) return { ok: false, count: 0 }
+  // Filter before creating anything: a file-only group has no exportable
+  // bookmark, and the caller must not treat that as a successful move.
+  const kept = uniqueItems(items, new Set<string>())
+  if (kept.length === 0) return { ok: false, count: 0 }
+  let folderId: string | null = null
+  let count = 0
   try {
     const tree = await chrome.bookmarks.getTree()
     const other = tree[0]?.children?.find(node => node.id === '2' || /other bookmarks/i.test(node.title))
@@ -81,14 +87,21 @@ export async function saveAsBookmarkFolder(items: TransferItem[], name: string):
       parentId: other?.id ?? '2',
       title: name,
     })
-    const kept = uniqueItems(items, new Set<string>())
-    let count = 0
+    folderId = folder.id
     for (const item of kept) {
       await chrome.bookmarks.create({ parentId: folder.id, title: item.title || item.url, url: item.url })
       count++
     }
     return { ok: true, count }
   } catch {
-    return { ok: false, count: 0 }
+    // Leave no half-written "Lancer / …" folder behind. If the rollback
+    // itself fails, report the partial count so the caller keeps the group.
+    if (folderId) {
+      try {
+        await chrome.bookmarks.removeTree(folderId)
+        count = 0
+      } catch { /* keep the partial count */ }
+    }
+    return { ok: false, count }
   }
 }

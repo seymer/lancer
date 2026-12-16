@@ -57,13 +57,53 @@ function normalizeUrl(raw: string): string | null {
   }
 }
 
-export function encodeReadLaterShare(payload: ReadLaterSharePayload): string {
+function encodeItems(name: string | undefined, items: { url: string; title: string }[]): string {
   const compact = {
     v: 1,
-    ...(payload.name ? { n: payload.name.slice(0, MAX_NAME_LEN) } : {}),
-    i: payload.items.map(item => [item.url, (item.title || item.url).slice(0, MAX_TITLE_LEN)]),
+    ...(name ? { n: name.slice(0, MAX_NAME_LEN) } : {}),
+    i: items.map(item => [item.url, (item.title || item.url).slice(0, MAX_TITLE_LEN)]),
   }
   return PREFIX + toBase64Url(JSON.stringify(compact))
+}
+
+export interface FitReadLaterShare {
+  /** The largest code that both the encoder and decoder accept. */
+  code: string
+  /** Items actually present in `code`. */
+  included: number
+  /** Items the caller offered, before the item/byte caps. */
+  total: number
+}
+
+/**
+ * Fit a payload into one share code. The decoder caps codes at MAX_ITEMS and
+ * MAX_CODE_LENGTH, so the encoder must use the same budget; otherwise a large
+ * "share all" produces a code the importer silently truncates or rejects.
+ * Items are kept in order and dropped from the tail when the byte cap bites.
+ */
+export function fitReadLaterShare(payload: ReadLaterSharePayload): FitReadLaterShare {
+  const total = payload.items.length
+  const capped = payload.items.slice(0, MAX_ITEMS)
+  let bestCode = encodeItems(payload.name, [])
+  let bestCount = 0
+  let low = 0
+  let high = capped.length
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2)
+    const code = encodeItems(payload.name, capped.slice(0, mid))
+    if (code.length <= MAX_CODE_LENGTH) {
+      bestCode = code
+      bestCount = mid
+      low = mid + 1
+    } else {
+      high = mid - 1
+    }
+  }
+  return { code: bestCode, included: bestCount, total }
+}
+
+export function encodeReadLaterShare(payload: ReadLaterSharePayload): string {
+  return fitReadLaterShare(payload).code
 }
 
 /**

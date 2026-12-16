@@ -91,7 +91,7 @@ describe('read later share dialog', () => {
     expect(src).toContain('formatReadableShare')
     expect(src).toContain('encodeReadLaterShare')
     expect(src).toContain('picked')
-    expect(src).toContain('copyBtn.disabled = chosen.size === 0')
+    expect(src).toContain('copyBtn.disabled = picked.length === 0')
   })
 
   it('offers to leave local and private links out of the share', () => {
