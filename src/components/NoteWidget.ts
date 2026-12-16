@@ -11,7 +11,7 @@ import {
 import { t, getLocale } from '../i18n'
 import { escHtml, escAttr } from '../utils/escHtml'
 import { showUndoToast } from '../utils/toast'
-import { pruneExpiredTrash, restoreNoteItem } from '../utils/notes'
+import { pruneExpiredTrash, restoreNoteItem, trashDaysLeft } from '../utils/notes'
 import { formatNoteDate, formatNoteTimestamp } from '../utils/time'
 import {
   applyMarkdownFormat,
@@ -39,6 +39,24 @@ interface FolderEntry {
 }
 
 type EditorMode = 'edit' | 'preview'
+type NoteSort = 'updated' | 'created' | 'title'
+
+const NOTE_SORT_KEY = 'lancer:note-sort'
+
+function readNoteSort(): NoteSort {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(NOTE_SORT_KEY) : null
+    return raw === 'created' || raw === 'title' ? raw : 'updated'
+  } catch {
+    return 'updated'
+  }
+}
+
+function writeNoteSort(sort: NoteSort): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(NOTE_SORT_KEY, sort)
+  } catch { /* private mode */ }
+}
 
 /** Notes share the backup text limit so an edit can never create unexportable data. */
 const NOTE_TEXT_LIMIT = IMPORT_LIMITS.text
@@ -61,6 +79,7 @@ const MD_BUTTONS: { format: MarkdownFormat; icon: string; key: string }[] = [
   { format: 'heading', icon: 'ri-heading', key: 'noteMdHeading' },
   { format: 'bold', icon: 'ri-bold', key: 'noteMdBold' },
   { format: 'italic', icon: 'ri-italic', key: 'noteMdItalic' },
+  { format: 'strikethrough', icon: 'ri-strikethrough', key: 'noteMdStrike' },
   { format: 'bulletList', icon: 'ri-list-unordered', key: 'noteMdBullet' },
   { format: 'numberedList', icon: 'ri-list-ordered', key: 'noteMdNumbered' },
   { format: 'checklist', icon: 'ri-list-check', key: 'noteMdChecklist' },
@@ -93,10 +112,12 @@ export class NoteWidget {
   private selectedNoteId: string | null = null
   private wbQuery = ''
   private wbMode: EditorMode = 'edit'
+  private noteSort: NoteSort = readNoteSort()
   private creatingFolder = false
   private renamingFolderId: string | null = null
   private newNoteId: string | null = null
   private dragNoteId: string | null = null
+  private dragFolderId: string | null = null
   /** Last rendered sidebar markup, so unchanged re-renders keep DOM + focus. */
   private lastWidgetMarkup = ''
   private readonly onDateTick = () => this.refreshDates()
@@ -678,6 +699,9 @@ export class NoteWidget {
               <i class="ri-search-line" aria-hidden="true"></i>
               <input type="search" class="note-wb-search-input" placeholder="${escAttr(t('noteSearchPlaceholder'))}" aria-label="${escAttr(t('noteSearchPlaceholder'))}" autocomplete="off" spellcheck="false">
             </div>
+            <select class="note-sort-select" aria-label="${escAttr(t('noteSortLabel'))}" title="${escAttr(t('noteSortLabel'))}">
+              ${this.noteSortOptionsMarkup()}
+            </select>
             <div class="note-list-actions" id="noteListActions"></div>
           </div>
           <div class="note-list" id="noteList"></div>
@@ -691,6 +715,8 @@ export class NoteWidget {
     const app = body.querySelector<HTMLElement>('.note-app')!
     const folderList = app.querySelector<HTMLElement>('#noteFolderList')!
     folderList.addEventListener('click', (e) => this.onFolderListClick(e))
+    folderList.addEventListener('dragstart', (e) => this.onFolderDragStart(e))
+    folderList.addEventListener('dragend', () => this.clearDrag())
     folderList.addEventListener('dragover', (e) => this.onFolderDragOver(e))
     folderList.addEventListener('dragleave', (e) => this.onFolderDragLeave(e))
     folderList.addEventListener('drop', (e) => this.onFolderDrop(e))
@@ -704,6 +730,14 @@ export class NoteWidget {
     const search = app.querySelector<HTMLInputElement>('.note-wb-search-input')!
     search.addEventListener('input', () => {
       this.wbQuery = search.value
+      this.renderList()
+    })
+
+    const sortSelect = app.querySelector<HTMLSelectElement>('.note-sort-select')!
+    sortSelect.addEventListener('change', () => {
+      const next = sortSelect.value === 'created' || sortSelect.value === 'title' ? sortSelect.value : 'updated'
+      this.noteSort = next
+      writeNoteSort(next)
       this.renderList()
     })
 
@@ -823,7 +857,7 @@ export class NoteWidget {
           : ''
         return `<button type="button" class="note-folder-row${activeAttr}" data-folder-id="${escAttr(entry.id)}"${dropAttr}${current}>${inner}</button>`
       }
-      return `<div class="note-folder-item" data-drop-folder="${escAttr(entry.id)}">
+      return `<div class="note-folder-item" data-drop-folder="${escAttr(entry.id)}" data-folder-item="${escAttr(entry.id)}" draggable="true">
         <button type="button" class="note-folder-row${activeAttr}" data-folder-id="${escAttr(entry.id)}"${current}>${inner}</button>
         <span class="note-folder-actions">
           <button type="button" class="note-folder-act" data-folder-rename="${escAttr(entry.id)}" aria-label="${escAttr(`${t('noteRenameFolder')}: ${entry.name}`)}" title="${escAttr(t('noteRenameFolder'))}"><i class="ri-edit-line" aria-hidden="true"></i></button>
@@ -897,6 +931,30 @@ export class NoteWidget {
 
   // ── Note list ────────────────────────────────────────────────────
 
+  private noteSortOptionsMarkup(): string {
+    const options: [NoteSort, string][] = [
+      ['updated', t('noteSortUpdated')],
+      ['created', t('noteSortCreated')],
+      ['title', t('noteSortTitle')],
+    ]
+    return options
+      .map(([value, label]) => `<option value="${value}"${this.noteSort === value ? ' selected' : ''}>${escHtml(label)}</option>`)
+      .join('')
+  }
+
+  private compareNoteList(a: NoteItem, b: NoteItem): number {
+    const pinned = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
+    if (pinned !== 0) return pinned
+    if (this.noteSort === 'created') {
+      const created = b.createdAt - a.createdAt
+      if (created !== 0) return created
+    } else if (this.noteSort === 'title') {
+      const title = noteTitle(a).localeCompare(noteTitle(b), getLocale(), { sensitivity: 'base' })
+      if (title !== 0) return title
+    }
+    return compareNotes(a, b)
+  }
+
   private listNotes(): NoteItem[] {
     const query = this.wbQuery.trim().toLowerCase()
     if (this.activeFolderId === FOLDER_TRASH) {
@@ -907,7 +965,7 @@ export class NoteWidget {
     const inFolder = this.notes.filter(note => !note.deletedAt
       && (this.activeFolderId === FOLDER_ALL || this.folderOf(note) === this.activeFolderId))
     const filtered = query ? inFolder.filter(note => note.text.toLowerCase().includes(query)) : inFolder
-    return filtered.sort(compareNotes)
+    return filtered.sort((a, b) => this.compareNoteList(a, b))
   }
 
   private renderList(): void {
@@ -982,6 +1040,9 @@ export class NoteWidget {
     const folderName = !isTrash && this.activeFolderId === FOLDER_ALL ? this.folderNameOf(note) : ''
     const selected = this.selectedNoteId === note.id
     const delLabel = isTrash ? t('noteDeleteForever') : t('delete')
+    const retention = isTrash
+      ? `<span class="note-list-retention">${escHtml(t('noteTrashDaysLeft', { days: String(trashDaysLeft(note)) }))}</span>`
+      : ''
     return `
       <div class="note-list-row${selected ? ' is-selected' : ''}" data-id="${escAttr(note.id)}" draggable="${isTrash ? 'false' : 'true'}">
         <button type="button" class="note-list-btn" aria-current="${selected ? 'true' : 'false'}">
@@ -990,7 +1051,7 @@ export class NoteWidget {
             <span class="note-list-title">${escHtml(title)}</span>
             <span class="note-list-time">${escHtml(time)}</span>
           </span>
-          <span class="note-list-meta">${folderName ? `<span class="note-list-folder">${escHtml(folderName)}</span>` : ''}${snippet ? `<span class="note-list-snippet">${escHtml(snippet)}</span>` : ''}</span>
+          <span class="note-list-meta">${folderName ? `<span class="note-list-folder">${escHtml(folderName)}</span>` : ''}${retention}${snippet ? `<span class="note-list-snippet">${escHtml(snippet)}</span>` : ''}</span>
         </button>
         <button type="button" class="note-list-del" aria-label="${escAttr(`${delLabel}: ${title}`)}" title="${escAttr(delLabel)}"><i class="ri-${isTrash ? 'delete-bin-6-line' : 'close-line'}" aria-hidden="true"></i></button>
       </div>
@@ -1226,7 +1287,7 @@ export class NoteWidget {
     })
   }
 
-  // ── Drag notes onto folders ──────────────────────────────────────
+  // ── Drag notes onto folders / reorder folders ────────────────────
 
   private onRowDragStart(e: Event): void {
     const target = e.target as HTMLElement
@@ -1243,17 +1304,48 @@ export class NoteWidget {
     row.classList.add('is-dragging')
   }
 
+  private onFolderDragStart(e: Event): void {
+    const target = e.target as HTMLElement
+    const item = target.closest<HTMLElement>('[data-folder-item]')
+    if (!item || item.getAttribute('draggable') !== 'true') return
+    const id = item.dataset.folderItem
+    if (!id || !this.folders.some(folder => folder.id === id)) return
+    this.dragFolderId = id
+    const dataTransfer = (e as DragEvent).dataTransfer
+    if (dataTransfer) {
+      dataTransfer.effectAllowed = 'move'
+      try { dataTransfer.setData('text/plain', id) } catch { /* ignore */ }
+    }
+    item.classList.add('is-dragging')
+  }
+
   private clearDrag(): void {
     this.dragNoteId = null
+    this.dragFolderId = null
     const body = this.shell.body
-    body?.querySelectorAll('.is-dragging, .is-drop-target').forEach(el => {
-      el.classList.remove('is-dragging', 'is-drop-target')
+    body?.querySelectorAll('.is-dragging, .is-drop-target, .is-drop-before, .is-drop-after').forEach(el => {
+      el.classList.remove('is-dragging', 'is-drop-target', 'is-drop-before', 'is-drop-after')
     })
   }
 
   private onFolderDragOver(e: Event): void {
-    if (!this.dragNoteId) return
     const target = e.target as HTMLElement
+    if (this.dragFolderId) {
+      const item = target.closest<HTMLElement>('[data-folder-item]')
+      this.shell.body?.querySelectorAll('.is-drop-before, .is-drop-after').forEach(el => {
+        if (el !== item) el.classList.remove('is-drop-before', 'is-drop-after')
+      })
+      if (!item?.dataset.folderItem || item.dataset.folderItem === this.dragFolderId) return
+      e.preventDefault()
+      const rect = item.getBoundingClientRect()
+      const before = (e as DragEvent).clientY < rect.top + rect.height / 2
+      item.classList.toggle('is-drop-before', before)
+      item.classList.toggle('is-drop-after', !before)
+      const dataTransfer = (e as DragEvent).dataTransfer
+      if (dataTransfer) dataTransfer.dropEffect = 'move'
+      return
+    }
+    if (!this.dragNoteId) return
     const item = target.closest<HTMLElement>('[data-drop-folder]')
     this.shell.body?.querySelectorAll('.is-drop-target').forEach(el => {
       if (el !== item) el.classList.remove('is-drop-target')
@@ -1266,22 +1358,55 @@ export class NoteWidget {
   }
 
   private onFolderDragLeave(e: Event): void {
-    if (!this.dragNoteId) return
     const target = e.target as HTMLElement
-    const item = target.closest<HTMLElement>('[data-drop-folder]')
     const related = (e as DragEvent).relatedTarget as Node | null
+    if (this.dragFolderId) {
+      const item = target.closest<HTMLElement>('[data-folder-item]')
+      if (!item || !related || !item.contains(related)) {
+        item?.classList.remove('is-drop-before', 'is-drop-after')
+      }
+      return
+    }
+    if (!this.dragNoteId) return
+    const item = target.closest<HTMLElement>('[data-drop-folder]')
     if (!item || !related || !item.contains(related)) item?.classList.remove('is-drop-target')
   }
 
   private onFolderDrop(e: Event): void {
-    if (!this.dragNoteId) return
     const target = e.target as HTMLElement
+    if (this.dragFolderId) {
+      const item = target.closest<HTMLElement>('[data-folder-item]')
+      const draggedId = this.dragFolderId
+      const before = item?.classList.contains('is-drop-before') ?? false
+      this.clearDrag()
+      if (!item?.dataset.folderItem || !draggedId) return
+      e.preventDefault()
+      this.reorderFolder(draggedId, item.dataset.folderItem, before)
+      return
+    }
+    if (!this.dragNoteId) return
     const item = target.closest<HTMLElement>('[data-drop-folder]')
     const noteId = this.dragNoteId
     this.clearDrag()
     if (!item?.dataset.dropFolder) return
     e.preventDefault()
     this.moveNoteToFolder(noteId, item.dataset.dropFolder)
+  }
+
+  private reorderFolder(draggedId: string, targetId: string, before: boolean): void {
+    if (draggedId === targetId) return
+    const dragged = this.folders.find(folder => folder.id === draggedId)
+    if (!dragged) return
+    const next = this.folders.filter(folder => folder.id !== draggedId)
+    const targetIndex = next.findIndex(folder => folder.id === targetId)
+    if (targetIndex === -1) return
+    next.splice(before ? targetIndex : targetIndex + 1, 0, dragged)
+    if (next.every((folder, index) => folder.id === this.folders[index].id)) return
+    this.folders = next
+    void this.persistFolders()
+    this.renderFolderSidebar()
+    this.renderFolderSelect()
+    this.renderFolderNarrow()
   }
 
   private moveNoteToFolder(noteId: string, folderId: string): void {
@@ -1361,8 +1486,7 @@ export class NoteWidget {
       current.text = next
       current.updatedAt = Date.now()
       this.markDirty()
-      this.renderList()
-      this.renderWidget()
+      this.syncEditedRows(current)
       this.updateEditorMeta(current)
     }
     titleInput.addEventListener('input', onEdit)
@@ -1387,6 +1511,26 @@ export class NoteWidget {
         this.formatSelection(bodyInput, btn.dataset.md as MarkdownFormat, onEdit)
       })
     })
+  }
+
+  /**
+   * Typing only changes the selected note's title, snippet and timestamp.
+   * Patch those two rows in place instead of rebuilding the whole list and
+   * sidebar on every keystroke; full renders still happen on navigation.
+   */
+  private syncEditedRows(note: NoteItem): void {
+    const listRow = this.shell.body?.querySelector<HTMLElement>(`.note-list-row[data-id="${CSS.escape(note.id)}"]`)
+    if (listRow) {
+      const isTrash = this.activeFolderId === FOLDER_TRASH
+      listRow.outerHTML = this.listRowMarkup(note, isTrash, !isTrash && !!note.pinned)
+    }
+    const widgetRow = this.el.querySelector<HTMLElement>(`#noteItemsContainer .note-item[data-id="${CSS.escape(note.id)}"]`)
+    if (widgetRow) {
+      widgetRow.outerHTML = this.widgetRowMarkup(note)
+      // The cached sidebar markup no longer matches the patched row; let the
+      // next full render rebuild it with the latest note order.
+      this.lastWidgetMarkup = ''
+    }
   }
 
   private formatSelection(textarea: HTMLTextAreaElement, format: MarkdownFormat, onEdit: () => void): void {
@@ -1509,6 +1653,7 @@ export class NoteWidget {
       <div class="note-editor note-editor--trash" data-note-id="${escAttr(note.id)}">
         <div class="note-ed-trash-bar">
           <span class="note-ed-trash-hint"><i class="ri-delete-bin-6-line" aria-hidden="true"></i>${escHtml(t('noteTrashBanner'))}</span>
+          <span class="note-ed-trash-retention">${escHtml(t('noteTrashRetention'))}</span>
           <span class="note-ed-spacer"></span>
           <button type="button" class="note-ed-btn" data-note-action="restore">${escHtml(t('noteRestore'))}</button>
           <button type="button" class="note-ed-btn note-ed-btn--danger" data-note-action="delete-forever">${escHtml(t('noteDeleteForever'))}</button>

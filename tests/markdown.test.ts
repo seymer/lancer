@@ -59,6 +59,37 @@ describe('renderMarkdown', () => {
     )
   })
 
+  it('renders safe http(s) images and keeps unsafe targets as text', () => {
+    expect(renderMarkdown('![Logo](https://example.com/logo.png)')).toBe(
+      '<p><img src="https://example.com/logo.png" alt="Logo" loading="lazy" referrerpolicy="no-referrer"></p>',
+    )
+    expect(renderMarkdown('![x](javascript:alert(1))')).toBe('<p>x</p>')
+    expect(renderMarkdown('![x](file:///Users/me/a.png)')).toBe('<p>x</p>')
+    expect(renderMarkdown('![a" onerror="x](https://example.com/a.png)')).not.toContain('" onerror=')
+  })
+
+  it('renders GFM pipe tables with alignment and inline formatting', () => {
+    const source = [
+      '| Name | Value | Note |',
+      '| :--- | :---: | ---: |',
+      '| **A** | 1 | `x` |',
+      '| B | 2 | [link](https://example.com) |',
+    ].join('\n')
+    expect(renderMarkdown(source)).toBe(
+      '<div class="md-table-wrap"><table><thead><tr>'
+      + '<th class="md-align-left">Name</th><th class="md-align-center">Value</th><th class="md-align-right">Note</th>'
+      + '</tr></thead><tbody>'
+      + '<tr><td class="md-align-left"><strong>A</strong></td><td class="md-align-center">1</td><td class="md-align-right"><code>x</code></td></tr>'
+      + '<tr><td class="md-align-left">B</td><td class="md-align-center">2</td><td class="md-align-right"><a href="https://example.com" target="_blank" rel="noopener noreferrer">link</a></td></tr>'
+      + '</tbody></table></div>',
+    )
+    // A separator without a pipe is still a horizontal rule, not a table.
+    expect(renderMarkdown('---')).toBe('<hr>')
+    // Table cells are escaped like any other note text.
+    expect(renderMarkdown('| <b>x</b> |\n| --- |\n| <script> |'))
+      .toContain('&lt;b&gt;x&lt;/b&gt;')
+  })
+
   it('escapes raw HTML and rejects unsafe link targets', () => {
     expect(renderMarkdown('<img src=x onerror=alert(1)>')).toBe('<p>&lt;img src=x onerror=alert(1)&gt;</p>')
     expect(renderMarkdown('<script>alert(1)</script>')).toBe('<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>')
@@ -76,6 +107,11 @@ describe('stripMarkdown', () => {
 
   it('keeps code content and removes fences', () => {
     expect(stripMarkdown('```js\nconst a = 1\n```')).toBe('const a = 1')
+  })
+
+  it('flattens table syntax and image alt text', () => {
+    expect(stripMarkdown('| A | B |\n| --- | --- |\n| one | two |')).toBe('A B one two')
+    expect(stripMarkdown('![Logo](https://example.com/logo.png)')).toBe('Logo')
   })
 })
 
@@ -102,6 +138,8 @@ describe('applyMarkdownFormat', () => {
     })
     expect(applyMarkdownFormat('word', 0, 4, 'italic').value).toBe('*word*')
     expect(applyMarkdownFormat('**word**', 2, 6, 'bold').value).toBe('word')
+    expect(applyMarkdownFormat('word', 0, 4, 'strikethrough').value).toBe('~~word~~')
+    expect(applyMarkdownFormat('~~word~~', 2, 6, 'strikethrough').value).toBe('word')
   })
 
   it('inserts an empty marker pair and places the cursor inside', () => {

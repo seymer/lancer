@@ -475,6 +475,34 @@ describe('read later expanded workbench', () => {
     )
   })
 
+  it('supports keyboard shortcuts and arrow navigation in the workbench', async () => {
+    await mount()
+    const overlay = await openWorkbench()
+    const search = overlay.querySelector<HTMLInputElement>('.rl-wb-search-input')!
+    const first = overlay.querySelector<HTMLElement>('.rl-wb-item[data-id="u1"] .rl-wb-item-title')!
+    first.focus()
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+    expect(document.activeElement).toBe(overlay.querySelector('.rl-wb-item[data-id="u2"] .rl-wb-item-title'))
+    overlay.querySelector<HTMLElement>('.rl-wb-item[data-id="u2"] .rl-wb-item-title')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }))
+    expect(document.activeElement).toBe(first)
+
+    // Ctrl/Cmd+F jumps to the search field from anywhere in the workbench.
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true }))
+    expect(document.activeElement).toBe(search)
+
+    // Ctrl/Cmd+Enter toggles the grouped-by-domain view, like Notes' edit/preview toggle.
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }))
+    expect(overlay.querySelector('[data-wb-view="byDomain"]')?.getAttribute('aria-pressed')).toBe('true')
+    expect(overlay.querySelectorAll('.rl-wb-domain').length).toBeGreaterThan(0)
+    expect(document.activeElement).toBe(overlay.querySelector('[data-wb-view="byDomain"]'))
+
+    overlay.querySelector<HTMLButtonElement>('[data-wb-view="byDomain"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }))
+    expect(overlay.querySelector('[data-wb-view="default"]')?.getAttribute('aria-pressed')).toBe('true')
+    expect(overlay.querySelectorAll('.rl-wb-section')).toHaveLength(2)
+  })
+
   it('groups by domain, labels local files and collapses sections', async () => {
     await mount()
     const overlay = await openWorkbench()

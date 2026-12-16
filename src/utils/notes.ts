@@ -9,6 +9,13 @@ export function isExpiredTrash(note: NoteItem, now = Date.now()): boolean {
     && now - note.deletedAt > TRASH_RETENTION_MS
 }
 
+/** Whole days left before a trashed note is purged, clamped to the retention window. */
+export function trashDaysLeft(note: NoteItem, now = Date.now()): number {
+  const deletedAt = note.deletedAt ?? now
+  const remaining = TRASH_RETENTION_MS - (now - deletedAt)
+  return Math.max(0, Math.ceil(remaining / 86_400_000))
+}
+
 /** Drop trashed notes older than the retention window, keeping active notes untouched. */
 export function pruneExpiredTrash(notes: NoteItem[], now = Date.now()): NoteItem[] {
   return notes.filter(note => !isExpiredTrash(note, now))

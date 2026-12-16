@@ -29,6 +29,11 @@
   --text-on-accent: #0d0f12;
   --text-on-success: #ffffff;
   --text-on-danger: #2b0a0a;
+  /* Selected segment of segmented controls (e.g. Notes Edit/Preview): a
+     white pill with dark ink on both themes, like Apple Notes. */
+  --seg-active-bg: #ffffff;
+  --seg-active-text: #1a1d23;
+  --seg-active-shadow: 0 1px 2px rgba(0, 0, 0, .35);
   --warning: #f0b429;
   /* Tokenized stacking scale: toast sits below modal dialogs. */
   --z-base: 0;
@@ -126,6 +131,7 @@
   --text-on-accent: #ffffff;
   --text-on-success: #0d2b1a;
   --text-on-danger: #ffffff;
+  --seg-active-shadow: 0 1px 2px rgba(15, 23, 42, .14), 0 0 0 1px rgba(15, 23, 42, .06);
   --warning: #8a5a00;
   --card-bg: #f9f9f9;
   --card-bg-hover: #f0f0f0;
@@ -4465,6 +4471,25 @@ html.is-dragging .sidebar-sortable-chosen {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+.note-folder-item.is-drop-before::before,
+.note-folder-item.is-drop-after::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.note-folder-item.is-drop-before::before { top: -2px; }
+.note-folder-item.is-drop-after::after { bottom: -2px; }
+
+.note-folder-item.is-dragging {
+  opacity: .5;
+}
+
 .note-folder-item.is-drop-target .note-folder-row,
 .note-folder-row.is-drop-target {
   color: var(--text);
@@ -4677,6 +4702,31 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text3);
 }
 
+.note-sort-select {
+  flex-shrink: 0;
+  max-width: 96px;
+  min-height: var(--control-h-md);
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg3);
+  color: var(--text2);
+  font: inherit;
+  font-size: 11px;
+  outline: none;
+  cursor: pointer;
+}
+
+.note-sort-select:hover {
+  border-color: var(--border-h);
+  color: var(--text);
+}
+
+.note-sort-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .note-list-actions {
   display: flex;
   align-items: center;
@@ -4850,6 +4900,15 @@ html.is-dragging .sidebar-sortable-chosen {
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--text3);
+}
+
+.note-list-retention {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--text3);
+  white-space: nowrap;
 }
 
 .note-list-snippet {
@@ -5092,6 +5151,7 @@ html.is-dragging .sidebar-sortable-chosen {
   gap: 2px;
   flex-shrink: 0;
   padding: 2px;
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg3);
 }
@@ -5121,9 +5181,9 @@ html.is-dragging .sidebar-sortable-chosen {
    pill with dark ink, on both themes. */
 .note-ed-mode-btn[aria-pressed="true"],
 .note-ed-mode-btn[aria-pressed="true"]:hover {
-  background: #ffffff;
-  color: #1a1d23;
-  box-shadow: var(--shadow-sm);
+  background: var(--seg-active-bg);
+  color: var(--seg-active-text);
+  box-shadow: var(--seg-active-shadow);
 }
 
 .note-ed-mode-btn:focus-visible {
@@ -5350,6 +5410,48 @@ html.is-dragging .sidebar-sortable-chosen {
   border-top: 1px solid var(--border);
 }
 
+.note-ed-preview-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  vertical-align: middle;
+}
+
+.note-ed-preview-body p > img:only-child {
+  display: block;
+  margin: 0 0 10px;
+}
+
+.note-ed-preview-body .md-table-wrap {
+  margin: 0 0 10px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.note-ed-preview-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.note-ed-preview-body th,
+.note-ed-preview-body td {
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.note-ed-preview-body th {
+  background: var(--bg3);
+  font-weight: 600;
+}
+
+.note-ed-preview-body .md-align-left { text-align: left; }
+.note-ed-preview-body .md-align-center { text-align: center; }
+.note-ed-preview-body .md-align-right { text-align: right; }
+
 .note-ed-preview-body del {
   color: var(--text3);
 }
@@ -5521,6 +5623,13 @@ html.is-dragging .sidebar-sortable-chosen {
   flex-shrink: 0;
   font-size: 14px;
   line-height: 1;
+}
+
+.note-ed-trash-retention {
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text3);
 }
 
 .note-ed-btn {

@@ -253,6 +253,13 @@ async function applyLabels() {
     setDisabled(btnCloseDupes, true)
     if (lblCloseDupesSub) lblCloseDupesSub.textContent = ''
   }
+
+  // Shortcut hints live in tooltips so the compact popup stays uncluttered.
+  if (btnCurrent) btnCurrent.title = `${t('popupSaveCurrent')} (S)`
+  if (btnRestore) btnRestore.title = `${t('popupRestoreLast')} (R)`
+  if (btnSelect) btnSelect.title = `${t('popupSelectTabs')} (T)`
+  if (btnAll) btnAll.title = `${t('popupSaveAll')} (A)`
+  if (btnCloseDupes) btnCloseDupes.title = `${t('popupCloseDuplicates')} (D)`
 }
 
 async function showCurrentTab() {
@@ -802,5 +809,63 @@ btnSelInvert?.addEventListener('click', invertSelection)
 chkDedupe?.addEventListener('change', updateSaveLabel)
 groupSelect?.addEventListener('change', toggleNewGroupField)
 btnSaveSelected?.addEventListener('click', saveSelected)
+
+/* ── Keyboard shortcuts ──
+   Plain single-key shortcuts (no Ctrl/Cmd/Alt) cannot collide with browser
+   shortcuts like Ctrl+D, Ctrl+T or Ctrl+W. They are ignored while typing. */
+function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null
+  if (!el || typeof el.tagName !== 'string') return false
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.isComposing) return
+  const selectOpen = !viewSelect?.classList.contains('hidden')
+  const dupesOpen = !viewDupes?.classList.contains('hidden')
+
+  if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (selectOpen) {
+      e.preventDefault()
+      goBack()
+      return
+    }
+    if (dupesOpen) {
+      e.preventDefault()
+      closeDupesView()
+      return
+    }
+  }
+
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key === 'Enter') {
+    if (selectOpen) {
+      e.preventDefault()
+      void saveSelected()
+    }
+    return
+  }
+
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
+  if (selectOpen || dupesOpen) return
+  if (isTypingTarget(e.target)) return
+
+  const key = e.key.toLowerCase()
+  if (key === 's') {
+    e.preventDefault()
+    void saveCurrent()
+  } else if (key === 'a') {
+    e.preventDefault()
+    void saveAll()
+  } else if (key === 't') {
+    e.preventDefault()
+    void openSelectView()
+  } else if (key === 'r') {
+    e.preventDefault()
+    void restoreLast()
+  } else if (key === 'd') {
+    e.preventDefault()
+    void openDupesView()
+  }
+})
 
 init().catch(console.error)

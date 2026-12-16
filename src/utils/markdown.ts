@@ -5,14 +5,15 @@ import { escAttr, escHtml, validateUrl } from './escHtml'
  *
  * It is intentionally a subset: headings, paragraphs, bold / italic /
  * strikethrough, inline code, fenced code, bullet / numbered / task lists,
- * quotes, horizontal rules and http(s) links. Everything is HTML-escaped
- * before any markup is generated, so note text can never inject elements or
- * attributes into the page.
+ * quotes, horizontal rules, GFM pipe tables, safe http(s) images and links.
+ * Everything is HTML-escaped before any markup is generated, so note text can
+ * never inject elements or attributes into the page.
  */
 
 export type MarkdownFormat =
   | 'bold'
   | 'italic'
+  | 'strikethrough'
   | 'heading'
   | 'bulletList'
   | 'numberedList'
@@ -113,12 +114,66 @@ export function renderMarkdown(source: string, options: MarkdownRenderOptions = 
       continue
     }
 
+    if (line.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+      const header = splitTableRow(line)
+      const separator = splitTableRow(lines[i + 1])
+      if (header.length > 0 && header.length === separator.length) {
+        flushParagraph()
+        const alignments = separator.map(tableAlignment)
+        const rows: string[][] = []
+        i += 2
+        while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+          rows.push(splitTableRow(lines[i]))
+          i++
+        }
+        out.push(renderTable(header, alignments, rows))
+        continue
+      }
+    }
+
     paragraph.push(line)
     i++
   }
 
   flushParagraph()
   return out.join('')
+}
+
+function isTableSeparator(line: string): boolean {
+  if (!line.includes('|') || !line.includes('-')) return false
+  const cells = splitTableRow(line)
+  return cells.length > 0 && cells.every(cell => /^:?-{3,}:?$/.test(cell))
+}
+
+function splitTableRow(line: string): string[] {
+  let trimmed = line.trim()
+  if (trimmed.startsWith('|')) trimmed = trimmed.slice(1)
+  if (trimmed.endsWith('|') && !trimmed.endsWith('\\|')) trimmed = trimmed.slice(0, -1)
+  return trimmed
+    .split(/(?<!\\)\|/)
+    .map(cell => cell.replace(/\\\|/g, '|').trim())
+}
+
+function tableAlignment(cell: string): '' | 'left' | 'center' | 'right' {
+  const left = cell.startsWith(':')
+  const right = cell.endsWith(':')
+  if (left && right) return 'center'
+  if (right) return 'right'
+  if (left) return 'left'
+  return ''
+}
+
+function renderTable(header: string[], alignments: string[], rows: string[][]): string {
+  const cell = (tag: 'th' | 'td', text: string, align: string) =>
+    `<${tag}${align ? ` class="md-align-${align}"` : ''}>${renderInline(text)}</${tag}>`
+  const head = `<tr>${header.map((text, index) => cell('th', text, alignments[index] ?? '')).join('')}</tr>`
+  const body = rows.length > 0
+    ? `<tbody>${rows.map(row => {
+      const cells = header.map((_, index) => cell('td', row[index] ?? '', alignments[index] ?? ''))
+      return `<tr>${cells.join('')}</tr>`
+    }).join('')}</tbody>`
+    : ''
+  return `<div class="md-table-wrap"><table><thead>${head}</thead>${body}</table></div>`
 }
 
 interface ListItemBuild {
@@ -195,17 +250,28 @@ function renderInline(text: string): string {
 function renderInlineText(text: string): string {
   // Allow one level of balanced parentheses inside the URL, so
   // `javascript:alert(1)` is parsed as a whole link target and rejected.
-  const linkRe = /\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g
+  const inlineRe = /!\[([^\]\n]*)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g
   const pieces: ({ text: string } | { html: string })[] = []
   let last = 0
   let match: RegExpExecArray | null
-  while ((match = linkRe.exec(text))) {
+  while ((match = inlineRe.exec(text))) {
     pieces.push({ text: text.slice(last, match.index) })
-    pieces.push({ html: renderLink(match[1], match[2]) })
-    last = linkRe.lastIndex
+    pieces.push({
+      html: match[1] !== undefined
+        ? renderImage(match[1], match[2])
+        : renderLink(match[3], match[4]),
+    })
+    last = inlineRe.lastIndex
   }
   pieces.push({ text: text.slice(last) })
   return pieces.map(piece => ('html' in piece ? piece.html : applyEmphasis(escHtml(piece.text)))).join('')
+}
+
+function renderImage(alt: string, rawUrl: string): string {
+  const url = validateUrl(rawUrl)
+  // Images load from the network only; local file and relative targets stay text.
+  if (!url || !/^https?:\/\//i.test(url)) return applyEmphasis(escHtml(alt))
+  return `<img src="${escAttr(url)}" alt="${escAttr(alt)}" loading="lazy" referrerpolicy="no-referrer">`
 }
 
 function renderLink(label: string, rawUrl: string): string {
@@ -236,6 +302,8 @@ export function stripMarkdown(source: string): string {
     .replace(/^\s{0,3}#{1,6}\s+/gm, '')
     .replace(/^\s{0,3}>\s?/gm, '')
     .replace(/^\s*([-*+]|\d+[.)])\s+(\[[ xX]\]\s+)?/gm, '')
+    .replace(/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/gm, '')
+    .replace(/\s*\|\s*/g, ' ')
     .replace(/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/gm, '')
     .replace(/\*\*([^*\n]+)\*\*/g, '$1')
     .replace(/__([^_\n]+)__/g, '$1')
@@ -304,8 +372,8 @@ export function applyMarkdownFormat(
   const e = Math.max(s, Math.min(end, value.length))
   const selected = value.slice(s, e)
 
-  if (format === 'bold' || format === 'italic') {
-    const marker = format === 'bold' ? '**' : '*'
+  if (format === 'bold' || format === 'italic' || format === 'strikethrough') {
+    const marker = format === 'bold' ? '**' : format === 'strikethrough' ? '~~' : '*'
     return toggleWrap(value, s, e, marker, marker)
   }
 

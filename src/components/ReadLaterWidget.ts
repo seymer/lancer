@@ -1898,9 +1898,17 @@ export class ReadLaterWidget {
       dialogClass: 'widget-focus-dialog--read-later',
       initialFocus: (root) => root.querySelector<HTMLElement>('.rl-wb-search-input'),
       beforeEscape: () => {
-        if (!this.groupMenu) return false
-        this.closeGroupMenu()
-        return true
+        if (this.groupMenu) {
+          this.closeGroupMenu()
+          return true
+        }
+        if (this.wbSearchInput && document.activeElement === this.wbSearchInput && this.wbQuery) {
+          this.wbSearchInput.value = ''
+          this.wbQuery = ''
+          this.renderWorkbenchList()
+          return true
+        }
+        return false
       },
       onClose: () => {
         this.wbSearchInput = null
@@ -1934,6 +1942,7 @@ export class ReadLaterWidget {
     `
     this.wbSearchInput = body.querySelector<HTMLInputElement>('.rl-wb-search-input')
     this.wbListEl = body.querySelector<HTMLElement>('#rlWbList')
+    body.addEventListener('keydown', (e) => this.onWorkbenchKeydown(e, body))
     this.wbSearchInput!.addEventListener('input', () => {
       this.wbQuery = this.wbSearchInput!.value
       this.renderWorkbenchList()
@@ -1957,6 +1966,38 @@ export class ReadLaterWidget {
       })
     })
     this.renderWorkbench()
+  }
+
+  /** Keyboard parity with the Notes workbench: search, view toggle, row arrows. */
+  private onWorkbenchKeydown(e: KeyboardEvent, body: HTMLElement): void {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey) {
+      const key = e.key.toLowerCase()
+      if (key === 'f') {
+        e.preventDefault()
+        this.wbSearchInput?.focus()
+        this.wbSearchInput?.select()
+        return
+      }
+      if (key === 'enter') {
+        e.preventDefault()
+        const next = this.viewMode === 'default' ? 'byDomain' : 'default'
+        this.setViewMode(next)
+        body.querySelector<HTMLButtonElement>(`[data-wb-view="${next}"]`)?.focus()
+        return
+      }
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    const active = document.activeElement as HTMLElement | null
+    const row = active?.closest<HTMLElement>('.rl-wb-item')
+    if (!row) return
+    const rows = [...(this.wbListEl?.querySelectorAll<HTMLElement>('.rl-wb-item') ?? [])]
+    const index = rows.indexOf(row)
+    const next = rows[index + (e.key === 'ArrowDown' ? 1 : -1)]
+    if (!next) return
+    const focusable = next.querySelector<HTMLElement>('.read-later-item-cb, .rl-wb-item-title')
+    if (!focusable) return
+    e.preventDefault()
+    focusable.focus()
   }
 
   private renderWorkbench(): void {

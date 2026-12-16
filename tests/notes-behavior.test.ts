@@ -4,7 +4,7 @@ import { NoteWidget } from '../src/components/NoteWidget'
 import { CalendarPopover } from '../src/components/CalendarPopover'
 import { initLocale, t } from '../src/i18n'
 import { formatNoteTimestamp } from '../src/utils/time'
-import { TRASH_RETENTION_MS } from '../src/utils/notes'
+import { TRASH_RETENTION_MS, trashDaysLeft } from '../src/utils/notes'
 import {
   clearSyncedCloudData,
   getCalendarNotes,
@@ -83,6 +83,7 @@ describe('note widget behavior', () => {
       },
     })
     await initLocale('en')
+    localStorage.removeItem('lancer:note-sort')
   })
 
   afterEach(() => {
@@ -248,6 +249,29 @@ describe('note widget behavior', () => {
     })
     expect(overlay.querySelector<HTMLInputElement>('.note-ed-title')?.value).toBe('Second')
     expect(overlay.querySelector<HTMLElement>('.note-ed-status')?.dataset.state).toBe('saved')
+  })
+
+  it('patches only the edited rows instead of rebuilding the full list while typing', () => {
+    mount([
+      { id: 'n1', text: 'One\nBody', createdAt: 1, updatedAt: 1 },
+      { id: 'n2', text: 'Two\nOther', createdAt: 2, updatedAt: 2 },
+    ])
+    const overlay = openRow('n1')
+    const list = overlay.querySelector<HTMLElement>('#noteList')!
+    const otherRow = overlay.querySelector<HTMLElement>('.note-list-row[data-id="n2"]')!
+    const otherWidgetRow = document.querySelector<HTMLElement>('#noteItemsContainer .note-item[data-id="n2"]')!
+    const body = overlay.querySelector<HTMLTextAreaElement>('.note-ed-body')!
+
+    body.value = 'Updated body'
+    body.dispatchEvent(new Event('input'))
+
+    expect(overlay.querySelector('.note-list-row[data-id="n1"] .note-list-snippet')?.textContent).toBe('Updated body')
+    expect(overlay.querySelector('.note-list-row[data-id="n2"]')).toBe(otherRow)
+    expect(otherRow.isConnected).toBe(true)
+    expect(document.querySelector('#noteList')).toBe(list)
+    expect(document.querySelector('#noteItemsContainer .note-item[data-id="n2"]')).toBe(otherWidgetRow)
+    expect(document.querySelector('#noteItemsContainer .note-item[data-id="n1"] .note-row-snippet')?.textContent)
+      .toBe('Updated body')
   })
 
   it('closes the workbench with Escape and flushes pending edits', async () => {
@@ -416,6 +440,13 @@ describe('note widget behavior', () => {
     expect(document.querySelector('#noteItemsContainer .note-row-pin')).toBeNull()
   })
 
+  it('reports whole days left before a trashed note is purged', () => {
+    const now = Date.now()
+    expect(trashDaysLeft({ id: 'a', text: 'x', createdAt: 1, deletedAt: now }, now)).toBe(30)
+    expect(trashDaysLeft({ id: 'b', text: 'x', createdAt: 1, deletedAt: now - 29.5 * 86_400_000 }, now)).toBe(1)
+    expect(trashDaysLeft({ id: 'c', text: 'x', createdAt: 1, deletedAt: now - TRASH_RETENTION_MS }, now)).toBe(0)
+  })
+
   it('restores notes from Recently deleted and deletes them permanently after confirmation', async () => {
     const confirm = vi.fn(async () => true)
     const onToast = vi.fn()
@@ -435,8 +466,11 @@ describe('note widget behavior', () => {
     const trashItem = overlay.querySelector<HTMLElement>('.note-list-row[data-id="n1"]')!
     expect(trashItem.querySelector('.note-list-del')?.getAttribute('aria-label'))
       .toBe(`${t('noteDeleteForever')}: Keep me`)
+    expect(trashItem.querySelector('.note-list-retention')?.textContent)
+      .toBe(t('noteTrashDaysLeft', { days: '30' }))
     trashItem.querySelector<HTMLButtonElement>('.note-list-btn')!.click()
     expect(overlay.querySelector('.note-ed-trash-hint')?.textContent).toContain(t('noteTrashBanner'))
+    expect(overlay.querySelector('.note-ed-trash-retention')?.textContent).toBe(t('noteTrashRetention'))
     expect(overlay.querySelector('.note-ed-preview-title')?.textContent).toBe('Keep me')
     expect(overlay.querySelector('.note-ed-preview-body strong')?.textContent).toBe('Bold')
 
@@ -491,6 +525,60 @@ describe('note widget behavior', () => {
     await vi.waitFor(() => expect(storedNotes().map(note => note.id).sort()).toEqual(['live', 't1', 't2']))
     await vi.waitFor(() => expect(overlay.querySelectorAll('.note-list-row')).toHaveLength(2))
     document.removeEventListener('lancer:undo-toast', captureUndo)
+  })
+
+  it('reorders custom folders by dragging them and persists the order', async () => {
+    store.set(FOLDERS_KEY, JSON.stringify([
+      { id: 'f1', name: 'Work', createdAt: 1 },
+      { id: 'f2', name: 'Ideas', createdAt: 2 },
+    ]))
+    widget = new NoteWidget([{ id: 'n1', text: 'Task', createdAt: 1, updatedAt: 1 }])
+    await sleep(0)
+    widget.mount(document.body)
+    const overlay = openSeeAll()
+
+    const f1 = overlay.querySelector<HTMLElement>('.note-folder-item[data-folder-item="f1"]')!
+    const f2 = overlay.querySelector<HTMLElement>('.note-folder-item[data-folder-item="f2"]')!
+    expect(f1.getAttribute('draggable')).toBe('true')
+    f1.dispatchEvent(new Event('dragstart', { bubbles: true }))
+    expect(f1.classList.contains('is-dragging')).toBe(true)
+    f2.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }))
+    expect(f2.classList.contains('is-drop-after')).toBe(true)
+    f2.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }))
+
+    await vi.waitFor(() => expect(storedFolders().map(folder => folder.id)).toEqual(['f2', 'f1']))
+    expect([...overlay.querySelectorAll<HTMLElement>('.note-folder-item[data-folder-item]')]
+      .map(el => el.dataset.folderItem)).toEqual(['f2', 'f1'])
+    expect(overlay.querySelector('.note-folder-item.is-dragging, .note-folder-item.is-drop-after')).toBeNull()
+    expect(overlay.querySelector<HTMLSelectElement>('.note-folder-select')?.textContent)
+      .toContain('Work')
+  })
+
+  it('sorts the note list by edited date, created date or title', async () => {
+    mount([
+      { id: 'n1', text: 'Alpha', createdAt: 100, updatedAt: 300 },
+      { id: 'n2', text: 'Beta', createdAt: 300, updatedAt: 100 },
+      { id: 'n3', text: 'Gamma', createdAt: 200, updatedAt: 200 },
+    ])
+    const overlay = openSeeAll()
+    const order = () => [...overlay.querySelectorAll<HTMLElement>('.note-list-row')].map(row => row.dataset.id)
+    const sort = overlay.querySelector<HTMLSelectElement>('.note-sort-select')!
+
+    expect(sort.getAttribute('aria-label')).toBe(t('noteSortLabel'))
+    expect(order()).toEqual(['n1', 'n3', 'n2'])
+
+    sort.value = 'created'
+    sort.dispatchEvent(new Event('change'))
+    expect(order()).toEqual(['n2', 'n3', 'n1'])
+    expect(localStorage.getItem('lancer:note-sort')).toBe('created')
+
+    sort.value = 'title'
+    sort.dispatchEvent(new Event('change'))
+    expect(order()).toEqual(['n1', 'n2', 'n3'])
+
+    sort.value = 'updated'
+    sort.dispatchEvent(new Event('change'))
+    expect(order()).toEqual(['n1', 'n3', 'n2'])
   })
 
   it('moves notes between folders by dragging rows onto a folder', async () => {
@@ -678,7 +766,7 @@ describe('note widget behavior', () => {
     mount([{ id: 'n1', text: 'Trip plan\nPack bags', createdAt: 1, updatedAt: 1 }])
     const overlay = openRow('n1')
     const body = overlay.querySelector<HTMLTextAreaElement>('.note-ed-body')!
-    expect(overlay.querySelectorAll('.note-md-btn')).toHaveLength(9)
+    expect(overlay.querySelectorAll('.note-md-btn')).toHaveLength(10)
 
     body.focus()
     body.setSelectionRange(0, 4)
@@ -686,6 +774,10 @@ describe('note widget behavior', () => {
     expect(body.value).toBe('**Pack** bags')
     expect(body.selectionStart).toBe(2)
     expect(body.selectionEnd).toBe(6)
+
+    body.setSelectionRange(2, 6)
+    overlay.querySelector<HTMLButtonElement>('.note-md-btn[data-md="strikethrough"]')!.click()
+    expect(body.value).toBe('**~~Pack~~** bags')
 
     body.value = 'Buy milk'
     body.dispatchEvent(new Event('input'))
