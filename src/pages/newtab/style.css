@@ -5385,6 +5385,27 @@ html.is-dragging .sidebar-sortable-chosen {
   transform: rotate(45deg);
 }
 
+.note-ed-preview-body .md-check[role="checkbox"] {
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out),
+              background-color var(--duration-fast) var(--ease-out);
+}
+
+.note-ed-preview-body .md-check[role="checkbox"]::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.note-ed-preview-body .md-check[role="checkbox"]:hover {
+  border-color: var(--accent);
+}
+
+.note-ed-preview-body .md-check[role="checkbox"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .note-ed-preview-body .md-task-text {
   flex: 1;
   min-width: 0;
@@ -5441,6 +5462,22 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .note-ed-status[data-state="error"]::before {
   background: var(--red);
+}
+
+.note-ed-limit {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--text3);
+}
+
+.note-ed-limit[hidden] {
+  display: none;
+}
+
+.note-ed-limit.is-near-limit {
+  color: var(--warning);
 }
 
 .note-ed-meta {
@@ -7634,6 +7671,11 @@ select.form-input {
   .note-folder-mini {
     width: 32px;
     height: 32px;
+  }
+
+  .note-ed-preview-body .md-check[role="checkbox"] {
+    width: 18px;
+    height: 18px;
   }
 
   .note-list-del {

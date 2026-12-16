@@ -31,7 +31,19 @@ let confirmModal: ConfirmModal
 let cityPickerModal: CityPickerModal
 let worldClockModal: WorldClockModal
 let countdownModal: CountdownModal
+let toastTimer: ReturnType<typeof setTimeout> | null = null
 const widgetsEl = document.getElementById('widgets')!
+
+/** Simple status feedback (note restored, save failed) without an Undo action. */
+function showPlainToast(message: string): void {
+  const toast = document.getElementById('toastEl')
+  if (!toast) return
+  toast.textContent = message
+  toast.classList.remove('has-action')
+  toast.classList.add('show')
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2200)
+}
 
 interface Destroyable { mount(parent: HTMLElement): void; destroy?(): void }
 
@@ -54,7 +66,7 @@ function createWidget(id: SidebarWidgetId): Destroyable {
     case 'clock': return new ClockWidget(() => appData.settings)
     case 'note': return new NoteWidget(notes, {
       confirm: (opts) => confirmModal.open(opts),
-      onToast: () => {},
+      onToast: showPlainToast,
     })
     case 'bookmarkPick': return new BookmarkPickWidget()
     case 'dailyWisdom': return new DailyWisdomWidget()
@@ -274,7 +286,6 @@ async function init() {
   toast.setAttribute('role', 'status')
   toast.setAttribute('aria-live', 'polite')
   document.body.appendChild(toast)
-  let toastTimer: ReturnType<typeof setTimeout> | null = null
   document.addEventListener('lancer:undo-toast', (event) => {
     const { message, undo } = (event as CustomEvent<{ message: string; undo: () => void | Promise<void> }>).detail
     const text = document.createElement('span')

@@ -805,6 +805,87 @@ describe('note widget behavior', () => {
     }
   })
 
+  it('toggles task checkboxes in preview and writes the Markdown source back', async () => {
+    mount([{ id: 'n1', text: 'Plan\n- [ ] Todo\n- [x] Done', createdAt: 1, updatedAt: 1 }])
+    const overlay = openRow('n1')
+    overlay.querySelector<HTMLButtonElement>('[data-note-mode="preview"]')!.click()
+    const checks = () => [...overlay.querySelectorAll<HTMLElement>('.note-ed-preview-body .md-check')]
+    expect(checks()).toHaveLength(2)
+    expect(checks()[0].getAttribute('role')).toBe('checkbox')
+    expect(checks()[0].getAttribute('aria-checked')).toBe('false')
+
+    checks()[0].click()
+    await vi.waitFor(() => expect(storedNotes()[0].text).toBe('Plan\n- [x] Todo\n- [x] Done'))
+    expect(checks()[0].getAttribute('aria-checked')).toBe('true')
+
+    checks()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await vi.waitFor(() => expect(storedNotes()[0].text).toBe('Plan\n- [x] Todo\n- [ ] Done'))
+    expect(checks()[1].getAttribute('aria-checked')).toBe('false')
+
+    overlay.querySelector<HTMLButtonElement>('[data-note-mode="edit"]')!.click()
+    expect(overlay.querySelector<HTMLTextAreaElement>('.note-ed-body')!.value).toBe('- [x] Todo\n- [ ] Done')
+  })
+
+  it('supports workbench shortcuts and arrow-key note navigation', async () => {
+    mount([
+      { id: 'n1', text: 'First note', createdAt: 3, updatedAt: 3 },
+      { id: 'n2', text: 'Second note', createdAt: 2, updatedAt: 2 },
+      { id: 'n3', text: 'Third note', createdAt: 1, updatedAt: 1 },
+    ])
+    const overlay = openSeeAll()
+    const search = overlay.querySelector<HTMLInputElement>('.note-wb-search-input')!
+    const body = overlay.querySelector<HTMLTextAreaElement>('.note-ed-body')!
+
+    body.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', metaKey: true, bubbles: true }))
+    expect(document.activeElement).toBe(search)
+
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', metaKey: true, bubbles: true }))
+    await vi.waitFor(() => expect(overlay.querySelectorAll('.note-list-row')).toHaveLength(4))
+    expect(document.activeElement).toBe(overlay.querySelector('.note-ed-title'))
+
+    overlay.querySelector<HTMLElement>('.note-ed-title')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true }))
+    expect(overlay.querySelector('.note-ed-preview')).not.toBeNull()
+
+    overlay.querySelector<HTMLElement>('[data-note-mode="preview"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true }))
+    expect(overlay.querySelector<HTMLTextAreaElement>('.note-ed-body')).not.toBeNull()
+
+    const editorBody = overlay.querySelector<HTMLTextAreaElement>('.note-ed-body')!
+    editorBody.value = 'call'
+    editorBody.setSelectionRange(0, 4)
+    editorBody.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }))
+    expect(editorBody.value).toBe('[call](https://)')
+
+    const rows = () => [...overlay.querySelectorAll<HTMLElement>('.note-list-row')]
+      .map(row => row.getAttribute('data-id'))
+    expect(rows()[0]).not.toBe('n3')
+    const firstRow = rows()[0]!
+    overlay.querySelector<HTMLElement>(`.note-list-row[data-id="${firstRow}"] .note-list-btn`)!.focus()
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(document.activeElement?.closest('.note-list-row')?.getAttribute('data-id')).toBe(rows()[1])
+    expect(overlay.querySelector('.note-list-row.is-selected')?.getAttribute('data-id')).toBe(rows()[1])
+  })
+
+  it('shows a near-limit counter and keeps editor focus on a date tick', () => {
+    mount([{ id: 'n1', text: 'Short', createdAt: 1, updatedAt: 1 }])
+    const overlay = openRow('n1')
+    const limit = overlay.querySelector<HTMLElement>('.note-ed-limit')!
+    expect(limit.hidden).toBe(true)
+
+    const body = overlay.querySelector<HTMLTextAreaElement>('.note-ed-body')!
+    body.value = 'x'.repeat(1900)
+    body.dispatchEvent(new Event('input'))
+    expect(limit.hidden).toBe(false)
+    expect(limit.textContent).toContain('/2000')
+    expect(limit.classList.contains('is-near-limit')).toBe(true)
+
+    body.focus()
+    document.dispatchEvent(new Event('lancer:date-tick'))
+    expect(document.activeElement).toBe(body)
+    expect(overlay.querySelector('.note-list-row[data-id="n1"]')).not.toBeNull()
+  })
+
   it('saves the composer with Enter but leaves Shift+Enter and IME alone', async () => {
     mount([])
     const input = document.querySelector<HTMLTextAreaElement>('#noteInputField')!

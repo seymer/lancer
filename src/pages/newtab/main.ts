@@ -69,6 +69,9 @@ async function writeGlobalData(settings: AppData['settings'], base?: AppData): P
 function scheduleDateUpdate(): void {
   if (dateTimer !== null) clearTimeout(dateTimer)
   updateDateMini()
+  // Relative labels in widgets (notes "Today"/"Yesterday", read-later times)
+  // roll over with this tick instead of staying stale in a long-lived tab.
+  document.dispatchEvent(new CustomEvent('lancer:date-tick'))
   const day = new Date().toDateString()
   if (day !== lastBadgeDay) {
     lastBadgeDay = day

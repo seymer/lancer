@@ -34,8 +34,13 @@ const LIST_RE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/
 const TASK_RE = /^\[([ xX])\]\s+(.*)$/
 const QUOTE_RE = /^\s*>\s?(.*)$/
 
+export interface MarkdownRenderOptions {
+  /** Render task checkboxes as focusable controls that a host can toggle. */
+  interactiveTasks?: boolean
+}
+
 /** Render note Markdown to safe HTML. */
-export function renderMarkdown(source: string): string {
+export function renderMarkdown(source: string, options: MarkdownRenderOptions = {}): string {
   const lines = source.replace(/\r\n?/g, '\n').split('\n')
   const out: string[] = []
   let i = 0
@@ -102,7 +107,7 @@ export function renderMarkdown(source: string): string {
     if (listStart) {
       flushParagraph()
       const indent = listStart[1].replace(/\t/g, '  ').length
-      const parsed = parseList(lines, i, indent)
+      const parsed = parseList(lines, i, indent, options.interactiveTasks === true)
       out.push(parsed.html)
       i = parsed.next
       continue
@@ -122,7 +127,12 @@ interface ListItemBuild {
   className?: string
 }
 
-function parseList(lines: string[], start: number, baseIndent: number): { html: string; next: number } {
+function parseList(
+  lines: string[],
+  start: number,
+  baseIndent: number,
+  interactiveTasks = false,
+): { html: string; next: number } {
   const first = LIST_RE.exec(lines[start])!
   const ordered = /^\d/.test(first[2])
   const tag = ordered ? 'ol' : 'ul'
@@ -137,7 +147,7 @@ function parseList(lines: string[], start: number, baseIndent: number): { html: 
 
     if (indent > baseIndent) {
       if (items.length === 0) break
-      const nested = parseList(lines, i, indent)
+      const nested = parseList(lines, i, indent, interactiveTasks)
       items[items.length - 1].children += nested.html
       i = nested.next
       continue
@@ -147,10 +157,12 @@ function parseList(lines: string[], start: number, baseIndent: number): { html: 
     const task = TASK_RE.exec(match[3])
     if (task) {
       const checked = task[1].toLowerCase() === 'x'
+      const check = interactiveTasks
+        ? `<span class="md-check${checked ? ' is-checked' : ''}" role="checkbox" aria-checked="${checked}" tabindex="0"></span>`
+        : `<span class="md-check${checked ? ' is-checked' : ''}" aria-hidden="true"></span>`
       items.push({
         className: 'md-task',
-        content: `<span class="md-check${checked ? ' is-checked' : ''}" aria-hidden="true"></span>`
-          + `<span class="md-task-text">${renderInline(task[2])}</span>`,
+        content: check + `<span class="md-task-text">${renderInline(task[2])}</span>`,
         children: '',
       })
     } else {

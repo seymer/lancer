@@ -99,6 +99,7 @@ export class NoteWidget {
   private dragNoteId: string | null = null
   /** Last rendered sidebar markup, so unchanged re-renders keep DOM + focus. */
   private lastWidgetMarkup = ''
+  private readonly onDateTick = () => this.refreshDates()
 
   constructor(notes: NoteItem[], options: NoteWidgetOptions = {}) {
     this.notes = notes
@@ -107,7 +108,15 @@ export class NoteWidget {
     this.renderWidget()
     this.unsubscribeStorage = subscribeNotesStorage(() => { void this.reload() })
     this.unsubscribeFolders = subscribeNoteFoldersStorage(() => { void this.reloadFolders() })
+    document.addEventListener('lancer:date-tick', this.onDateTick)
+    document.addEventListener('visibilitychange', this.onDateTick)
     void this.reloadFolders()
+  }
+
+  /** Refresh relative day labels without rebuilding the focused editor. */
+  private refreshDates(): void {
+    this.renderWidget()
+    if (this.shell.isOpen) this.renderList()
   }
 
   // ── Sync with storage ────────────────────────────────────────────
@@ -697,8 +706,40 @@ export class NoteWidget {
 
     const list = app.querySelector<HTMLElement>('#noteList')!
     list.addEventListener('click', (e) => this.onListClick(e))
+    list.addEventListener('keydown', (e) => this.onListKeydown(e))
     list.addEventListener('dragstart', (e) => this.onRowDragStart(e))
     list.addEventListener('dragend', () => this.clearDrag())
+
+    body.addEventListener('keydown', (e) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return
+      const key = e.key.toLowerCase()
+      if (key === 'n') {
+        e.preventDefault()
+        this.createNote()
+      } else if (key === 'f') {
+        const search = app.querySelector<HTMLInputElement>('.note-wb-search-input')
+        if (search) {
+          e.preventDefault()
+          search.focus()
+          search.select()
+        }
+      } else if (key === 'enter') {
+        e.preventDefault()
+        this.setEditorMode(this.wbMode === 'edit' ? 'preview' : 'edit')
+      }
+    })
+  }
+
+  private onListKeydown(e: KeyboardEvent): void {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+    const activeRow = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('.note-list-row')
+    if (!activeRow) return
+    const rows = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('.note-list-row')]
+    const index = rows.indexOf(activeRow)
+    const next = rows[index + (e.key === 'ArrowDown' ? 1 : -1)]
+    if (!next?.dataset.id) return
+    e.preventDefault()
+    this.selectNote(next.dataset.id, false)
   }
 
   private renderWorkbench(): void {
@@ -964,7 +1005,7 @@ export class NoteWidget {
     if (row?.dataset.id) this.selectNote(row.dataset.id)
   }
 
-  private selectNote(id: string): void {
+  private selectNote(id: string, focusEditor = true): void {
     if (this.selectedNoteId === id) return
     this.discardEmptyNewNote()
     this.flushSave()
@@ -972,6 +1013,12 @@ export class NoteWidget {
     this.updateAppSelectionClass()
     this.renderList()
     this.renderEditor()
+    if (!focusEditor) {
+      // Arrow-key list navigation keeps focus on the newly selected row.
+      const rows = [...(this.shell.body?.querySelectorAll<HTMLElement>('.note-list-row') ?? [])]
+      rows.find(row => row.dataset.id === id)?.querySelector<HTMLElement>('.note-list-btn')?.focus()
+      return
+    }
     const note = this.selectedNote()
     if (note && !note.deletedAt && this.wbMode === 'edit') {
       this.shell.body?.querySelector<HTMLElement>('.note-ed-body')?.focus()
@@ -1282,16 +1329,19 @@ export class NoteWidget {
     col.querySelectorAll<HTMLButtonElement>('[data-note-mode]').forEach(btn => {
       btn.addEventListener('click', () => {
         const nextMode: EditorMode = btn.dataset.noteMode === 'preview' ? 'preview' : 'edit'
-        if (nextMode === this.wbMode) return
-        this.wbMode = nextMode
-        this.renderEditor()
-        this.shell.body?.querySelector<HTMLButtonElement>(`[data-note-mode="${nextMode}"]`)?.focus()
+        this.setEditorMode(nextMode)
       })
     })
     const folderSelect = col.querySelector<HTMLSelectElement>('.note-ed-folder')
     folderSelect?.addEventListener('change', () => this.moveNoteToFolder(note.id, folderSelect.value))
+    this.updateEditorMeta(note)
 
-    if (mode !== 'edit') return
+    if (mode !== 'edit') {
+      const previewBody = col.querySelector<HTMLElement>('.note-ed-preview-body')
+      previewBody?.addEventListener('click', (e) => this.onPreviewTaskEvent(e, note))
+      previewBody?.addEventListener('keydown', (e) => this.onPreviewTaskEvent(e, note))
+      return
+    }
     const titleInput = col.querySelector<HTMLInputElement>('.note-ed-title')!
     const bodyInput = col.querySelector<HTMLTextAreaElement>('.note-ed-body')!
     const onEdit = () => {
@@ -1317,9 +1367,10 @@ export class NoteWidget {
     bodyInput.addEventListener('keydown', (e) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return
       const key = e.key.toLowerCase()
-      if (key === 'b' || key === 'i') {
+      if (key === 'b' || key === 'i' || key === 'k') {
         e.preventDefault()
-        this.formatSelection(bodyInput, key === 'b' ? 'bold' : 'italic', onEdit)
+        const format = key === 'b' ? 'bold' : key === 'i' ? 'italic' : 'link'
+        this.formatSelection(bodyInput, format, onEdit)
       }
     })
     col.querySelectorAll<HTMLButtonElement>('[data-md]').forEach(btn => {
@@ -1343,6 +1394,60 @@ export class NoteWidget {
     onEdit()
   }
 
+  private setEditorMode(mode: EditorMode): void {
+    if (!this.shell.isOpen || mode === this.wbMode) return
+    this.flushSave()
+    this.wbMode = mode
+    this.renderEditor()
+    this.shell.body?.querySelector<HTMLButtonElement>(`[data-note-mode="${mode}"]`)?.focus()
+  }
+
+  /** Toggle a rendered task by mapping its position back to the Markdown source line. */
+  private onPreviewTaskEvent(e: Event, note: NoteItem): void {
+    const target = e.target as HTMLElement
+    const check = target.closest<HTMLElement>('.md-check')
+    if (!check || check.getAttribute('role') !== 'checkbox') return
+    if (e.type === 'keydown' && (e as KeyboardEvent).key !== 'Enter' && (e as KeyboardEvent).key !== ' ') return
+    if (e.type === 'keydown') e.preventDefault()
+    const previewBody = check.closest<HTMLElement>('.note-ed-preview-body')
+    if (!previewBody) return
+    const tasks = [...previewBody.querySelectorAll<HTMLElement>('.md-task')]
+    const index = tasks.indexOf(check.closest<HTMLElement>('.md-task')!)
+    if (index < 0) return
+    const { title, body } = splitNoteText(note.text)
+    const lines = body.split('\n')
+    const taskLine = /^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\](\s+)(.*)$/
+    let seen = -1
+    let toggled = false
+    for (let i = 0; i < lines.length; i++) {
+      const match = taskLine.exec(lines[i])
+      if (!match) continue
+      seen++
+      if (seen !== index) continue
+      lines[i] = `${match[1]}[${match[2] === ' ' ? 'x' : ' '}]${match[3]}${match[4]}`
+      toggled = true
+      break
+    }
+    if (!toggled) return
+    const current = this.selectedNote()
+    if (!current || current.id !== note.id) return
+    const nextBody = lines.join('\n')
+    const next = joinNoteText(title, nextBody).slice(0, NOTE_TEXT_LIMIT)
+    if (next === current.text) return
+    current.text = next
+    current.updatedAt = Date.now()
+    this.markDirty()
+    const hadFocus = previewBody.contains(document.activeElement)
+    previewBody.innerHTML = renderMarkdown(nextBody, { interactiveTasks: true })
+      || `<p class="note-ed-preview-empty">${escHtml(t('noteEmptyBody'))}</p>`
+    this.updateEditorMeta(current)
+    this.renderList()
+    this.renderWidget()
+    if (hadFocus || document.activeElement === document.body) {
+      previewBody.querySelectorAll<HTMLElement>('.md-check')[index]?.focus()
+    }
+  }
+
   private editorMarkup(note: NoteItem, title: string, body: string, mode: EditorMode): string {
     const pinned = !!note.pinned
     const pinLabel = t(pinned ? 'noteUnpin' : 'notePin')
@@ -1359,7 +1464,7 @@ export class NoteWidget {
         </div>`
       : `<div class="note-ed-preview" tabindex="0">
           <h1 class="note-ed-preview-title">${escHtml(displayTitle)}</h1>
-          <div class="note-ed-preview-body">${renderMarkdown(body) || `<p class="note-ed-preview-empty">${escHtml(t('noteEmptyBody'))}</p>`}</div>
+          <div class="note-ed-preview-body">${renderMarkdown(body, { interactiveTasks: true }) || `<p class="note-ed-preview-empty">${escHtml(t('noteEmptyBody'))}</p>`}</div>
         </div>`
     return `
       <div class="note-editor" data-note-id="${escAttr(note.id)}">
@@ -1380,6 +1485,7 @@ export class NoteWidget {
         ${fields}
         <footer class="note-ed-foot">
           <span class="note-ed-status" data-state="saved">${escHtml(t('noteSaved'))}</span>
+          <span class="note-ed-limit" hidden></span>
           <span class="note-ed-meta">${escHtml(this.editorMetaText(note))}</span>
         </footer>
       </div>
@@ -1421,6 +1527,13 @@ export class NoteWidget {
   private updateEditorMeta(note: NoteItem): void {
     const meta = this.shell.body?.querySelector<HTMLElement>('.note-ed-meta')
     if (meta) meta.textContent = this.editorMetaText(note)
+    const limit = this.shell.body?.querySelector<HTMLElement>('.note-ed-limit')
+    if (limit) {
+      const used = Array.from(note.text).length
+      limit.hidden = used < NOTE_TEXT_LIMIT - NOTE_COUNTER_GAP
+      limit.textContent = `${used}/${NOTE_TEXT_LIMIT}`
+      limit.classList.toggle('is-near-limit', !limit.hidden)
+    }
   }
 
   private setSaveStatus(state: 'saving' | 'saved' | 'error'): void {
@@ -1460,6 +1573,8 @@ export class NoteWidget {
     if (this.dirty) this.flushSave()
     this.unsubscribeStorage()
     this.unsubscribeFolders()
+    document.removeEventListener('lancer:date-tick', this.onDateTick)
+    document.removeEventListener('visibilitychange', this.onDateTick)
     this.shell.close()
   }
 

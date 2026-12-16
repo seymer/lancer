@@ -39,6 +39,18 @@ describe('renderMarkdown', () => {
     )
   })
 
+  it('renders focusable task checkboxes only when interactive tasks are requested', () => {
+    const source = '- [ ] todo\n- [x] done'
+    expect(renderMarkdown(source)).toContain('<span class="md-check" aria-hidden="true"></span>')
+    expect(renderMarkdown(source, { interactiveTasks: true })).toBe(
+      '<ul><li class="md-task"><span class="md-check" role="checkbox" aria-checked="false" tabindex="0"></span><span class="md-task-text">todo</span></li>'
+      + '<li class="md-task"><span class="md-check is-checked" role="checkbox" aria-checked="true" tabindex="0"></span><span class="md-task-text">done</span></li></ul>',
+    )
+    // Nested tasks stay interactive too.
+    expect(renderMarkdown('- parent\n  - [ ] child', { interactiveTasks: true }))
+      .toContain('role="checkbox" aria-checked="false"')
+  })
+
   it('renders quotes, horizontal rules and links', () => {
     expect(renderMarkdown('> quoted **text**')).toBe('<blockquote><p>quoted <strong>text</strong></p></blockquote>')
     expect(renderMarkdown('---')).toBe('<hr>')

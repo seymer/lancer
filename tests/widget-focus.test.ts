@@ -602,5 +602,7 @@ describe('expanded widget view styles', () => {
     expect(css).toMatch(/\.note-folder-narrow-edit\[hidden\] \{\s*display: none;/)
     expect(css).toMatch(/\.note-ed-status\[data-state="error"\] \{\s*color: var\(--red\);/)
     expect(css).toMatch(/\.note-md-btn \{\s*width: 34px;[\s\S]*?\.note-folder-mini \{\s*width: 32px;\s*height: 32px;/)
+    expect(css).toMatch(/\.note-ed-preview-body \.md-check\[role="checkbox"\] \{\s*cursor: pointer;/)
+    expect(css).toMatch(/\.note-ed-limit\[hidden\] \{\s*display: none;/)
   })
 })
