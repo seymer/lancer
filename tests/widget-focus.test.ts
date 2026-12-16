@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NoteItem, ReadLaterData } from '../src/types'
+import { ConfirmModal } from '../src/components/ConfirmModal'
 import { NoteWidget } from '../src/components/NoteWidget'
 import { ReadLaterWidget } from '../src/components/ReadLaterWidget'
 import { WidgetFocusShell } from '../src/components/WidgetFocusShell'
@@ -142,14 +143,39 @@ describe('WidgetFocusShell', () => {
     document.querySelector<HTMLElement>('.widget-focus-close')!.click()
     expect(shell.isOpen).toBe(false)
   })
+
+  it('keeps a confirm opened from the workbench topmost instead of inert behind it', async () => {
+    await initLocale('en')
+    const confirm = new ConfirmModal()
+    const shell = new WidgetFocusShell()
+    shell.open({ id: 'demoFocus', title: 'Demo' })
+
+    const answer = confirm.open({ title: 'Delete folder', message: 'Delete “Work”?', confirmText: 'Delete', danger: true, essential: true })
+    const confirmOverlay = document.querySelector<HTMLElement>('#confirmModalOverlay')!
+    const workbenchOverlay = document.querySelector<HTMLElement>('.widget-focus-overlay')!
+    // The confirm must be the last visible dialog so the focus trap treats it
+    // as topmost and only inerts the workbench behind it.
+    expect(document.body.lastElementChild).toBe(confirmOverlay)
+    expect(confirmOverlay.hasAttribute('inert')).toBe(false)
+    expect(workbenchOverlay.hasAttribute('inert')).toBe(true)
+
+    confirmOverlay.querySelector<HTMLButtonElement>('#confirmOkBtn')!.click()
+    // happy-dom loads no stylesheet, so the hidden overlay stays "visible"
+    // until it leaves the DOM; remove it to mirror display:none in a browser.
+    confirmOverlay.remove()
+    await expect(answer).resolves.toBe(true)
+    expect(shell.isOpen).toBe(true)
+    await Promise.resolve()
+    expect(workbenchOverlay.hasAttribute('inert')).toBe(false)
+  })
 })
 
 describe('notes expanded workbench', () => {
   let widget: NoteWidget | null = null
 
   const seed: NoteItem[] = [
-    { id: 'n1', text: 'Buy milk', createdAt: Date.now() - 60_000 },
-    { id: 'n2', text: 'Ship the expanded view', createdAt: Date.now() - 3_600_000 },
+    { id: 'n1', text: 'Buy milk\nFrom the corner shop', createdAt: Date.now() - 60_000, updatedAt: Date.now() - 60_000 },
+    { id: 'n2', text: 'Ship the expanded view', createdAt: Date.now() - 3_600_000, updatedAt: Date.now() - 3_600_000 },
   ]
 
   beforeEach(async () => {
@@ -167,26 +193,33 @@ describe('notes expanded workbench', () => {
   })
 
   function mount(): NoteWidget {
-    widget = new NoteWidget(seed.map(note => ({ ...note })))
+    widget = new NoteWidget(seed.map(note => ({ ...note })), {
+      confirm: async () => true,
+      onToast: () => {},
+    })
     widget.mount(document.body)
     return widget
   }
 
-  function openWorkbench(): HTMLElement {
-    const expand = document.querySelector<HTMLButtonElement>('#noteExpandBtn')!
-    expand.focus()
-    expand.click()
+  function openFromSeeAll(): HTMLElement {
+    const trigger = document.querySelector<HTMLButtonElement>('#noteSeeAll')!
+    trigger.focus()
+    trigger.click()
     return document.querySelector<HTMLElement>('.widget-focus-overlay')!
   }
 
-  it('opens a centered workbench with full rows, metadata and a summary', async () => {
+  it('opens a three-column workbench from the See all footer with folders, groups and a summary', async () => {
     mount()
-    const expand = document.querySelector<HTMLButtonElement>('#noteExpandBtn')!
-    expect(expand.getAttribute('aria-label')).toBe(t('widgetExpand'))
-    expect(expand.getAttribute('aria-haspopup')).toBe('dialog')
+    // The expand affordance lives at the bottom of the widget, not the header.
+    expect(document.querySelector('.widget-expand-btn')).toBeNull()
+    const trigger = document.querySelector<HTMLButtonElement>('#noteSeeAll')!
+    expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(trigger.textContent).toContain(t('noteSeeAll'))
+    expect(trigger.textContent).toContain('(2)')
 
-    const overlay = openWorkbench()
+    const overlay = openFromSeeAll()
     const dialog = overlay.querySelector<HTMLElement>('.widget-focus-dialog')!
+    expect(dialog.classList.contains('widget-focus-dialog--note')).toBe(true)
     expect(dialog.getAttribute('role')).toBe('dialog')
     expect(dialog.getAttribute('aria-modal')).toBe('true')
     expect(overlay.querySelector('.widget-focus-title')?.textContent).toBe(t('noteTitle'))
@@ -194,132 +227,103 @@ describe('notes expanded workbench', () => {
     expect(overlay.querySelector('.widget-focus-summary')?.textContent)
       .toBe(t('noteWorkbenchSummary', { count: '2', chars: String(totalChars) }))
 
-    const rows = overlay.querySelectorAll<HTMLElement>('.note-wb-list .note-item')
+    expect(overlay.querySelector('.note-app')).not.toBeNull()
+    expect(overlay.querySelector('.note-folders')).not.toBeNull()
+    expect(overlay.querySelector('.note-list-col')).not.toBeNull()
+    expect(overlay.querySelector('.note-editor-col')).not.toBeNull()
+    expect([...overlay.querySelectorAll<HTMLElement>('.note-folder-row .note-folder-name')].map(el => el.textContent))
+      .toEqual([t('noteFolderAll'), t('noteFolderDefault'), t('noteFolderTrash')])
+
+    const rows = overlay.querySelectorAll<HTMLElement>('.note-list-row')
     expect(rows).toHaveLength(2)
-    expect(rows[0].querySelector('.note-text')?.textContent).toBe('Buy milk')
-    expect(rows[0].querySelector('.note-wb-meta-dot')?.textContent)
-      .toBe(t('noteChars', { count: String(Array.from('Buy milk').length) }))
-    expect(rows[0].querySelector('.note-wb-time')?.textContent).toBeTruthy()
-    // The sidebar keeps its compact list underneath the dialog.
+    expect(rows[0].dataset.id).toBe('n1')
+    expect(rows[0].classList.contains('is-selected')).toBe(true)
+    expect(rows[0].querySelector('.note-list-title')?.textContent).toBe('Buy milk')
+    expect(rows[0].querySelector('.note-list-snippet')?.textContent).toBe('From the corner shop')
+    expect(rows[0].querySelector('.note-list-time')?.textContent).toBeTruthy()
+    expect(overlay.querySelector('.note-group-label')?.textContent).toBe(t('noteGroupToday'))
+
+    // The sidebar keeps its compact preview rows underneath the dialog.
     expect(document.querySelectorAll('#noteItemsContainer .note-item')).toHaveLength(2)
 
     await nextFrame()
-    expect(document.activeElement).toBe(overlay.querySelector('.note-wb-compose .note-input'))
+    expect(document.activeElement).toBe(overlay.querySelector('.note-ed-body'))
   })
 
-  it('mirrors the draft with the sidebar composer and adds from the workbench', async () => {
+  it('opens from a note row, clears the search with Escape first, then closes and restores focus', async () => {
     mount()
-    const side = document.querySelector<HTMLTextAreaElement>('#noteInputField')!
-    side.value = 'Half-written thought'
-    side.dispatchEvent(new Event('input'))
+    const row = document.querySelector<HTMLButtonElement>('#noteItemsContainer .note-item[data-id="n2"] .note-text')!
+    row.focus()
+    row.click()
+    const overlay = document.querySelector<HTMLElement>('.widget-focus-overlay')!
+    expect(overlay.querySelector('.note-list-row.is-selected')?.dataset.id).toBe('n2')
+    expect(overlay.querySelector<HTMLInputElement>('.note-ed-title')?.value).toBe('Ship the expanded view')
 
-    const overlay = openWorkbench()
-    const wbInput = overlay.querySelector<HTMLTextAreaElement>('.note-wb-compose .note-input')!
-    expect(wbInput.value).toBe('Half-written thought')
-
-    wbInput.value = 'Draft from the workbench'
-    wbInput.dispatchEvent(new Event('input'))
-    expect(side.value).toBe('Draft from the workbench')
-
-    overlay.querySelector<HTMLButtonElement>('.note-wb-add')!.click()
-    await vi.waitFor(() => expect(overlay.querySelectorAll('.note-wb-list .note-item')).toHaveLength(3))
-
-    expect(store.get(NOTES_KEY)).toContain('Draft from the workbench')
-    expect(overlay.querySelector('.note-wb-list .note-text')?.textContent).toBe('Draft from the workbench')
-    expect(document.querySelectorAll('#noteItemsContainer .note-item')).toHaveLength(3)
-    expect(wbInput.value).toBe('')
-    expect(side.value).toBe('')
-    expect(overlay.querySelector('.widget-focus-summary')?.textContent).toContain('3 notes')
-  })
-
-  it('filters notes from the workbench search box', () => {
-    mount()
-    const overlay = openWorkbench()
     const search = overlay.querySelector<HTMLInputElement>('.note-wb-search-input')!
-    const count = overlay.querySelector<HTMLElement>('.note-wb-count')!
-
-    search.value = 'milk'
+    search.value = 'ship'
     search.dispatchEvent(new Event('input'))
-    expect(overlay.querySelectorAll('.note-wb-list .note-item')).toHaveLength(1)
-    expect(overlay.querySelector('.note-wb-list .note-text')?.textContent).toBe('Buy milk')
-    expect(count.hidden).toBe(false)
-    expect(count.textContent).toBe('1/2')
+    expect(overlay.querySelectorAll('.note-list-row')).toHaveLength(1)
 
-    search.value = 'zzz'
-    search.dispatchEvent(new Event('input'))
-    expect(overlay.querySelectorAll('.note-wb-list .note-item')).toHaveLength(0)
-    expect(overlay.querySelector('.note-wb-empty')?.textContent).toContain(t('noteSearchEmpty'))
-    expect(count.textContent).toBe('0/2')
-
-    search.value = ''
-    search.dispatchEvent(new Event('input'))
-    expect(overlay.querySelectorAll('.note-wb-list .note-item')).toHaveLength(2)
-    expect(count.hidden).toBe(true)
-  })
-
-  it('edits in place inside the workbench and cancels without writing', async () => {
-    mount()
-    const overlay = openWorkbench()
-
-    overlay.querySelector<HTMLButtonElement>('.note-wb-list .note-item[data-id="n1"] .note-text')!.click()
-    const editor = overlay.querySelector<HTMLTextAreaElement>('.note-wb-list .note-item--wb.is-editing .note-edit-input')!
-    expect(editor.value).toBe('Buy milk')
-    editor.value = 'Buy oat milk'
-    editor.dispatchEvent(new Event('input'))
-    overlay.querySelector<HTMLButtonElement>('.note-wb-list .note-edit-save')!.click()
-
-    await vi.waitFor(() => expect(JSON.parse(store.get(NOTES_KEY)!)[0].text).toBe('Buy oat milk'))
-    expect(overlay.querySelector('.note-wb-list .note-item[data-id="n1"] .note-text')?.textContent).toBe('Buy oat milk')
-    expect(document.querySelector('#noteItemsContainer .note-item[data-id="n1"] .note-text')?.textContent).toBe('Buy oat milk')
-
-    overlay.querySelector<HTMLButtonElement>('.note-wb-list .note-item[data-id="n2"] .note-text')!.click()
-    const second = overlay.querySelector<HTMLTextAreaElement>('.note-wb-list .note-edit-input')!
-    second.value = 'Do not save this'
-    second.dispatchEvent(new Event('input'))
-    second.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    expect(overlay.querySelector('.note-wb-list .note-item[data-id="n2"] .note-text')?.textContent)
-      .toBe('Ship the expanded view')
-    // Cancelling the editor keeps the workbench open.
+    // First Escape clears the focused search query instead of closing.
+    search.focus()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     expect(document.querySelector('.widget-focus-overlay')).toBe(overlay)
-  })
-
-  it('deletes from the workbench with an undo that restores both lists', async () => {
-    mount()
-    const overlay = openWorkbench()
-    const toasts: UndoDetail[] = []
-    const onToast = (e: Event) => { toasts.push((e as CustomEvent<UndoDetail>).detail) }
-    document.addEventListener('lancer:undo-toast', onToast)
-
-    overlay.querySelector<HTMLButtonElement>('.note-wb-list .note-item[data-id="n1"] .note-del')!.click()
-    await vi.waitFor(() => expect(overlay.querySelectorAll('.note-wb-list .note-item')).toHaveLength(1))
-    expect(overlay.querySelector('.note-wb-list .note-item[data-id="n1"]')).toBeNull()
-    expect(document.querySelector('#noteItemsContainer .note-item[data-id="n1"]')).toBeNull()
-    // The toast is raised after the delete finishes persisting.
-    await vi.waitFor(() => expect(toasts).toHaveLength(1))
-
-    await vi.waitFor(() => expect(JSON.parse(store.get(NOTES_KEY)!)).toHaveLength(1))
-    await toasts[0].undo()
-    await vi.waitFor(() => expect(overlay.querySelectorAll('.note-wb-list .note-item')).toHaveLength(2))
-    expect(overlay.querySelector('.note-wb-list .note-item[data-id="n1"] .note-text')?.textContent).toBe('Buy milk')
-    document.removeEventListener('lancer:undo-toast', onToast)
-  })
-
-  it('closes with Escape, resets the search and returns focus to the expand button', async () => {
-    mount()
-    const overlay = openWorkbench()
-    const search = overlay.querySelector<HTMLInputElement>('.note-wb-search-input')!
-    search.value = 'milk'
-    search.dispatchEvent(new Event('input'))
-    expect(overlay.querySelectorAll('.note-wb-list .note-item')).toHaveLength(1)
+    expect(search.value).toBe('')
+    expect(overlay.querySelectorAll('.note-list-row')).toHaveLength(2)
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     expect(document.querySelector('.widget-focus-overlay')).toBeNull()
     await Promise.resolve()
-    expect(document.activeElement).toBe(document.querySelector('#noteExpandBtn'))
+    expect(document.activeElement)
+      .toBe(document.querySelector('#noteItemsContainer .note-item[data-id="n2"] .note-text'))
+  })
 
-    const reopened = openWorkbench()
-    expect(reopened.querySelectorAll('.note-wb-list .note-item')).toHaveLength(2)
+  it('resets search state on close and returns focus to the See all footer', async () => {
+    mount()
+    const overlay = openFromSeeAll()
+    const search = overlay.querySelector<HTMLInputElement>('.note-wb-search-input')!
+    search.value = 'milk'
+    search.dispatchEvent(new Event('input'))
+    expect(overlay.querySelectorAll('.note-list-row')).toHaveLength(1)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(document.querySelector('.widget-focus-overlay')).toBeNull()
+    await Promise.resolve()
+    expect(document.activeElement).toBe(document.querySelector('#noteSeeAll'))
+
+    const reopened = openFromSeeAll()
+    expect(reopened.querySelectorAll('.note-list-row')).toHaveLength(2)
     expect(reopened.querySelector<HTMLInputElement>('.note-wb-search-input')!.value).toBe('')
+  })
+
+  it('soft-deletes from the workbench list with an undo that restores both lists', async () => {
+    mount()
+    const overlay = openFromSeeAll()
+    const toasts: UndoDetail[] = []
+    const onToast = (e: Event) => { toasts.push((e as CustomEvent<UndoDetail>).detail) }
+    document.addEventListener('lancer:undo-toast', onToast)
+
+    overlay.querySelector<HTMLButtonElement>('.note-list-row[data-id="n1"] .note-list-del')!.click()
+    await vi.waitFor(() => expect(overlay.querySelectorAll('.note-list-row')).toHaveLength(1))
+    expect(overlay.querySelector('.note-list-row[data-id="n1"]')).toBeNull()
+    expect(document.querySelectorAll('#noteItemsContainer .note-item')).toHaveLength(1)
+    // The toast is raised after the delete finishes persisting.
+    await vi.waitFor(() => expect(toasts).toHaveLength(1))
+    await vi.waitFor(() => {
+      const stored = JSON.parse(store.get(NOTES_KEY)!) as NoteItem[]
+      expect(stored).toHaveLength(2)
+      expect(stored.find(note => note.id === 'n1')?.deletedAt).toBeTypeOf('number')
+    })
+
+    await toasts[0].undo()
+    await vi.waitFor(() => expect(overlay.querySelectorAll('.note-list-row')).toHaveLength(2))
+    expect(overlay.querySelector('.note-list-row[data-id="n1"] .note-list-title')?.textContent).toBe('Buy milk')
+    expect(document.querySelectorAll('#noteItemsContainer .note-item')).toHaveLength(2)
+    await vi.waitFor(() => {
+      const stored = JSON.parse(store.get(NOTES_KEY)!) as NoteItem[]
+      expect(stored.find(note => note.id === 'n1')?.deletedAt).toBeUndefined()
+    })
+    document.removeEventListener('lancer:undo-toast', onToast)
   })
 })
 
@@ -371,19 +375,23 @@ describe('read later expanded workbench', () => {
   }
 
   async function openWorkbench(): Promise<HTMLElement> {
-    const expand = document.querySelector<HTMLButtonElement>('#rlExpandBtn')!
-    expand.focus()
-    expand.click()
+    const trigger = document.querySelector<HTMLButtonElement>('#rlOpenWorkbench')!
+    trigger.focus()
+    trigger.click()
     const overlay = document.querySelector<HTMLElement>('.widget-focus-overlay')!
     await nextFrame()
     return overlay
   }
 
-  it('opens the workbench with a summary, roomy sections and host labels', async () => {
+  it('opens the workbench from the footer entry with a summary, roomy sections and host labels', async () => {
     await mount()
-    const expand = document.querySelector<HTMLButtonElement>('#rlExpandBtn')!
-    expect(expand.getAttribute('aria-label')).toBe(t('widgetExpand'))
-    expect(expand.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(document.querySelector('.widget-expand-btn')).toBeNull()
+    expect(document.querySelector('#rlExpandBtn')).toBeNull()
+    const trigger = document.querySelector<HTMLButtonElement>('#rlOpenWorkbench')!
+    expect(trigger.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(trigger.getAttribute('title')).toBe(t('readLaterSeeAllHint'))
+    expect(trigger.textContent).toContain(t('readLaterSeeAll'))
+    expect(trigger.querySelector('#rlOpenCount')?.textContent).toBe('(4)')
 
     const overlay = await openWorkbench()
     expect(overlay.querySelector('.widget-focus-title')?.textContent).toBe(t('readLaterTitle'))
@@ -514,7 +522,7 @@ describe('read later expanded workbench', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     expect(document.querySelector('.widget-focus-overlay')).toBeNull()
     await Promise.resolve()
-    expect(document.activeElement).toBe(document.querySelector('#rlExpandBtn'))
+    expect(document.activeElement).toBe(document.querySelector('#rlOpenWorkbench'))
   })
 
   it('opens a workbench link in a new tab and removes it with undo', async () => {
@@ -562,15 +570,29 @@ describe('expanded widget view styles', () => {
   })
 
   it('keeps workbench rows from shrinking inside the scroll column', () => {
-    expect(css).toMatch(/\.note-wb-list > \.note-item \{\s*flex-shrink: 0;/)
+    expect(css).toMatch(/\.note-list-row \{\s*position: relative;\s*flex-shrink: 0;/)
+    expect(css).toMatch(/\.note-group-label \{\s*flex-shrink: 0;/)
     expect(css).toMatch(/\.rl-wb-items > \.rl-wb-item \{\s*flex-shrink: 0;/)
     expect(css).toMatch(/\.rl-wb-section \{\s*min-width: 0;\s*flex-shrink: 0;/)
   })
 
   it('extends touch targets for the new compact controls', () => {
-    expect(css).toMatch(/\.widget-expand-btn::after,/)
+    expect(css).toMatch(/\.note-list-del::after \{\s*content: '';\s*position: absolute;\s*inset: -4px;/)
+    expect(css).toMatch(/\.note-folder-add::after \{\s*content: '';\s*position: absolute;\s*inset: -6px;/)
     expect(css).toContain('.widget-focus-close::after')
     expect(css).toContain('.rl-wb-item-del::after')
-    expect(css).toMatch(/\.note-item--wb \.note-del::after \{\s*inset: -8px;/)
+  })
+
+  it('sizes the notes workbench as a wider dialog with collapsing columns', () => {
+    expect(css).toMatch(/\.widget-focus-dialog--note \{\s*width: min\(1040px, calc\(100vw - 32px\)\);/)
+    expect(css).toContain('grid-template-columns: 188px 272px minmax(0, 1fr);')
+    expect(css).toMatch(/@media \(max-width: 640px\) \{[\s\S]*?\.note-app\.has-selection \.note-list-col \{\s*display: none;/)
+    expect(css).toMatch(/\.note-app:not\(\.has-selection\) \.note-editor-col \{\s*display: none;/)
+  })
+
+  it('anchors the workbench entry to a quiet footer button shared by both widgets', () => {
+    expect(css).toMatch(/\.widget-footer-btn \{[\s\S]*?width: 100%;[\s\S]*?min-height: var\(--control-h-sm\);/)
+    expect(css).toContain('.widget-footer-btn:hover')
+    expect(css).toMatch(/\.widget-read-later \.widget-footer-btn \{\s*margin: 8px 0 0;/)
   })
 })

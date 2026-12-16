@@ -52,7 +52,10 @@ function getVisibleIds(): SidebarWidgetId[] {
 function createWidget(id: SidebarWidgetId): Destroyable {
   switch (id) {
     case 'clock': return new ClockWidget(() => appData.settings)
-    case 'note': return new NoteWidget(notes)
+    case 'note': return new NoteWidget(notes, {
+      confirm: (opts) => confirmModal.open(opts),
+      onToast: () => {},
+    })
     case 'bookmarkPick': return new BookmarkPickWidget()
     case 'dailyWisdom': return new DailyWisdomWidget()
     case 'readLater': return new ReadLaterWidget({

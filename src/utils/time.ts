@@ -34,6 +34,33 @@ export function formatRelativeTime(ts: number, lang: string, now: number = Date.
   return new Intl.DateTimeFormat(lang, { month: 'numeric', day: 'numeric' }).format(new Date(ts))
 }
 
+/**
+ * Apple Notes-style list timestamp: clock time for today, "yesterday" for the
+ * previous day, weekday within a week, then a short date.
+ */
+export function formatNoteDate(ts: number, lang: string, now: number = Date.now()): string {
+  const d = new Date(ts)
+  const n = new Date(now)
+  const dayStart = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const dayDiff = Math.round((dayStart(n) - dayStart(d)) / 86_400_000)
+  if (dayDiff <= 0) {
+    return new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit', hour12: false }).format(d)
+  }
+  if (dayDiff === 1) {
+    return new Intl.RelativeTimeFormat(lang, { numeric: 'auto', style: 'short' }).format(-1, 'day')
+  }
+  if (dayDiff < 7) return new Intl.DateTimeFormat(lang, { weekday: 'short' }).format(d)
+  if (d.getFullYear() === n.getFullYear()) {
+    return new Intl.DateTimeFormat(lang, { month: 'short', day: 'numeric' }).format(d)
+  }
+  return new Intl.DateTimeFormat(lang, { year: 'numeric', month: 'numeric', day: 'numeric' }).format(d)
+}
+
+/** Full local date + time for the note editor meta line. */
+export function formatNoteTimestamp(ts: number, lang: string): string {
+  return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(ts))
+}
+
 export function formatDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }

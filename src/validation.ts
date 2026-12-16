@@ -69,6 +69,7 @@ export const IMPORT_LIMITS = {
   worldClocks: 24,
   countdowns: 100,
   notes: 2000,
+  noteFolders: 100,
   readLaterItems: 2000,
   readLaterGroups: 200,
   quickLinks: 300,

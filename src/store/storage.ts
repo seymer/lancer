@@ -1,10 +1,11 @@
-import type { AppData, AppSettings, CalendarNote, ConfirmPolicy, CountdownItem, NavGroup, NavItem, NoteItem, OpenLinkIn, QuickLink, QuickLinksMode, ReadLaterGroup, ReadLaterItem, ReadLaterData, SidebarWidgetId, TimezoneConfig, Workspace, WorkspaceData } from '../types'
+import type { AppData, AppSettings, CalendarNote, ConfirmPolicy, CountdownItem, NavGroup, NavItem, NoteFolder, NoteItem, OpenLinkIn, QuickLink, QuickLinksMode, ReadLaterGroup, ReadLaterItem, ReadLaterData, SidebarWidgetId, TimezoneConfig, Workspace, WorkspaceData } from '../types'
 import type { LocaleCode } from '../i18n'
 import { detectBrowserLocale } from '../i18n'
 import { ISO_DATE_RE, IMPORT_LIMITS, VALID_CONFIRM_POLICY, VALID_OPEN_LINK, VALID_SEARCH_ENGINES, VALID_WIDGET_IDS, cleanString, normalizeFaviconDomain, normalizeNavItemUrl, safeIconName } from '../validation'
 
 const DATA_KEY = 'lancer_data'
 const NOTES_KEY = 'lancer_notes'
+const NOTE_FOLDERS_KEY = 'lancer_note_folders'
 const QUICK_LINKS_KEY = 'lancer_quick_links'
 const READ_LATER_KEY = 'lancer_read_later'
 const CALENDAR_NOTES_KEY = 'lancer_calendar_notes'
@@ -653,11 +654,61 @@ export function normalizeNotes(value: unknown): NoteItem[] {
     .filter((item): item is NoteItem => isRecord(item)
       && typeof item.id === 'string' && typeof item.text === 'string'
       && typeof item.createdAt === 'number' && Number.isFinite(item.createdAt))
-    .map(item => ({
-      id: item.id.slice(0, IMPORT_LIMITS.id),
-      text: item.text.slice(0, IMPORT_LIMITS.text),
-      createdAt: item.createdAt,
-    }))
+    .map(item => {
+      const note: NoteItem = {
+        id: item.id.slice(0, IMPORT_LIMITS.id),
+        text: item.text.slice(0, IMPORT_LIMITS.text),
+        createdAt: item.createdAt,
+      }
+      if (typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt)) note.updatedAt = item.updatedAt
+      if (typeof item.folderId === 'string' && item.folderId) note.folderId = item.folderId.slice(0, IMPORT_LIMITS.id)
+      if (item.pinned === true) note.pinned = true
+      if (typeof item.deletedAt === 'number' && Number.isFinite(item.deletedAt)) note.deletedAt = item.deletedAt
+      return note
+    })
+}
+
+export function normalizeNoteFolders(value: unknown): NoteFolder[] {
+  if (!Array.isArray(value)) return []
+  const seen = new Set<string>()
+  const folders: NoteFolder[] = []
+  for (const item of value.slice(0, IMPORT_LIMITS.noteFolders)) {
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.name !== 'string') continue
+    const id = item.id.slice(0, IMPORT_LIMITS.id)
+    const name = cleanString(item.name, IMPORT_LIMITS.label)
+    if (!id || !name || seen.has(id)) continue
+    seen.add(id)
+    folders.push({
+      id,
+      name,
+      createdAt: typeof item.createdAt === 'number' && Number.isFinite(item.createdAt) ? item.createdAt : 0,
+    })
+  }
+  return folders
+}
+
+export async function loadNoteFolders(): Promise<NoteFolder[]> {
+  const raw = await chromeGet(NOTE_FOLDERS_KEY)
+  if (!raw) return []
+  try {
+    return attachOrigin(normalizeNoteFolders(JSON.parse(raw)), NOTE_FOLDERS_KEY, raw)
+  } catch {
+    return []
+  }
+}
+
+export async function saveNoteFolders(folders: NoteFolder[]): Promise<void> {
+  await writeJson(NOTE_FOLDERS_KEY, folders)
+}
+
+/** Subscribe to note folder changes made in other pages (newtab <-> side panel). */
+export function subscribeNoteFoldersStorage(callback: () => void): () => void {
+  if (typeof chrome === 'undefined' || !chrome.storage?.onChanged) return () => { }
+  const handler = (changes: Record<string, unknown>, areaName: string) => {
+    if (areaName === 'local' && changes[NOTE_FOLDERS_KEY]) callback()
+  }
+  chrome.storage.onChanged.addListener(handler)
+  return () => chrome.storage.onChanged.removeListener(handler)
 }
 
 function normalizeWorkspaces(value: unknown): Workspace[] {

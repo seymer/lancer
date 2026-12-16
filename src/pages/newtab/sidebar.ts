@@ -46,7 +46,10 @@ export function getHiddenWidgetIds(appData: AppData): SidebarWidgetId[] {
 function createWidget(id: SidebarWidgetId): { mount(parent: HTMLElement): void; destroy?(): void } {
   switch (id) {
     case 'clock': return new ClockWidget(() => deps.getAppData().settings)
-    case 'note': return new NoteWidget(notes)
+    case 'note': return new NoteWidget(notes, {
+      confirm: (opts) => deps.confirmModal.open(opts),
+      onToast: deps.showToast,
+    })
     case 'bookmarkPick': return new BookmarkPickWidget()
     case 'dailyWisdom': return new DailyWisdomWidget({ onManage: () => quotesModal.open(getQuotesForEditing(getLocale())) })
     case 'readLater': return new ReadLaterWidget({

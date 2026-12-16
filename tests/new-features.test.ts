@@ -198,7 +198,7 @@ describe('retained effects after review', () => {
     expect(note).toContain('NOTE_COUNTER_GAP')
     expect(note).toContain('is-near-limit')
     expect(css).toContain('.note-counter')
-    expect(css).toContain('.note-edit-input')
+    expect(css).toContain('.note-ed-body')
   })
 
   it('exposes matching actions in the ⌘K search', () => {
@@ -487,11 +487,11 @@ describe('note row fill', () => {
     expect(ruleBody(css, '.note-items {')).toContain('gap: 4px')
   })
 
-  it('keeps hover and editing states readable on top of the fill', () => {
+  it('keeps hover and focus states readable on top of the fill', () => {
     const hover = ruleBody(css, '.note-item:hover {')
     expect(hover).toContain('border-color: var(--border)')
     // Hover moves the edge, not the fill, so the row does not jump.
     expect(hover).not.toContain('background:')
-    expect(ruleBody(css, '.note-item.is-editing {')).toContain('border-color: var(--border-h)')
+    expect(ruleBody(css, '.note-item:hover .note-del,\n.note-item:focus-within .note-del {')).toContain('opacity: 1')
   })
 })

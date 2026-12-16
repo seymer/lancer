@@ -116,6 +116,20 @@ export interface NoteItem {
   id: string
   text: string
   createdAt: number
+  /** Last edit time; falls back to createdAt when absent. */
+  updatedAt?: number
+  /** Folder id; undefined belongs to the default "Notes" folder. */
+  folderId?: string
+  pinned?: boolean
+  /** Set when the note sits in Recently Deleted. */
+  deletedAt?: number
+}
+
+/** A user-created notebook folder for notes. */
+export interface NoteFolder {
+  id: string
+  name: string
+  createdAt: number
 }
 
 /** A note attached to a single calendar day (local date, YYYY-MM-DD). */

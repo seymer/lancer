@@ -1,4 +1,4 @@
-import type { AppData, AppSettings, NavItem, FaviconSource, NavGroup, Workspace, WorkspaceData, NoteItem, QuickLink, QuickLinksMode, CalendarNote, ReadLaterData, ReadLaterGroup } from '../../types'
+import type { AppData, AppSettings, NavItem, FaviconSource, NavGroup, Workspace, WorkspaceData, NoteFolder, NoteItem, QuickLink, QuickLinksMode, CalendarNote, ReadLaterData, ReadLaterGroup } from '../../types'
 import {
   BACKUP_VERSION_RE,
   IMPORT_LIMITS,
@@ -15,10 +15,11 @@ import {
   getWorkspaces, saveWorkspaces, getCurrentWorkspaceId, setCurrentWorkspaceId,
   loadWorkspaceData, saveWorkspaceData,
   loadNotes, saveNotes,
+  loadNoteFolders, saveNoteFolders,
   getReadLaterData, saveReadLaterData,
   getCalendarNotes, saveCalendarNotes,
   getQuickLinks, saveQuickLinks, getQuickLinksMode, saveQuickLinksMode,
-  normalizeAppSettings, normalizeCalendarNotes, normalizeNotes,
+  normalizeAppSettings, normalizeCalendarNotes, normalizeNoteFolders, normalizeNotes,
   normalizeQuickLinks, normalizeReadLaterData,
 } from '../../store/storage'
 import { t } from '../../i18n'
@@ -94,6 +95,7 @@ interface BackupV2 {
   currentWorkspaceId: string | null
   workspaceData: Record<string, WorkspaceData>
   notes: NoteItem[]
+  noteFolders?: NoteFolder[]
   readLater: ReadLaterData
   calendarNotes: CalendarNote[]
   quickLinks: QuickLink[]
@@ -113,6 +115,10 @@ function sanitizeGroup(g: Partial<NavGroup>, index: number): NavGroup {
 /** Notes are capped in count and length by the shared storage normalizer. */
 function sanitizeNotes(raw: unknown): NoteItem[] {
   return normalizeNotes(raw)
+}
+
+function sanitizeNoteFolders(raw: unknown): NoteFolder[] {
+  return normalizeNoteFolders(raw)
 }
 
 /**
@@ -162,8 +168,8 @@ function sanitizeWorkspaces(raw: unknown): Workspace[] {
 
 export async function exportData(deps: DataIODeps): Promise<void> {
   const appData = deps.getAppData()
-  const [workspaces, currentWorkspaceId, notes, readLater, calendarNotes, quickLinks, quickLinksMode] = await Promise.all([
-    getWorkspaces(), getCurrentWorkspaceId(), loadNotes(), getReadLaterData(),
+  const [workspaces, currentWorkspaceId, notes, noteFolders, readLater, calendarNotes, quickLinks, quickLinksMode] = await Promise.all([
+    getWorkspaces(), getCurrentWorkspaceId(), loadNotes(), loadNoteFolders(), getReadLaterData(),
     getCalendarNotes(), getQuickLinks(), getQuickLinksMode(),
   ])
   const workspaceData: Record<string, WorkspaceData> = {}
@@ -176,6 +182,7 @@ export async function exportData(deps: DataIODeps): Promise<void> {
     currentWorkspaceId,
     workspaceData,
     notes,
+    noteFolders,
     readLater,
     calendarNotes,
     quickLinks,
@@ -218,6 +225,7 @@ export async function importFullBackup(b: BackupV2, mode: 'overwrite' | 'merge',
     : (await getCurrentWorkspaceId())
 
   const importedNotes = sanitizeNotes(b.notes)
+  const importedNoteFolders = sanitizeNoteFolders(b.noteFolders)
   const importedReadLater = sanitizeReadLater(b.readLater)
   const importedCalendarNotes = sanitizeCalendarNotes(b.calendarNotes)
   const importedQuickLinks = sanitizeQuickLinks(b.quickLinks)
@@ -237,6 +245,7 @@ export async function importFullBackup(b: BackupV2, mode: 'overwrite' | 'merge',
     if (currentWorkspaceId) await setCurrentWorkspaceId(currentWorkspaceId)
     for (const ws of workspaces) await saveWorkspaceData(ws.id, workspaceData[ws.id])
     await saveNotes(importedNotes)
+    await saveNoteFolders(importedNoteFolders)
     await saveReadLaterData(importedReadLater)
     await saveCalendarNotes(importedCalendarNotes)
     await saveQuickLinks(importedQuickLinks)
@@ -258,6 +267,7 @@ export async function importFullBackup(b: BackupV2, mode: 'overwrite' | 'merge',
       await saveWorkspaceData(ws.id, { groups: mergeGroups(base.groups, workspaceData[ws.id].groups) })
     }
     await saveNotes(mergeById(await loadNotes(), importedNotes))
+    await saveNoteFolders(mergeById(await loadNoteFolders(), importedNoteFolders))
     const rl = await getReadLaterData()
     await saveReadLaterData({
       ungrouped: mergeById(rl.ungrouped, importedReadLater.ungrouped),

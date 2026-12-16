@@ -79,10 +79,7 @@ export class ReadLaterWidget {
     el.className = 'widget-read-later'
     el.innerHTML = `
       <div class="widget-header">
-        <div class="widget-title-row">
-          <h2 class="widget-title">${t('readLaterTitle')}</h2>
-          <button type="button" class="widget-expand-btn" id="rlExpandBtn" aria-label="${escAttr(t('widgetExpand'))}" title="${escAttr(t('widgetExpand'))}" aria-haspopup="dialog"><i class="ri-expand-diagonal-line" aria-hidden="true"></i></button>
-        </div>
+        <h2 class="widget-title">${t('readLaterTitle')}</h2>
         <div class="widget-header-actions">
           <button type="button" class="widget-action" id="rlShareAll" title="${t('readLaterShareAll')}" aria-label="${t('readLaterShareAll')}"><i class="ri-share-forward-line" aria-hidden="true"></i></button>
           <button type="button" class="widget-action" id="rlImport" title="${t('readLaterImport')}" aria-label="${t('readLaterImport')}"><i class="ri-clipboard-line" aria-hidden="true"></i></button>
@@ -97,8 +94,13 @@ export class ReadLaterWidget {
         <button type="button" class="widget-action" id="rlDedupe" title="${t('readLaterDedupeHint')}">${t('readLaterDedupeShort')}</button>
       </div>
       <div class="read-later-list" id="rlList"></div>
+      <button type="button" class="widget-footer-btn" id="rlOpenWorkbench" title="${escAttr(t('readLaterSeeAllHint'))}" aria-haspopup="dialog">
+        <span class="widget-footer-label">${escHtml(t('readLaterSeeAll'))}</span>
+        <span class="widget-footer-count" id="rlOpenCount"></span>
+        <i class="ri-arrow-right-s-line" aria-hidden="true"></i>
+      </button>
     `
-    el.querySelector('#rlExpandBtn')!.addEventListener('click', () => this.openFocusView())
+    el.querySelector('#rlOpenWorkbench')!.addEventListener('click', () => this.openFocusView())
     el.querySelector('#rlAddAll')!.addEventListener('click', () => this.openAddAllOverlay())
     el.querySelector('#rlRestoreAll')!.addEventListener('click', () => this.restoreAll())
     el.querySelector('#rlSelectSome')!.addEventListener('click', () => this.openSelectTabs())
@@ -335,6 +337,8 @@ export class ReadLaterWidget {
     list.innerHTML = ''
 
     const total = this.data.ungrouped.length + this.data.groups.reduce((s, g) => s + g.items.length, 0)
+    const count = this.el.querySelector<HTMLElement>('#rlOpenCount')
+    if (count) count.textContent = `(${total})`
     if (total === 0) {
       list.innerHTML = `
         <div class="read-later-empty">

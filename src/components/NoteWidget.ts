@@ -1,72 +1,234 @@
-import type { NoteItem } from '../types'
-import { loadNotes, saveNotes, genId, subscribeNotesStorage } from '../store/storage'
+import type { NoteFolder, NoteItem } from '../types'
+import {
+  genId,
+  loadNoteFolders,
+  loadNotes,
+  saveNoteFolders,
+  saveNotes,
+  subscribeNoteFoldersStorage,
+  subscribeNotesStorage,
+} from '../store/storage'
 import { t, getLocale } from '../i18n'
 import { escHtml, escAttr } from '../utils/escHtml'
 import { showUndoToast } from '../utils/toast'
 import { restoreNoteItem } from '../utils/notes'
-import { formatRelativeTime } from '../utils/time'
-import { IMPORT_LIMITS } from '../validation'
+import { formatNoteDate, formatNoteTimestamp } from '../utils/time'
+import {
+  applyMarkdownFormat,
+  joinNoteText,
+  renderMarkdown,
+  splitNoteText,
+  stripMarkdown,
+  type MarkdownFormat,
+} from '../utils/markdown'
+import { IMPORT_LIMITS, cleanString } from '../validation'
+import type { ConfirmOptions } from './ConfirmModal'
 import { WidgetFocusShell } from './WidgetFocusShell'
-import Sortable from 'sortablejs'
 
-type NoteFocusRole = 'note-text' | 'note-del' | 'note-edit' | 'note-save' | 'note-cancel'
-interface FocusHint { id?: string; index?: number; role?: NoteFocusRole }
-interface EditingNote { id: string; draft: string }
+export interface NoteWidgetOptions {
+  confirm?: (opts: ConfirmOptions) => Promise<boolean>
+  onToast?: (msg: string) => void
+}
+
+interface FolderEntry {
+  id: string
+  name: string
+  icon: string
+  count: number
+  smart: boolean
+}
+
+type EditorMode = 'edit' | 'preview'
 
 /** Notes share the backup text limit so an edit can never create unexportable data. */
 const NOTE_TEXT_LIMIT = IMPORT_LIMITS.text
 /** Only surface the character count when the remaining room is worth seeing. */
 const NOTE_COUNTER_GAP = 200
-const SIDEBAR_COMPOSER_MIN = 32
-const SIDEBAR_COMPOSER_MAX = 120
-const WORKBENCH_COMPOSER_MIN = 140
-const WORKBENCH_COMPOSER_MAX = 300
+const COMPOSER_MIN = 32
+const COMPOSER_MAX = 120
+const NOTE_SAVE_DELAY = 500
+/** Below this width the folder sidebar collapses and list/editor become panes. */
+const NARROW_WIDTH = 640
+
+const FOLDER_ALL = 'all'
+const FOLDER_DEFAULT = 'default'
+const FOLDER_TRASH = 'trash'
+const SMART_FOLDERS = new Set([FOLDER_ALL, FOLDER_DEFAULT, FOLDER_TRASH])
+
+const MD_BUTTONS: { format: MarkdownFormat; icon: string; key: string }[] = [
+  { format: 'heading', icon: 'ri-heading', key: 'noteMdHeading' },
+  { format: 'bold', icon: 'ri-bold', key: 'noteMdBold' },
+  { format: 'italic', icon: 'ri-italic', key: 'noteMdItalic' },
+  { format: 'bulletList', icon: 'ri-list-unordered', key: 'noteMdBullet' },
+  { format: 'numberedList', icon: 'ri-list-ordered', key: 'noteMdNumbered' },
+  { format: 'checklist', icon: 'ri-list-check', key: 'noteMdChecklist' },
+  { format: 'quote', icon: 'ri-double-quotes-l', key: 'noteMdQuote' },
+  { format: 'code', icon: 'ri-code-s-slash-line', key: 'noteMdCode' },
+  { format: 'link', icon: 'ri-link', key: 'noteMdLink' },
+]
 
 export class NoteWidget {
   private el: HTMLElement
   private notes: NoteItem[]
-  private sortable: Sortable | null = null
-  private wbSortable: Sortable | null = null
+  private folders: NoteFolder[] = []
+  private options: NoteWidgetOptions
   private shell = new WidgetFocusShell()
-  private wbQuery = ''
   private unsubscribeStorage: () => void = () => {}
-  /** Ignore own writes and edits in progress while applying remote changes. */
+  private unsubscribeFolders: () => void = () => {}
+  /** Ignore own writes while applying remote changes. */
   private writing = 0
+  private writingFolders = 0
+  /** Bumped on every local write so a stale in-flight read cannot win. */
+  private localRev = 0
+  private foldersRev = 0
+  /** Unsaved editor changes waiting for the auto-save timer. */
   private dirty = false
   private reloadPending = false
-  private editing: EditingNote | null = null
+  private reloadFoldersPending = false
+  private composerDraft = false
+  private draftTimer: number | null = null
+  private activeFolderId: string = FOLDER_ALL
+  private selectedNoteId: string | null = null
+  private wbQuery = ''
+  private wbMode: EditorMode = 'edit'
+  private creatingFolder = false
+  private renamingFolderId: string | null = null
+  private newNoteId: string | null = null
+  private dragNoteId: string | null = null
+  /** Last rendered sidebar markup, so unchanged re-renders keep DOM + focus. */
+  private lastWidgetMarkup = ''
 
-  constructor(notes: NoteItem[]) {
+  constructor(notes: NoteItem[], options: NoteWidgetOptions = {}) {
     this.notes = notes
+    this.options = options
     this.el = this.build()
-    this.renderItems()
+    this.renderWidget()
     this.unsubscribeStorage = subscribeNotesStorage(() => { void this.reload() })
+    this.unsubscribeFolders = subscribeNoteFoldersStorage(() => { void this.reloadFolders() })
+    void this.reloadFolders()
   }
 
+  // ── Sync with storage ────────────────────────────────────────────
+
   private async reload(): Promise<void> {
-    if (this.writing > 0 || this.dirty || this.editing) {
+    if (this.writing > 0 || this.dirty || this.composerDraft) {
       // Remote changes arriving during a save or while drafting must be retried.
       this.reloadPending = true
       return
     }
     this.reloadPending = false
+    const rev = this.localRev
     const notes = await loadNotes()
+    if (rev !== this.localRev || this.writing > 0 || this.dirty || this.composerDraft) {
+      // A local edit landed while this read was in flight; never let the
+      // older snapshot overwrite it. Retry once the writer is idle.
+      if (this.writing === 0 && !this.dirty && !this.composerDraft) void this.reload()
+      else this.reloadPending = true
+      return
+    }
     if (JSON.stringify(notes) === JSON.stringify(this.notes)) return
     this.notes = notes
-    this.renderItems()
+    if (this.selectedNoteId && !this.notes.some(note => note.id === this.selectedNoteId)) {
+      this.selectedNoteId = null
+    }
+    if (this.newNoteId && !this.notes.some(note => note.id === this.newNoteId)) this.newNoteId = null
+    this.renderWidget()
+    if (this.shell.isOpen) this.renderWorkbench()
   }
+
+  private async reloadFolders(): Promise<void> {
+    if (this.writingFolders > 0) {
+      this.reloadFoldersPending = true
+      return
+    }
+    this.reloadFoldersPending = false
+    const rev = this.foldersRev
+    const folders = await loadNoteFolders()
+    if (rev !== this.foldersRev || this.writingFolders > 0) {
+      if (this.writingFolders === 0) void this.reloadFolders()
+      else this.reloadFoldersPending = true
+      return
+    }
+    if (JSON.stringify(folders) === JSON.stringify(this.folders)) return
+    this.folders = folders
+    if (!this.isFolderVisible(this.activeFolderId)) this.activeFolderId = FOLDER_ALL
+    if (this.shell.isOpen) this.renderWorkbench()
+  }
+
+  private async persist(): Promise<void> {
+    this.localRev++
+    this.writing++
+    const before = JSON.stringify(this.notes)
+    try {
+      await saveNotes(this.notes)
+    } finally {
+      this.writing--
+      if (this.reloadPending && !this.dirty && !this.composerDraft) void this.reload()
+    }
+    // writeJson merges in place with notes written elsewhere; surface those
+    // additions right away instead of waiting for the next interaction.
+    if (JSON.stringify(this.notes) !== before) {
+      this.renderWidget()
+      if (this.shell.isOpen) this.renderWorkbench()
+    }
+  }
+
+  private async persistFolders(): Promise<void> {
+    this.foldersRev++
+    this.writingFolders++
+    try {
+      await saveNoteFolders(this.folders)
+    } finally {
+      this.writingFolders--
+      if (this.reloadFoldersPending) {
+        this.reloadFoldersPending = false
+        void this.reloadFolders()
+      }
+    }
+  }
+
+  private markDirty(): void {
+    this.dirty = true
+    this.setSaveStatus('saving')
+    if (this.draftTimer !== null) window.clearTimeout(this.draftTimer)
+    this.draftTimer = window.setTimeout(() => {
+      this.draftTimer = null
+      this.flushSave()
+    }, NOTE_SAVE_DELAY)
+  }
+
+  private flushSave(): void {
+    if (this.draftTimer !== null) {
+      window.clearTimeout(this.draftTimer)
+      this.draftTimer = null
+    }
+    if (!this.dirty) return
+    this.dirty = false
+    this.setSaveStatus('saving')
+    void this.persist().then(() => {
+      if (!this.dirty) this.setSaveStatus('saved')
+    })
+  }
+
+  private replaceNotes(next: NoteItem[]): void {
+    this.notes.splice(0, this.notes.length, ...next)
+  }
+
+  // ── Sidebar widget ───────────────────────────────────────────────
 
   private build(): HTMLElement {
     const el = document.createElement('div')
     el.className = 'widget-note'
     el.innerHTML = `
       <div class="widget-header">
-        <div class="widget-title-row">
-          <h2 class="widget-title">${escHtml(t('noteTitle'))}</h2>
-          <button type="button" class="widget-expand-btn" id="noteExpandBtn" aria-label="${escAttr(t('widgetExpand'))}" title="${escAttr(t('widgetExpand'))}" aria-haspopup="dialog"><i class="ri-expand-diagonal-line" aria-hidden="true"></i></button>
-        </div>
+        <h2 class="widget-title">${escHtml(t('noteTitle'))}</h2>
       </div>
       <div class="note-items" id="noteItemsContainer"></div>
+      <button type="button" class="widget-footer-btn" id="noteSeeAll" title="${escAttr(t('noteSeeAllHint'))}" aria-haspopup="dialog">
+        <span class="widget-footer-label">${escHtml(t('noteSeeAll'))}</span>
+        <span class="note-see-all-count" id="noteSeeAllCount"></span>
+        <i class="ri-arrow-right-s-line" aria-hidden="true"></i>
+      </button>
       <div class="note-compose">
         <div class="note-input-wrap">
           <textarea
@@ -74,8 +236,8 @@ export class NoteWidget {
             id="noteInputField"
             rows="1"
             maxlength="${NOTE_TEXT_LIMIT}"
-            data-min="${SIDEBAR_COMPOSER_MIN}"
-            data-max="${SIDEBAR_COMPOSER_MAX}"
+            data-min="${COMPOSER_MIN}"
+            data-max="${COMPOSER_MAX}"
             placeholder="${escAttr(t('notePlaceholder'))}"
             aria-label="${escAttr(t('noteInputLabel'))}"
           ></textarea>
@@ -84,28 +246,40 @@ export class NoteWidget {
         <div class="note-counter" id="noteCounter" hidden>0/${NOTE_TEXT_LIMIT}</div>
       </div>
     `
+
+    const container = el.querySelector<HTMLElement>('#noteItemsContainer')!
+    container.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement
+      const del = target.closest<HTMLElement>('.note-del')
+      if (del) {
+        e.stopPropagation()
+        const id = del.closest<HTMLElement>('.note-item')?.dataset.id
+        if (id) void this.deleteNote(id)
+        return
+      }
+      const row = target.closest<HTMLElement>('.note-item')
+      if (row?.dataset.id) this.openWorkbench(row.dataset.id)
+    })
+    el.querySelector('#noteSeeAll')!.addEventListener('click', () => this.openWorkbench(null))
     this.bindComposer(el)
-    el.querySelector('#noteExpandBtn')!.addEventListener('click', () => this.openWorkbench())
     return el
   }
 
-  /** Wire a composer (sidebar or workbench): counter, Enter-to-add and auto height. */
   private bindComposer(root: HTMLElement): void {
     const input = root.querySelector<HTMLTextAreaElement>('.note-input')!
     const counter = root.querySelector<HTMLElement>('.note-counter')!
-    const submit = root.querySelector<HTMLButtonElement>('.note-submit, .note-wb-add')!
+    const submit = root.querySelector<HTMLButtonElement>('.note-submit')!
     const syncCounter = () => {
       const used = input.value.length
       counter.textContent = `${used}/${NOTE_TEXT_LIMIT}`
       counter.hidden = used < NOTE_TEXT_LIMIT - NOTE_COUNTER_GAP
       counter.classList.toggle('is-near-limit', used >= NOTE_TEXT_LIMIT - NOTE_COUNTER_GAP)
-      this.dirty = input.value.trim().length > 0
+      this.composerDraft = input.value.trim().length > 0
     }
     submit.addEventListener('click', () => void this.add())
     input.addEventListener('input', () => {
       syncCounter()
-      const [min, max] = this.composerBounds(input)
-      this.resize(input, min, max)
+      this.resize(input, COMPOSER_MIN, COMPOSER_MAX)
     })
     input.addEventListener('keydown', e => {
       // Shift+Enter inserts a line break; Enter saves, matching the old shortcut.
@@ -114,319 +288,9 @@ export class NoteWidget {
       void this.add()
     })
     input.addEventListener('blur', () => {
-      this.dirty = false
+      this.composerDraft = false
       if (this.reloadPending) void this.reload()
     })
-  }
-
-  private composerBounds(input: HTMLTextAreaElement): [number, number] {
-    const min = Number(input.dataset.min) || SIDEBAR_COMPOSER_MIN
-    const max = Number(input.dataset.max) || SIDEBAR_COMPOSER_MAX
-    return [min, max]
-  }
-
-  private resetComposer(input: HTMLTextAreaElement): void {
-    input.value = ''
-    const [min, max] = this.composerBounds(input)
-    this.resize(input, min, max)
-    const counter = input.closest('.note-compose, .note-wb-compose')?.querySelector<HTMLElement>('.note-counter')
-    if (counter) {
-      counter.textContent = `0/${NOTE_TEXT_LIMIT}`
-      counter.hidden = true
-      counter.classList.remove('is-near-limit')
-    }
-  }
-
-  /** The root that currently owns interaction: the workbench when open, else the sidebar. */
-  private activeRoot(): HTMLElement {
-    return this.shell.isOpen && this.shell.body ? this.shell.body : this.el
-  }
-
-  /** Mutate in place so storage.ts keeps the merge origin attached to the array. */
-  private replaceNotes(next: NoteItem[]): void {
-    this.notes.splice(0, this.notes.length, ...next)
-  }
-
-  private renderItems(hint?: FocusHint | null): void {
-    const root = this.activeRoot()
-    const active = document.activeElement as HTMLElement | null
-    const activeItem = active?.closest<HTMLElement>('.note-item')
-    const focus: FocusHint | null = hint !== undefined
-      ? hint
-      : activeItem && root.contains(activeItem)
-        ? {
-            id: activeItem.dataset.id,
-            index: Number(activeItem.dataset.idx),
-            role: active?.classList.contains('note-del') ? 'note-del'
-              : active?.classList.contains('note-text') ? 'note-text'
-                : active?.classList.contains('note-edit-input') ? 'note-edit'
-                  : active?.classList.contains('note-edit-save') ? 'note-save'
-                    : active?.classList.contains('note-edit-cancel') ? 'note-cancel'
-                      : undefined,
-          }
-        : null
-
-    if (this.editing && !this.notes.some(note => note.id === this.editing!.id)) {
-      this.editing = null
-    }
-
-    this.renderSidebarList()
-    if (this.shell.isOpen) this.renderWorkbenchList()
-
-    if (!focus?.id) return
-    this.applyFocus(root, focus)
-  }
-
-  private applyFocus(root: HTMLElement, focus: FocusHint): void {
-    const container = root === this.el
-      ? this.el.querySelector<HTMLElement>('#noteItemsContainer')!
-      : root.querySelector<HTMLElement>('.note-wb-list')!
-    const items = Array.from(container.querySelectorAll<HTMLElement>('.note-item'))
-    let targetItem = items.find(el => el.dataset.id === focus.id)
-    if (!targetItem) {
-      // The focused note disappeared; keep keyboard focus near its old position.
-      const oldIndex = focus.index ?? this.notes.findIndex(n => n.id === focus.id)
-      targetItem = items[Math.min(Math.max(oldIndex, 0), items.length - 1)]
-    }
-    const target = focus.role
-      ? targetItem?.querySelector<HTMLElement>(this.roleSelector(focus.role))
-      : targetItem?.querySelector<HTMLElement>('.note-text, .note-del')
-    if (!target) {
-      this.composerInput(root)?.focus()
-      return
-    }
-    target.focus()
-    if (target instanceof HTMLTextAreaElement && focus.role === 'note-edit') {
-      target.setSelectionRange(target.value.length, target.value.length)
-    }
-  }
-
-  private composerInput(root: HTMLElement): HTMLTextAreaElement | null {
-    return root.querySelector<HTMLTextAreaElement>('.note-input')
-  }
-
-  private renderSidebarList(): void {
-    const container = this.el.querySelector<HTMLElement>('#noteItemsContainer')!
-    if (this.sortable) {
-      this.sortable.destroy()
-      this.sortable = null
-    }
-    container.innerHTML = ''
-    if (this.notes.length === 0) {
-      const empty = document.createElement('div')
-      empty.className = 'note-empty'
-      empty.innerHTML = `<i class="ri-sticky-note-line" aria-hidden="true"></i><span>${escHtml(t('noteEmpty'))}</span>`
-      container.appendChild(empty)
-    }
-    this.notes.forEach((note, i) => {
-      if (this.editing?.id === note.id) {
-        const item = this.buildEditor(note, false)
-        container.appendChild(item)
-        const editor = item.querySelector<HTMLTextAreaElement>('.note-edit-input')
-        if (editor) this.resize(editor, 64, 180)
-      } else {
-        container.appendChild(this.buildRow(note, i))
-      }
-    })
-    this.sortable = Sortable.create(container, {
-      draggable: '.note-item:not(.is-editing)',
-      group: { name: 'note-items', pull: false, put: false },
-      forceFallback: true,
-      fallbackTolerance: 6,
-      filter: '.note-del',
-      preventOnFilter: false,
-      animation: 150,
-      ghostClass: 'sortable-ghost',
-      chosenClass: 'sortable-chosen',
-      dragClass: 'sortable-drag',
-      onMove(evt) {
-        return evt.to === container
-      },
-      onStart: () => { document.documentElement.classList.add('is-dragging') },
-      onEnd: (evt: Sortable.SortableEvent) => {
-        document.documentElement.classList.remove('is-dragging')
-        if (evt.to !== container) {
-          this.renderItems()
-          return
-        }
-        const items = container.querySelectorAll<HTMLElement>('.note-item')
-        this.replaceNotes(Array.from(items).map(el => this.notes[Number(el.dataset.idx)]).filter(Boolean))
-        void this.persist().then(() => this.renderItems({ id: (evt.item as HTMLElement).dataset.id, role: 'note-text' }))
-      },
-    })
-  }
-
-  private renderWorkbenchList(): void {
-    const body = this.shell.body
-    if (!body) return
-    const totalChars = this.notes.reduce((sum, note) => sum + Array.from(note.text).length, 0)
-    this.shell.setSummary(t('noteWorkbenchSummary', {
-      count: String(this.notes.length),
-      chars: String(totalChars),
-    }))
-
-    const listEl = body.querySelector<HTMLElement>('.note-wb-list')!
-    const countEl = body.querySelector<HTMLElement>('.note-wb-count')!
-    const query = this.wbQuery.trim().toLowerCase()
-    const visible = this.notes
-      .map((note, index) => ({ note, index }))
-      .filter(({ note }) => !query || note.text.toLowerCase().includes(query))
-    countEl.hidden = !query
-    countEl.textContent = query ? `${visible.length}/${this.notes.length}` : ''
-
-    if (this.wbSortable) {
-      this.wbSortable.destroy()
-      this.wbSortable = null
-    }
-    listEl.innerHTML = ''
-    listEl.classList.toggle('is-filtered', Boolean(query))
-
-    if (this.notes.length === 0) {
-      const empty = document.createElement('div')
-      empty.className = 'note-wb-empty'
-      empty.innerHTML = `<i class="ri-sticky-note-line" aria-hidden="true"></i><span>${escHtml(t('noteWorkbenchEmpty'))}</span>`
-      listEl.appendChild(empty)
-      return
-    }
-    if (visible.length === 0) {
-      const empty = document.createElement('div')
-      empty.className = 'note-wb-empty'
-      empty.innerHTML = `<i class="ri-search-line" aria-hidden="true"></i><span>${escHtml(t('noteSearchEmpty'))}</span>`
-      listEl.appendChild(empty)
-      return
-    }
-    for (const { note, index } of visible) {
-      if (this.editing?.id === note.id) {
-        const item = this.buildEditor(note, true)
-        listEl.appendChild(item)
-        const editor = item.querySelector<HTMLTextAreaElement>('.note-edit-input')
-        if (editor) this.resize(editor, 120, 320)
-      } else {
-        listEl.appendChild(this.buildWorkbenchRow(note, index))
-      }
-    }
-    this.wbSortable = Sortable.create(listEl, {
-      draggable: '.note-item:not(.is-editing)',
-      group: { name: 'note-items-wb', pull: false, put: false },
-      disabled: Boolean(query),
-      forceFallback: true,
-      fallbackTolerance: 6,
-      filter: '.note-del',
-      preventOnFilter: false,
-      animation: 150,
-      ghostClass: 'sortable-ghost',
-      chosenClass: 'sortable-chosen',
-      dragClass: 'sortable-drag',
-      onMove(evt) {
-        return evt.to === listEl
-      },
-      onStart: () => { document.documentElement.classList.add('is-dragging') },
-      onEnd: (evt: Sortable.SortableEvent) => {
-        document.documentElement.classList.remove('is-dragging')
-        if (evt.to !== listEl) {
-          this.renderItems()
-          return
-        }
-        const items = listEl.querySelectorAll<HTMLElement>('.note-item')
-        this.replaceNotes(Array.from(items).map(el => this.notes[Number(el.dataset.idx)]).filter(Boolean))
-        void this.persist().then(() => this.renderItems({ id: (evt.item as HTMLElement).dataset.id, role: 'note-text' }))
-      },
-    })
-  }
-
-  private roleSelector(role: NoteFocusRole): string {
-    switch (role) {
-      case 'note-text': return '.note-text'
-      case 'note-del': return '.note-del'
-      case 'note-save': return '.note-edit-save'
-      case 'note-cancel': return '.note-edit-cancel'
-      default: return '.note-edit-input'
-    }
-  }
-
-  private buildRow(note: NoteItem, index: number): HTMLElement {
-    const item = document.createElement('div')
-    item.className = 'note-item'
-    item.dataset.id = note.id
-    item.dataset.idx = String(index)
-    const label = compactNoteText(note.text)
-    item.innerHTML = `
-      <button type="button" class="note-text" data-idx="${index}" title="${escAttr(t('editNote'))}" aria-label="${escAttr(`${t('editNote')}: ${label}`)}">${escHtml(note.text)}</button>
-      <button type="button" class="note-del" data-idx="${index}" aria-label="${escAttr(`${t('delete')}: ${label}`)}"><i class="ri-close-line" aria-hidden="true"></i></button>
-    `
-    item.querySelector<HTMLButtonElement>('.note-text')!.addEventListener('click', () => this.openEditor(note.id))
-    item.querySelector<HTMLButtonElement>('.note-del')!.addEventListener('click', () => void this.delete(index))
-    return item
-  }
-
-  private buildWorkbenchRow(note: NoteItem, index: number): HTMLElement {
-    const item = document.createElement('div')
-    item.className = 'note-item note-item--wb'
-    item.dataset.id = note.id
-    item.dataset.idx = String(index)
-    const label = compactNoteText(note.text)
-    const chars = Array.from(note.text).length
-    const relative = formatRelativeTime(note.createdAt, getLocale())
-    const absolute = new Date(note.createdAt).toLocaleString()
-    item.innerHTML = `
-      <div class="note-wb-main-col">
-        <button type="button" class="note-text" data-idx="${index}" title="${escAttr(t('editNote'))}" aria-label="${escAttr(`${t('editNote')}: ${label}`)}">${escHtml(note.text)}</button>
-        <div class="note-wb-meta">
-          <span class="note-wb-time" title="${escAttr(absolute)}">${escHtml(relative)}</span>
-          <span class="note-wb-meta-dot">${escHtml(t('noteChars', { count: String(chars) }))}</span>
-        </div>
-      </div>
-      <button type="button" class="note-del" data-idx="${index}" aria-label="${escAttr(`${t('delete')}: ${label}`)}"><i class="ri-close-line" aria-hidden="true"></i></button>
-    `
-    item.querySelector<HTMLButtonElement>('.note-text')!.addEventListener('click', () => this.openEditor(note.id))
-    item.querySelector<HTMLButtonElement>('.note-del')!.addEventListener('click', () => void this.delete(index))
-    return item
-  }
-
-  private buildEditor(note: NoteItem, workbench: boolean): HTMLElement {
-    const item = document.createElement('div')
-    item.className = `note-item${workbench ? ' note-item--wb' : ''} is-editing`
-    item.dataset.id = note.id
-    item.dataset.idx = String(this.notes.findIndex(entry => entry.id === note.id))
-    item.innerHTML = `
-      <div class="note-editor">
-        <textarea class="note-edit-input" rows="3" maxlength="${NOTE_TEXT_LIMIT}" aria-label="${escAttr(t('editNote'))}">${escHtml(this.editing?.draft ?? note.text)}</textarea>
-        <div class="note-edit-actions">
-          <button type="button" class="note-edit-btn note-edit-cancel">${escHtml(t('cancel'))}</button>
-          <button type="button" class="note-edit-btn note-edit-save">${escHtml(t('save'))}</button>
-        </div>
-      </div>
-    `
-    const editor = item.querySelector<HTMLElement>('.note-editor')!
-    const input = item.querySelector<HTMLTextAreaElement>('.note-edit-input')!
-    input.addEventListener('input', () => {
-      if (this.editing?.id !== note.id) return
-      this.editing.draft = input.value
-      this.resize(input, workbench ? 120 : 64, workbench ? 320 : 180)
-    })
-    input.addEventListener('keydown', e => {
-      if (e.isComposing) return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        this.cancelEdit()
-      } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        void this.saveEdit()
-      }
-    })
-    // Clicking elsewhere or tabbing out saves, so a draft is never silently
-    // stranded. Deferring one tick lets a click on Save/Cancel (or another
-    // note) run first instead of racing a rerender.
-    editor.addEventListener('focusout', () => {
-      window.setTimeout(() => {
-        if (this.editing?.id !== note.id) return
-        if (editor.contains(document.activeElement)) return
-        void this.saveEdit(false)
-      }, 0)
-    })
-    item.querySelector('.note-edit-save')!.addEventListener('click', () => void this.saveEdit())
-    item.querySelector('.note-edit-cancel')!.addEventListener('click', () => this.cancelEdit())
-    return item
   }
 
   private resize(input: HTMLTextAreaElement, min: number, max: number): void {
@@ -434,187 +298,1081 @@ export class NoteWidget {
     input.style.height = `${Math.min(Math.max(input.scrollHeight, min), max)}px`
   }
 
-  private openEditor(id: string): void {
-    const note = this.notes.find(n => n.id === id)
-    if (!note) return
-    // A click on another note arrives after its editor's focusout. Programmatic
-    // switches still commit the open draft instead of dropping it.
-    if (this.editing && this.editing.id !== id && this.commitDraft(this.editing)) {
-      void this.persist()
+  private resetComposer(): void {
+    const input = this.el.querySelector<HTMLTextAreaElement>('#noteInputField')
+    if (!input) return
+    input.value = ''
+    this.resize(input, COMPOSER_MIN, COMPOSER_MAX)
+    const counter = this.el.querySelector<HTMLElement>('#noteCounter')
+    if (counter) {
+      counter.textContent = `0/${NOTE_TEXT_LIMIT}`
+      counter.hidden = true
+      counter.classList.remove('is-near-limit')
     }
-    this.editing = { id, draft: note.text }
-    this.renderItems({ id, role: 'note-edit' })
   }
 
-  private commitDraft(editing: EditingNote): boolean {
-    const note = this.notes.find(item => item.id === editing.id)
-    if (!note) return false
-    const text = editing.draft.trim().slice(0, NOTE_TEXT_LIMIT)
-    if (!text || text === note.text) return false
-    note.text = text
-    return true
+  private activeNotesSorted(): NoteItem[] {
+    return this.notes.filter(note => !note.deletedAt).sort(compareNotes)
   }
 
-  private async saveEdit(restoreFocus = true): Promise<void> {
-    const editing = this.editing
-    if (!editing) return
-    const note = this.notes.find(n => n.id === editing.id)
-    const changed = this.commitDraft(editing)
-    this.editing = null
-    if (!note) {
-      this.renderItems()
-      return
+  private renderWidget(): void {
+    const container = this.el.querySelector<HTMLElement>('#noteItemsContainer')
+    if (!container) return
+    const active = this.activeNotesSorted()
+    const html = active.length === 0
+      ? `<div class="note-empty"><i class="ri-sticky-note-line" aria-hidden="true"></i><span>${escHtml(t('noteEmpty'))}</span></div>`
+      : active.map(note => this.widgetRowMarkup(note)).join('')
+    if (html !== this.lastWidgetMarkup) {
+      // Rebuilding rows would drop keyboard focus; remember which row control
+      // was focused and restore it after the swap.
+      const activeEl = document.activeElement as HTMLElement | null
+      const focusId = activeEl && container.contains(activeEl)
+        ? activeEl.closest<HTMLElement>('.note-item')?.dataset.id ?? null
+        : null
+      const focusDel = Boolean(focusId && activeEl?.classList.contains('note-del'))
+      container.innerHTML = html
+      this.lastWidgetMarkup = html
+      if (focusId) {
+        const row = container.querySelector<HTMLElement>(`.note-item[data-id="${CSS.escape(focusId)}"]`)
+        row?.querySelector<HTMLElement>(focusDel ? '.note-del' : '.note-text')?.focus()
+      }
     }
-    this.renderItems(restoreFocus ? { id: note.id, role: 'note-text' } : null)
-    if (changed) await this.persist()
-    else if (this.reloadPending && !this.dirty) void this.reload()
+    const count = this.el.querySelector<HTMLElement>('#noteSeeAllCount')
+    if (count) count.textContent = `(${active.length})`
   }
 
-  private cancelEdit(): void {
-    if (!this.editing) return
-    const id = this.editing.id
-    this.editing = null
-    this.renderItems({ id, role: 'note-text' })
-    if (this.reloadPending && !this.dirty) void this.reload()
+  private widgetRowMarkup(note: NoteItem): string {
+    const title = noteTitle(note) || t('noteUntitled')
+    const snippet = noteSnippet(note)
+    const time = formatNoteDate(noteUpdatedAt(note), getLocale())
+    const label = compactNoteText(title)
+    return `
+      <div class="note-item" data-id="${escAttr(note.id)}">
+        <button type="button" class="note-text" title="${escAttr(t('noteOpen'))}" aria-label="${escAttr(`${t('noteOpen')}: ${label}`)}">
+          <span class="note-row-title">${note.pinned ? '<i class="ri-pushpin-fill note-row-pin" aria-hidden="true"></i>' : ''}${escHtml(title)}</span>
+          ${snippet ? `<span class="note-row-snippet">${escHtml(snippet)}</span>` : ''}
+        </button>
+        <span class="note-row-side">
+          <span class="note-row-time">${escHtml(time)}</span>
+          <button type="button" class="note-del" aria-label="${escAttr(`${t('delete')}: ${label}`)}"><i class="ri-close-line" aria-hidden="true"></i></button>
+        </span>
+      </div>
+    `
   }
 
   private async add(): Promise<void> {
-    const root = this.activeRoot()
-    const input = this.composerInput(root)
+    const input = this.el.querySelector<HTMLTextAreaElement>('#noteInputField')
     if (!input) return
     const text = input.value.trim().slice(0, NOTE_TEXT_LIMIT)
     if (!text) return
-    this.notes.unshift({ id: genId(), text, createdAt: Date.now() })
-    this.dirty = false
-    this.resetComposer(input)
-    if (this.shell.isOpen) {
-      // Keep the sidebar composer mirroring the workbench draft in step.
-      const sideInput = this.composerInput(this.el)
-      if (sideInput) this.resetComposer(sideInput)
+    const now = Date.now()
+    this.notes.unshift({ id: genId(), text, createdAt: now, updatedAt: now })
+    this.composerDraft = false
+    this.resetComposer()
+    await this.persist()
+    this.renderWidget()
+    if (this.shell.isOpen) this.renderWorkbench()
+  }
+
+  // ── Folders ──────────────────────────────────────────────────────
+
+  private isFolderVisible(id: string): boolean {
+    return SMART_FOLDERS.has(id) || this.folders.some(folder => folder.id === id)
+  }
+
+  /** The folder a note belongs to; unknown / deleted folder ids fall back to default. */
+  private folderOf(note: NoteItem): string {
+    if (note.folderId && this.folders.some(folder => folder.id === note.folderId)) return note.folderId
+    return FOLDER_DEFAULT
+  }
+
+  private folderNameOf(note: NoteItem): string {
+    const id = this.folderOf(note)
+    if (id === FOLDER_DEFAULT) return ''
+    return this.folders.find(folder => folder.id === id)?.name ?? ''
+  }
+
+  private folderEntries(): FolderEntry[] {
+    const active = this.notes.filter(note => !note.deletedAt)
+    const countIn = (id: string) => active.filter(note => this.folderOf(note) === id).length
+    return [
+      { id: FOLDER_ALL, name: t('noteFolderAll'), icon: 'ri-file-list-3-line', count: active.length, smart: true },
+      { id: FOLDER_DEFAULT, name: t('noteFolderDefault'), icon: 'ri-sticky-note-line', count: countIn(FOLDER_DEFAULT), smart: true },
+      ...this.folders.map(folder => ({
+        id: folder.id,
+        name: folder.name,
+        icon: 'ri-folder-line',
+        count: countIn(folder.id),
+        smart: false,
+      })),
+      { id: FOLDER_TRASH, name: t('noteFolderTrash'), icon: 'ri-delete-bin-6-line', count: this.notes.filter(note => !!note.deletedAt).length, smart: true },
+    ]
+  }
+
+  private startCreateFolder(): void {
+    this.creatingFolder = true
+    this.renamingFolderId = null
+    this.renderFolderSidebar()
+  }
+
+  private startRenameFolder(id: string): void {
+    if (!this.folders.some(folder => folder.id === id)) return
+    this.renamingFolderId = id
+    this.creatingFolder = false
+    this.renderFolderSidebar()
+  }
+
+  private cancelFolderEdit(): void {
+    if (!this.creatingFolder && !this.renamingFolderId) return
+    this.creatingFolder = false
+    this.renamingFolderId = null
+    this.renderFolderSidebar()
+  }
+
+  private commitCreateFolder(raw: string): void {
+    if (!this.creatingFolder) return
+    this.creatingFolder = false
+    const name = cleanString(raw, IMPORT_LIMITS.label)
+    if (!name || this.folders.some(folder => folder.name.toLowerCase() === name.toLowerCase())) {
+      this.renderFolderSidebar()
+      return
     }
-    await this.persist()
-    this.renderItems()
+    const folder: NoteFolder = { id: genId(), name, createdAt: Date.now() }
+    this.folders.push(folder)
+    this.activeFolderId = folder.id
+    this.selectedNoteId = null
+    void this.persistFolders()
+    this.renderWorkbench()
   }
 
-  private async delete(i: number): Promise<void> {
-    const deleted = this.notes[i]
-    if (!deleted) return
-    if (this.editing?.id === deleted.id) this.editing = null
-    const nextId = this.notes[i + 1]?.id ?? this.notes[i - 1]?.id
-    this.notes.splice(i, 1)
-    this.renderItems(nextId ? { id: nextId, role: 'note-text' } : null)
-    if (!nextId) this.composerInput(this.activeRoot())?.focus()
-    await this.persist()
-    const message = `${t('delete')} ✓`
-    showUndoToast(message, async () => {
-      const restored = restoreNoteItem(this.notes, deleted, i)
-      if (restored === this.notes) return
-      this.replaceNotes(restored)
-      this.renderItems({ id: deleted.id, role: 'note-text' })
-      await this.persist()
-    })
+  private commitRenameFolder(id: string, raw: string): void {
+    if (this.renamingFolderId !== id) return
+    this.renamingFolderId = null
+    const folder = this.folders.find(item => item.id === id)
+    const name = cleanString(raw, IMPORT_LIMITS.label)
+    if (!folder || !name || name === folder.name
+      || this.folders.some(item => item.id !== id && item.name.toLowerCase() === name.toLowerCase())) {
+      this.renderFolderSidebar()
+      return
+    }
+    folder.name = name
+    void this.persistFolders()
+    this.renderWorkbench()
   }
 
-  private openWorkbench(): void {
+  private async deleteFolder(id: string): Promise<void> {
+    const folder = this.folders.find(item => item.id === id)
+    if (!folder) return
+    const ok = this.options.confirm
+      ? await this.options.confirm({
+        title: t('noteDeleteFolder'),
+        message: t('noteDeleteFolderConfirm', { name: folder.name, folder: t('noteFolderDefault') }),
+        confirmText: t('delete'),
+        cancelText: t('cancel'),
+        danger: true,
+        essential: true,
+      })
+      : true
+    if (!ok) return
+    const liveIndex = this.folders.findIndex(item => item.id === id)
+    if (liveIndex === -1) return
+    this.flushSave()
+    this.folders.splice(liveIndex, 1)
+    let moved = false
+    for (const note of this.notes) {
+      if (note.folderId === id) {
+        delete note.folderId
+        moved = true
+      }
+    }
+    if (this.activeFolderId === id) {
+      this.activeFolderId = FOLDER_DEFAULT
+      this.syncSelectionToFolder()
+    }
+    void this.persistFolders()
+    if (moved) void this.persist()
+    this.renderWidget()
+    if (this.shell.isOpen) this.renderWorkbench()
+  }
+
+  // ── Workbench shell ──────────────────────────────────────────────
+
+  private openWorkbench(noteId: string | null): void {
     if (this.shell.isOpen) return
+    const target = noteId ? this.notes.find(note => note.id === noteId && !note.deletedAt) ?? null : null
+    if (noteId && !target) return
+    if (this.activeFolderId === FOLDER_TRASH) this.activeFolderId = FOLDER_ALL
+
     const body = this.shell.open({
       id: 'noteFocus',
       title: t('noteTitle'),
       icon: 'ri-sticky-note-line',
       dialogClass: 'widget-focus-dialog--note',
-      initialFocus: (root) => root.querySelector<HTMLElement>('.note-wb-compose .note-input'),
-      // Escape cancels an open editor first; only an idle workbench closes.
-      beforeEscape: () => {
-        if (!this.editing) return false
-        this.cancelEdit()
-        return true
-      },
-      onClose: () => {
-        if (this.wbSortable) {
-          this.wbSortable.destroy()
-          this.wbSortable = null
-        }
-        this.wbQuery = ''
-      },
+      initialFocus: (root) => root.querySelector<HTMLElement>('.note-ed-body')
+        ?? root.querySelector<HTMLElement>('.note-ed-preview')
+        ?? root.querySelector<HTMLElement>('.note-wb-search-input'),
+      beforeEscape: () => this.handleBeforeEscape(),
+      onClose: () => this.handleWorkbenchClose(),
     })
-    body.innerHTML = `
-      <div class="note-wb">
-        <div class="note-wb-main">
-          <div class="note-wb-toolbar">
+    body.innerHTML = this.workbenchMarkup()
+    this.bindWorkbench(body)
+    this.wbQuery = ''
+    this.wbMode = 'edit'
+    this.newNoteId = null
+    this.creatingFolder = false
+    this.renamingFolderId = null
+    if (target) {
+      this.selectedNoteId = target.id
+    } else if (this.activeFolderId !== FOLDER_TRASH && window.innerWidth > NARROW_WIDTH) {
+      this.selectedNoteId = this.listNotes()[0]?.id ?? null
+    } else {
+      this.selectedNoteId = null
+    }
+    this.renderWorkbench()
+  }
+
+  private handleBeforeEscape(): boolean {
+    if (this.creatingFolder || this.renamingFolderId) {
+      this.cancelFolderEdit()
+      return true
+    }
+    const search = this.shell.body?.querySelector<HTMLInputElement>('.note-wb-search-input')
+    if (search && document.activeElement === search && this.wbQuery) {
+      search.value = ''
+      this.wbQuery = ''
+      this.renderList()
+      return true
+    }
+    return false
+  }
+
+  private handleWorkbenchClose(): void {
+    this.discardEmptyNewNote()
+    this.flushSave()
+    this.selectedNoteId = null
+    this.wbQuery = ''
+    this.wbMode = 'edit'
+    this.creatingFolder = false
+    this.renamingFolderId = null
+    this.clearDrag()
+    this.renderWidget()
+  }
+
+  private workbenchMarkup(): string {
+    return `
+      <div class="note-app">
+        <aside class="note-folders" aria-label="${escAttr(t('noteFolders'))}">
+          <div class="note-folders-head">
+            <span class="note-folders-title">${escHtml(t('noteFolders'))}</span>
+            <button type="button" class="note-folder-add" aria-label="${escAttr(t('noteNewFolder'))}" title="${escAttr(t('noteNewFolder'))}"><i class="ri-add-line" aria-hidden="true"></i></button>
+          </div>
+          <div class="note-folder-list" id="noteFolderList"></div>
+        </aside>
+        <section class="note-list-col" aria-label="${escAttr(t('noteTitle'))}">
+          <div class="note-folder-select-wrap">
+            <i class="ri-folder-line" aria-hidden="true"></i>
+            <select class="note-folder-select" aria-label="${escAttr(t('noteSelectFolder'))}"></select>
+          </div>
+          <div class="note-list-toolbar">
             <div class="note-wb-search">
               <i class="ri-search-line" aria-hidden="true"></i>
               <input type="search" class="note-wb-search-input" placeholder="${escAttr(t('noteSearchPlaceholder'))}" aria-label="${escAttr(t('noteSearchPlaceholder'))}" autocomplete="off" spellcheck="false">
             </div>
-            <span class="note-wb-count" hidden></span>
+            <div class="note-list-actions" id="noteListActions"></div>
           </div>
-          <div class="note-items note-wb-list"></div>
-        </div>
-        <aside class="note-wb-compose">
-          <h3 class="note-wb-compose-title">${escHtml(t('noteComposeTitle'))}</h3>
-          <textarea
-            class="note-input"
-            rows="5"
-            maxlength="${NOTE_TEXT_LIMIT}"
-            data-min="${WORKBENCH_COMPOSER_MIN}"
-            data-max="${WORKBENCH_COMPOSER_MAX}"
-            placeholder="${escAttr(t('notePlaceholder'))}"
-            aria-label="${escAttr(t('noteInputLabel'))}"
-          ></textarea>
-          <p class="note-wb-compose-hint">${escHtml(t('noteComposeHint'))}</p>
-          <button type="button" class="btn-primary note-wb-add">${escHtml(t('noteAddButton'))}</button>
-          <div class="note-counter" hidden>0/${NOTE_TEXT_LIMIT}</div>
-        </aside>
+          <div class="note-list" id="noteList"></div>
+        </section>
+        <section class="note-editor-col" id="noteEditorCol"></section>
       </div>
     `
-    const compose = body.querySelector<HTMLElement>('.note-wb-compose')!
-    this.bindComposer(compose)
-    const wbInput = compose.querySelector<HTMLTextAreaElement>('.note-input')!
-    const sideInput = this.el.querySelector<HTMLTextAreaElement>('#noteInputField')!
-    // Mirror the draft between both composers so expanding or closing never
-    // strands half-written text.
-    wbInput.addEventListener('input', () => {
-      sideInput.value = wbInput.value
-      sideInput.dispatchEvent(new Event('input'))
-    })
-    if (sideInput.value) {
-      wbInput.value = sideInput.value
-      wbInput.dispatchEvent(new Event('input'))
-    }
-    const search = body.querySelector<HTMLInputElement>('.note-wb-search-input')!
+  }
+
+  private bindWorkbench(body: HTMLElement): void {
+    const app = body.querySelector<HTMLElement>('.note-app')!
+    const folderList = app.querySelector<HTMLElement>('#noteFolderList')!
+    folderList.addEventListener('click', (e) => this.onFolderListClick(e))
+    folderList.addEventListener('dragover', (e) => this.onFolderDragOver(e))
+    folderList.addEventListener('dragleave', (e) => this.onFolderDragLeave(e))
+    folderList.addEventListener('drop', (e) => this.onFolderDrop(e))
+    app.querySelector('.note-folder-add')!.addEventListener('click', () => this.startCreateFolder())
+
+    const folderSelect = app.querySelector<HTMLSelectElement>('.note-folder-select')!
+    folderSelect.addEventListener('change', () => this.setActiveFolder(folderSelect.value))
+
+    const search = app.querySelector<HTMLInputElement>('.note-wb-search-input')!
     search.addEventListener('input', () => {
       this.wbQuery = search.value
-      this.renderWorkbenchList()
+      this.renderList()
     })
-    this.renderWorkbenchList()
+
+    app.querySelector('#noteListActions')!.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement
+      if (target.closest('.note-new-btn')) this.createNote()
+      else if (target.closest('.note-trash-empty')) void this.emptyTrash()
+    })
+
+    const list = app.querySelector<HTMLElement>('#noteList')!
+    list.addEventListener('click', (e) => this.onListClick(e))
+    list.addEventListener('dragstart', (e) => this.onRowDragStart(e))
+    list.addEventListener('dragend', () => this.clearDrag())
   }
 
-  private async persist(): Promise<void> {
-    this.writing++
-    try {
-      await saveNotes(this.notes)
-    } finally {
-      this.writing--
-      if (this.reloadPending && !this.dirty) void this.reload()
+  private renderWorkbench(): void {
+    if (!this.shell.isOpen) return
+    const body = this.shell.body
+    if (!body) return
+    const active = this.notes.filter(note => !note.deletedAt)
+    const chars = active.reduce((sum, note) => sum + Array.from(note.text).length, 0)
+    this.shell.setSummary(t('noteWorkbenchSummary', { count: String(active.length), chars: String(chars) }))
+    this.renderFolderSidebar()
+    this.renderFolderSelect()
+    this.renderList()
+    this.renderEditor()
+    this.updateAppSelectionClass()
+  }
+
+  private updateAppSelectionClass(): void {
+    const app = this.shell.body?.querySelector<HTMLElement>('.note-app')
+    app?.classList.toggle('has-selection', Boolean(this.selectedNoteId))
+  }
+
+  // ── Folder sidebar ───────────────────────────────────────────────
+
+  private renderFolderSelect(): void {
+    const select = this.shell.body?.querySelector<HTMLSelectElement>('.note-folder-select')
+    if (!select) return
+    const entries = this.folderEntries()
+    select.innerHTML = entries
+      .map(entry => `<option value="${escAttr(entry.id)}">${escHtml(entry.name)} (${entry.count})</option>`)
+      .join('')
+    select.value = entries.some(entry => entry.id === this.activeFolderId) ? this.activeFolderId : FOLDER_ALL
+  }
+
+  private renderFolderSidebar(): void {
+    const list = this.shell.body?.querySelector<HTMLElement>('#noteFolderList')
+    if (!list) return
+    const entries = this.folderEntries()
+    const active = this.activeFolderId
+    const row = (entry: FolderEntry, custom: boolean): string => {
+      const isActive = entry.id === active
+      const activeAttr = isActive ? ' is-active' : ''
+      const current = isActive ? ' aria-current="true"' : ''
+      if (custom && this.renamingFolderId === entry.id) {
+        return `<div class="note-folder-item note-folder-item--input"><input type="text" class="note-folder-input" value="${escAttr(entry.name)}" maxlength="${IMPORT_LIMITS.label}" placeholder="${escAttr(t('noteFolderNamePlaceholder'))}" aria-label="${escAttr(t('noteRenameFolder'))}" autocomplete="off" spellcheck="false"></div>`
+      }
+      const inner = `<i class="${entry.icon}" aria-hidden="true"></i><span class="note-folder-name">${escHtml(entry.name)}</span><span class="note-folder-count">${entry.count}</span>`
+      if (!custom) {
+        return `<button type="button" class="note-folder-row${activeAttr}" data-folder-id="${escAttr(entry.id)}"${current}>${inner}</button>`
+      }
+      return `<div class="note-folder-item" data-drop-folder="${escAttr(entry.id)}">
+        <button type="button" class="note-folder-row${activeAttr}" data-folder-id="${escAttr(entry.id)}"${current}>${inner}</button>
+        <span class="note-folder-actions">
+          <button type="button" class="note-folder-act" data-folder-rename="${escAttr(entry.id)}" aria-label="${escAttr(`${t('noteRenameFolder')}: ${entry.name}`)}" title="${escAttr(t('noteRenameFolder'))}"><i class="ri-edit-line" aria-hidden="true"></i></button>
+          <button type="button" class="note-folder-act note-folder-act--danger" data-folder-delete="${escAttr(entry.id)}" aria-label="${escAttr(`${t('noteDeleteFolder')}: ${entry.name}`)}" title="${escAttr(t('noteDeleteFolder'))}"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
+        </span>
+      </div>`
+    }
+
+    const smartTop = entries.filter(entry => entry.id === FOLDER_ALL || entry.id === FOLDER_DEFAULT)
+    const custom = entries.filter(entry => !entry.smart)
+    const trash = entries.find(entry => entry.id === FOLDER_TRASH)!
+    let html = smartTop.map(entry => row(entry, false)).join('')
+    html += custom.map(entry => row(entry, true)).join('')
+    if (this.creatingFolder) {
+      html += `<div class="note-folder-item note-folder-item--input"><input type="text" class="note-folder-input" maxlength="${IMPORT_LIMITS.label}" placeholder="${escAttr(t('noteFolderNamePlaceholder'))}" aria-label="${escAttr(t('noteNewFolder'))}" autocomplete="off" spellcheck="false"></div>`
+    }
+    html += row(trash, false)
+    list.innerHTML = html
+
+    const input = list.querySelector<HTMLInputElement>('.note-folder-input')
+    if (!input) return
+    input.focus()
+    if (this.renamingFolderId && typeof input.select === 'function') input.select()
+    const creating = this.creatingFolder
+    const renamingId = this.renamingFolderId
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing) return
+      e.preventDefault()
+      if (creating) this.commitCreateFolder(input.value)
+      else if (renamingId) this.commitRenameFolder(renamingId, input.value)
+    })
+    input.addEventListener('blur', () => {
+      if (creating && this.creatingFolder) this.commitCreateFolder(input.value)
+      else if (renamingId && this.renamingFolderId === renamingId) this.commitRenameFolder(renamingId, input.value)
+    })
+  }
+
+  private onFolderListClick(e: Event): void {
+    const target = e.target as HTMLElement
+    const rename = target.closest<HTMLElement>('[data-folder-rename]')
+    if (rename) {
+      e.stopPropagation()
+      this.startRenameFolder(rename.dataset.folderRename!)
+      return
+    }
+    const del = target.closest<HTMLElement>('[data-folder-delete]')
+    if (del) {
+      e.stopPropagation()
+      void this.deleteFolder(del.dataset.folderDelete!)
+      return
+    }
+    const row = target.closest<HTMLElement>('.note-folder-row')
+    if (row?.dataset.folderId) this.setActiveFolder(row.dataset.folderId)
+  }
+
+  private setActiveFolder(id: string): void {
+    if (!this.isFolderVisible(id) || this.activeFolderId === id) return
+    this.discardEmptyNewNote()
+    this.flushSave()
+    this.activeFolderId = id
+    this.syncSelectionToFolder()
+    this.renderWorkbench()
+  }
+
+  /** Keep the selection valid after a folder switch / move / delete. */
+  private syncSelectionToFolder(): void {
+    const visible = this.listNotes()
+    if (this.selectedNoteId && visible.some(note => note.id === this.selectedNoteId)) return
+    this.selectedNoteId = window.innerWidth > NARROW_WIDTH ? (visible[0]?.id ?? null) : null
+  }
+
+  // ── Note list ────────────────────────────────────────────────────
+
+  private listNotes(): NoteItem[] {
+    const query = this.wbQuery.trim().toLowerCase()
+    if (this.activeFolderId === FOLDER_TRASH) {
+      let trashed = this.notes.filter(note => !!note.deletedAt)
+      if (query) trashed = trashed.filter(note => note.text.toLowerCase().includes(query))
+      return trashed.sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0))
+    }
+    const inFolder = this.notes.filter(note => !note.deletedAt
+      && (this.activeFolderId === FOLDER_ALL || this.folderOf(note) === this.activeFolderId))
+    const filtered = query ? inFolder.filter(note => note.text.toLowerCase().includes(query)) : inFolder
+    return filtered.sort(compareNotes)
+  }
+
+  private renderList(): void {
+    const body = this.shell.body
+    if (!body) return
+    const listEl = body.querySelector<HTMLElement>('#noteList')
+    if (!listEl) return
+    const actions = body.querySelector<HTMLElement>('#noteListActions')
+    const isTrash = this.activeFolderId === FOLDER_TRASH
+    if (actions) {
+      actions.innerHTML = isTrash
+        ? `<button type="button" class="note-toolbar-btn note-trash-empty" ${this.notes.some(note => !!note.deletedAt) ? '' : 'disabled'} aria-label="${escAttr(t('noteEmptyTrash'))}" title="${escAttr(t('noteEmptyTrash'))}"><i class="ri-delete-bin-6-line" aria-hidden="true"></i></button>`
+        : `<button type="button" class="note-toolbar-btn note-new-btn" aria-label="${escAttr(t('noteNewNote'))}" title="${escAttr(t('noteNewNote'))}"><i class="ri-add-line" aria-hidden="true"></i></button>`
+    }
+
+    const notes = this.listNotes()
+    // Typing in the editor re-renders the list on each keystroke; keep the
+    // scroll position so the selected row does not jump back to the top.
+    const scrollTop = listEl.scrollTop
+    listEl.innerHTML = this.listMarkup(notes, isTrash)
+    listEl.scrollTop = scrollTop
+  }
+
+  private listMarkup(notes: NoteItem[], isTrash: boolean): string {
+    if (notes.length === 0) {
+      const query = this.wbQuery.trim()
+      let icon = 'ri-sticky-note-line'
+      let message = t('noteWorkbenchEmpty')
+      if (query) {
+        icon = 'ri-search-line'
+        message = t('noteSearchEmpty')
+      } else if (isTrash) {
+        icon = 'ri-delete-bin-6-line'
+        message = t('noteTrashEmpty')
+      }
+      return `<div class="note-wb-empty">
+        <i class="${icon}" aria-hidden="true"></i>
+        <span>${escHtml(message)}</span>
+        ${!query && !isTrash ? `<button type="button" class="btn-primary note-empty-new" data-note-action="new">${escHtml(t('noteNewNote'))}</button>` : ''}
+      </div>`
+    }
+
+    if (isTrash) {
+      return notes.map(note => this.listRowMarkup(note, true, false)).join('')
+    }
+
+    const now = Date.now()
+    const pinned = notes.filter(note => note.pinned)
+    const rest = notes.filter(note => !note.pinned)
+    let html = ''
+    if (pinned.length > 0) {
+      html += `<div class="note-group-label">${escHtml(t('notePinned'))}</div>`
+      html += pinned.map(note => this.listRowMarkup(note, false, true)).join('')
+    }
+    const buckets = new Map<string, { label: string; notes: NoteItem[] }>()
+    for (const note of rest) {
+      const bucket = noteDateBucket(noteUpdatedAt(note), now)
+      if (!buckets.has(bucket.key)) buckets.set(bucket.key, { label: t(bucket.labelKey), notes: [] })
+      buckets.get(bucket.key)!.notes.push(note)
+    }
+    for (const bucket of buckets.values()) {
+      html += `<div class="note-group-label">${escHtml(bucket.label)}</div>`
+      html += bucket.notes.map(note => this.listRowMarkup(note, false, false)).join('')
+    }
+    return html
+  }
+
+  private listRowMarkup(note: NoteItem, isTrash: boolean, pinned: boolean): string {
+    const title = noteTitle(note) || t('noteUntitled')
+    const snippet = noteSnippet(note)
+    const time = formatNoteDate(isTrash ? (note.deletedAt ?? noteUpdatedAt(note)) : noteUpdatedAt(note), getLocale())
+    const folderName = !isTrash && this.activeFolderId === FOLDER_ALL ? this.folderNameOf(note) : ''
+    const selected = this.selectedNoteId === note.id
+    const delLabel = isTrash ? t('noteDeleteForever') : t('delete')
+    return `
+      <div class="note-list-row${selected ? ' is-selected' : ''}" data-id="${escAttr(note.id)}" draggable="${isTrash ? 'false' : 'true'}">
+        <button type="button" class="note-list-btn" aria-current="${selected ? 'true' : 'false'}">
+          <span class="note-list-title-line">
+            ${pinned ? '<i class="ri-pushpin-fill note-list-pin" aria-hidden="true"></i>' : ''}
+            <span class="note-list-title">${escHtml(title)}</span>
+            <span class="note-list-time">${escHtml(time)}</span>
+          </span>
+          <span class="note-list-meta">${folderName ? `<span class="note-list-folder">${escHtml(folderName)}</span>` : ''}${snippet ? `<span class="note-list-snippet">${escHtml(snippet)}</span>` : ''}</span>
+        </button>
+        <button type="button" class="note-list-del" aria-label="${escAttr(`${delLabel}: ${title}`)}" title="${escAttr(delLabel)}"><i class="ri-${isTrash ? 'delete-bin-6-line' : 'close-line'}" aria-hidden="true"></i></button>
+      </div>
+    `
+  }
+
+  private onListClick(e: Event): void {
+    const target = e.target as HTMLElement
+    if (target.closest('.note-empty-new')) {
+      this.createNote()
+      return
+    }
+    const del = target.closest<HTMLElement>('.note-list-del')
+    if (del) {
+      e.stopPropagation()
+      const id = del.closest<HTMLElement>('.note-list-row')?.dataset.id
+      if (id) void this.deleteNote(id)
+      return
+    }
+    const row = target.closest<HTMLElement>('.note-list-row')
+    if (row?.dataset.id) this.selectNote(row.dataset.id)
+  }
+
+  private selectNote(id: string): void {
+    if (this.selectedNoteId === id) return
+    this.discardEmptyNewNote()
+    this.flushSave()
+    this.selectedNoteId = id
+    this.updateAppSelectionClass()
+    this.renderList()
+    this.renderEditor()
+    const note = this.selectedNote()
+    if (note && !note.deletedAt && this.wbMode === 'edit') {
+      this.shell.body?.querySelector<HTMLElement>('.note-ed-body')?.focus()
     }
   }
+
+  private backToList(): void {
+    this.discardEmptyNewNote()
+    this.flushSave()
+    this.selectedNoteId = null
+    this.updateAppSelectionClass()
+    this.renderList()
+    this.renderEditor()
+  }
+
+  private createNote(): void {
+    this.discardEmptyNewNote()
+    this.flushSave()
+    const now = Date.now()
+    const note: NoteItem = { id: genId(), text: '', createdAt: now, updatedAt: now }
+    if (this.activeFolderId !== FOLDER_ALL && this.activeFolderId !== FOLDER_TRASH && this.activeFolderId !== FOLDER_DEFAULT) {
+      note.folderId = this.activeFolderId
+    }
+    this.notes.unshift(note)
+    this.newNoteId = note.id
+    this.selectedNoteId = note.id
+    this.wbMode = 'edit'
+    if (this.wbQuery) {
+      this.wbQuery = ''
+      const search = this.shell.body?.querySelector<HTMLInputElement>('.note-wb-search-input')
+      if (search) search.value = ''
+    }
+    void this.persist()
+    this.renderWorkbench()
+    this.shell.body?.querySelector<HTMLInputElement>('.note-ed-title')?.focus()
+  }
+
+  private discardEmptyNewNote(): void {
+    const id = this.newNoteId
+    if (!id) return
+    const index = this.notes.findIndex(note => note.id === id)
+    if (index === -1) {
+      this.newNoteId = null
+      return
+    }
+    const note = this.notes[index]
+    if (note.text.trim() !== '') {
+      this.newNoteId = null
+      return
+    }
+    this.notes.splice(index, 1)
+    this.newNoteId = null
+    if (this.selectedNoteId === id) this.selectedNoteId = null
+    this.dirty = true
+    this.flushSave()
+  }
+
+  private selectedNote(): NoteItem | null {
+    if (!this.selectedNoteId) return null
+    return this.notes.find(note => note.id === this.selectedNoteId) ?? null
+  }
+
+  private async deleteNote(id: string): Promise<void> {
+    const note = this.notes.find(item => item.id === id)
+    if (!note) return
+    if (note.deletedAt) {
+      await this.deleteForever(id)
+      return
+    }
+    this.flushSave()
+    const visibleBefore = this.listNotes()
+    const index = visibleBefore.findIndex(item => item.id === id)
+    const wasSelected = this.selectedNoteId === id
+    note.deletedAt = Date.now()
+    if (this.newNoteId === id) this.newNoteId = null
+    if (wasSelected) this.selectedNoteId = pickNextId(this.listNotes(), index)
+    this.renderWidget()
+    if (this.shell.isOpen) this.renderWorkbench()
+    await this.persist()
+    showUndoToast(t('noteDeleted'), () => {
+      const current = this.notes.find(item => item.id === id)
+      if (!current) return
+      delete current.deletedAt
+      this.renderWidget()
+      if (this.shell.isOpen) this.renderWorkbench()
+      void this.persist()
+    })
+  }
+
+  private restoreNote(id: string): void {
+    const note = this.notes.find(item => item.id === id)
+    if (!note?.deletedAt) return
+    const visibleBefore = this.listNotes()
+    const index = visibleBefore.findIndex(item => item.id === id)
+    const wasSelected = this.selectedNoteId === id
+    delete note.deletedAt
+    if (note.folderId && !this.folders.some(folder => folder.id === note.folderId)) delete note.folderId
+    if (wasSelected) this.selectedNoteId = pickNextId(this.listNotes(), index)
+    this.renderWidget()
+    if (this.shell.isOpen) this.renderWorkbench()
+    void this.persist()
+    this.options.onToast?.(t('noteRestored'))
+  }
+
+  private async deleteForever(id: string): Promise<void> {
+    const note = this.notes.find(item => item.id === id)
+    if (!note) return
+    const title = noteTitle(note) || t('noteUntitled')
+    const ok = this.options.confirm
+      ? await this.options.confirm({
+        title: t('noteDeleteForever'),
+        message: t('noteDeleteForeverConfirm', { title }),
+        confirmText: t('noteDeleteForever'),
+        cancelText: t('cancel'),
+        danger: true,
+        essential: true,
+      })
+      : true
+    if (!ok) return
+    const live = this.notes.find(item => item.id === id)
+    if (!live) return
+    this.flushSave()
+    const visibleBefore = this.listNotes()
+    const index = visibleBefore.findIndex(item => item.id === id)
+    const arrayIndex = this.notes.indexOf(live)
+    const wasSelected = this.selectedNoteId === id
+    this.notes.splice(arrayIndex, 1)
+    if (this.newNoteId === id) this.newNoteId = null
+    if (wasSelected) this.selectedNoteId = pickNextId(this.listNotes(), index)
+    this.renderWidget()
+    if (this.shell.isOpen) this.renderWorkbench()
+    await this.persist()
+    showUndoToast(t('noteDeleted'), () => {
+      const restored = restoreNoteItem(this.notes, live, arrayIndex)
+      if (restored === this.notes) return
+      this.replaceNotes(restored)
+      this.renderWidget()
+      if (this.shell.isOpen) this.renderWorkbench()
+      void this.persist()
+    })
+  }
+
+  private async emptyTrash(): Promise<void> {
+    const trashed = this.notes.filter(note => !!note.deletedAt)
+    if (trashed.length === 0) return
+    const ok = this.options.confirm
+      ? await this.options.confirm({
+        title: t('noteEmptyTrash'),
+        message: t('noteEmptyTrashConfirm', { count: String(trashed.length) }),
+        confirmText: t('noteEmptyTrash'),
+        cancelText: t('cancel'),
+        danger: true,
+        essential: true,
+      })
+      : true
+    if (!ok) return
+    this.flushSave()
+    for (let i = this.notes.length - 1; i >= 0; i--) {
+      if (this.notes[i].deletedAt) this.notes.splice(i, 1)
+    }
+    if (this.selectedNoteId && !this.notes.some(note => note.id === this.selectedNoteId)) this.selectedNoteId = null
+    this.renderWidget()
+    if (this.shell.isOpen) this.renderWorkbench()
+    await this.persist()
+    showUndoToast(`${t('noteEmptyTrash')} ✓`, () => {
+      for (const note of trashed) {
+        if (!this.notes.some(item => item.id === note.id)) this.notes.push(note)
+      }
+      this.renderWidget()
+      if (this.shell.isOpen) this.renderWorkbench()
+      void this.persist()
+    })
+  }
+
+  // ── Drag notes onto folders ──────────────────────────────────────
+
+  private onRowDragStart(e: Event): void {
+    const target = e.target as HTMLElement
+    const row = target.closest<HTMLElement>('.note-list-row')
+    if (!row || row.getAttribute('draggable') !== 'true') return
+    const id = row.dataset.id
+    if (!id) return
+    this.dragNoteId = id
+    const dataTransfer = (e as DragEvent).dataTransfer
+    if (dataTransfer) {
+      dataTransfer.effectAllowed = 'move'
+      try { dataTransfer.setData('text/plain', id) } catch { /* ignore */ }
+    }
+    row.classList.add('is-dragging')
+  }
+
+  private clearDrag(): void {
+    this.dragNoteId = null
+    const body = this.shell.body
+    body?.querySelectorAll('.is-dragging, .is-drop-target').forEach(el => {
+      el.classList.remove('is-dragging', 'is-drop-target')
+    })
+  }
+
+  private onFolderDragOver(e: Event): void {
+    if (!this.dragNoteId) return
+    const target = e.target as HTMLElement
+    const item = target.closest<HTMLElement>('[data-drop-folder]')
+    this.shell.body?.querySelectorAll('.is-drop-target').forEach(el => {
+      if (el !== item) el.classList.remove('is-drop-target')
+    })
+    if (!item) return
+    e.preventDefault()
+    const dataTransfer = (e as DragEvent).dataTransfer
+    if (dataTransfer) dataTransfer.dropEffect = 'move'
+    item.classList.add('is-drop-target')
+  }
+
+  private onFolderDragLeave(e: Event): void {
+    if (!this.dragNoteId) return
+    const target = e.target as HTMLElement
+    const item = target.closest<HTMLElement>('[data-drop-folder]')
+    const related = (e as DragEvent).relatedTarget as Node | null
+    if (!item || !related || !item.contains(related)) item?.classList.remove('is-drop-target')
+  }
+
+  private onFolderDrop(e: Event): void {
+    if (!this.dragNoteId) return
+    const target = e.target as HTMLElement
+    const item = target.closest<HTMLElement>('[data-drop-folder]')
+    const noteId = this.dragNoteId
+    this.clearDrag()
+    if (!item?.dataset.dropFolder) return
+    e.preventDefault()
+    this.moveNoteToFolder(noteId, item.dataset.dropFolder)
+  }
+
+  private moveNoteToFolder(noteId: string, folderId: string): void {
+    const note = this.notes.find(item => item.id === noteId)
+    if (!note || note.deletedAt) return
+    if (folderId === FOLDER_ALL || folderId === FOLDER_TRASH) return
+    if (folderId !== FOLDER_DEFAULT && !this.folders.some(folder => folder.id === folderId)) return
+    if (this.folderOf(note) === folderId) return
+    if (folderId === FOLDER_DEFAULT) delete note.folderId
+    else note.folderId = folderId
+    void this.persist()
+    if (this.selectedNoteId === noteId && !this.listNotes().some(item => item.id === noteId)) {
+      this.selectedNoteId = pickNextId(this.listNotes(), 0)
+    }
+    this.renderWorkbench()
+  }
+
+  // ── Editor ───────────────────────────────────────────────────────
+
+  private renderEditor(): void {
+    if (!this.shell.isOpen) return
+    const col = this.shell.body?.querySelector<HTMLElement>('#noteEditorCol')
+    if (!col) return
+    const note = this.selectedNote()
+    if (!note) {
+      const isTrash = this.activeFolderId === FOLDER_TRASH
+      col.innerHTML = `<div class="note-editor-empty">
+        <i class="ri-sticky-note-line" aria-hidden="true"></i>
+        <p>${escHtml(isTrash ? t('noteTrashEmpty') : t('noteSelectHint'))}</p>
+        ${isTrash ? '' : `<button type="button" class="btn-primary note-editor-new" data-note-action="new">${escHtml(t('noteNewNote'))}</button>`}
+      </div>`
+      col.querySelector('[data-note-action="new"]')?.addEventListener('click', () => this.createNote())
+      return
+    }
+
+    if (note.deletedAt) {
+      col.innerHTML = this.trashEditorMarkup(note)
+      col.querySelector('[data-note-action="restore"]')?.addEventListener('click', () => this.restoreNote(note.id))
+      col.querySelector('[data-note-action="delete-forever"]')?.addEventListener('click', () => { void this.deleteForever(note.id) })
+      return
+    }
+
+    const { title, body } = splitNoteText(note.text)
+    const mode = this.wbMode
+    col.innerHTML = this.editorMarkup(note, title, body, mode)
+    col.querySelector('[data-note-action="back"]')?.addEventListener('click', () => this.backToList())
+    col.querySelector('[data-note-action="pin"]')?.addEventListener('click', () => this.togglePin(note.id))
+    col.querySelector('[data-note-action="delete"]')?.addEventListener('click', () => { void this.deleteNote(note.id) })
+    col.querySelectorAll<HTMLButtonElement>('[data-note-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextMode: EditorMode = btn.dataset.noteMode === 'preview' ? 'preview' : 'edit'
+        if (nextMode === this.wbMode) return
+        this.wbMode = nextMode
+        this.renderEditor()
+        this.shell.body?.querySelector<HTMLButtonElement>(`[data-note-mode="${nextMode}"]`)?.focus()
+      })
+    })
+    const folderSelect = col.querySelector<HTMLSelectElement>('.note-ed-folder')
+    folderSelect?.addEventListener('change', () => this.moveNoteToFolder(note.id, folderSelect.value))
+
+    if (mode !== 'edit') return
+    const titleInput = col.querySelector<HTMLInputElement>('.note-ed-title')!
+    const bodyInput = col.querySelector<HTMLTextAreaElement>('.note-ed-body')!
+    const onEdit = () => {
+      const current = this.selectedNote()
+      if (!current || current.id !== note.id) return
+      const next = joinNoteText(titleInput.value, bodyInput.value).slice(0, NOTE_TEXT_LIMIT)
+      if (next === current.text) return
+      current.text = next
+      current.updatedAt = Date.now()
+      this.markDirty()
+      this.renderList()
+      this.renderWidget()
+      this.updateEditorMeta(current)
+    }
+    titleInput.addEventListener('input', onEdit)
+    bodyInput.addEventListener('input', onEdit)
+    titleInput.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing) return
+      e.preventDefault()
+      bodyInput.focus()
+      bodyInput.setSelectionRange(0, 0)
+    })
+    bodyInput.addEventListener('keydown', (e) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return
+      const key = e.key.toLowerCase()
+      if (key === 'b' || key === 'i') {
+        e.preventDefault()
+        this.formatSelection(bodyInput, key === 'b' ? 'bold' : 'italic', onEdit)
+      }
+    })
+    col.querySelectorAll<HTMLButtonElement>('[data-md]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.formatSelection(bodyInput, btn.dataset.md as MarkdownFormat, onEdit)
+      })
+    })
+  }
+
+  private formatSelection(textarea: HTMLTextAreaElement, format: MarkdownFormat, onEdit: () => void): void {
+    const result = applyMarkdownFormat(
+      textarea.value,
+      textarea.selectionStart,
+      textarea.selectionEnd,
+      format,
+      t('noteLinkText'),
+    )
+    textarea.value = result.value
+    textarea.focus()
+    textarea.setSelectionRange(result.selectionStart, result.selectionEnd)
+    onEdit()
+  }
+
+  private editorMarkup(note: NoteItem, title: string, body: string, mode: EditorMode): string {
+    const pinned = !!note.pinned
+    const pinLabel = t(pinned ? 'noteUnpin' : 'notePin')
+    const folder = this.folderOf(note)
+    const folderOptions = `<option value="${FOLDER_DEFAULT}"${folder === FOLDER_DEFAULT ? ' selected' : ''}>${escHtml(t('noteFolderDefault'))}</option>`
+      + this.folders.map(item => `<option value="${escAttr(item.id)}"${folder === item.id ? ' selected' : ''}>${escHtml(item.name)}</option>`).join('')
+    const mdButtons = MD_BUTTONS.map(btn => `<button type="button" class="note-md-btn" data-md="${btn.format}" aria-label="${escAttr(t(btn.key))}" title="${escAttr(t(btn.key))}"><i class="${btn.icon}" aria-hidden="true"></i></button>`).join('')
+    const displayTitle = noteTitle(note) || t('noteUntitled')
+    const fields = mode === 'edit'
+      ? `<div class="note-ed-format" role="toolbar" aria-label="${escAttr(t('noteFormatting'))}">${mdButtons}</div>
+        <div class="note-ed-fields">
+          <input type="text" class="note-ed-title" placeholder="${escAttr(t('noteTitlePlaceholder'))}" aria-label="${escAttr(t('noteTitlePlaceholder'))}" maxlength="${NOTE_TEXT_LIMIT}" value="${escAttr(title)}" autocomplete="off" spellcheck="false">
+          <textarea class="note-ed-body" placeholder="${escAttr(t('noteBodyPlaceholder'))}" aria-label="${escAttr(t('noteBodyPlaceholder'))}" maxlength="${NOTE_TEXT_LIMIT}" spellcheck="false">${escHtml(body)}</textarea>
+        </div>`
+      : `<div class="note-ed-preview" tabindex="0">
+          <h1 class="note-ed-preview-title">${escHtml(displayTitle)}</h1>
+          <div class="note-ed-preview-body">${renderMarkdown(body) || `<p class="note-ed-preview-empty">${escHtml(t('noteEmptyBody'))}</p>`}</div>
+        </div>`
+    return `
+      <div class="note-editor" data-note-id="${escAttr(note.id)}">
+        <div class="note-ed-toolbar">
+          <button type="button" class="note-ed-icon note-ed-back" data-note-action="back" aria-label="${escAttr(t('noteBackToList'))}" title="${escAttr(t('noteBackToList'))}"><i class="ri-arrow-left-line" aria-hidden="true"></i></button>
+          <label class="note-ed-folder-wrap" title="${escAttr(t('noteMoveToFolder'))}">
+            <i class="ri-folder-line" aria-hidden="true"></i>
+            <select class="note-ed-folder" aria-label="${escAttr(t('noteMoveToFolder'))}">${folderOptions}</select>
+          </label>
+          <span class="note-ed-spacer"></span>
+          <div class="note-ed-mode" role="group" aria-label="${escAttr(t('noteViewMode'))}">
+            <button type="button" class="note-ed-mode-btn" data-note-mode="edit" aria-pressed="${mode === 'edit'}">${escHtml(t('noteEdit'))}</button>
+            <button type="button" class="note-ed-mode-btn" data-note-mode="preview" aria-pressed="${mode === 'preview'}">${escHtml(t('notePreview'))}</button>
+          </div>
+          <button type="button" class="note-ed-icon note-ed-pin${pinned ? ' is-active' : ''}" data-note-action="pin" aria-pressed="${pinned}" aria-label="${escAttr(pinLabel)}" title="${escAttr(pinLabel)}"><i class="ri-pushpin-${pinned ? 'fill' : 'line'}" aria-hidden="true"></i></button>
+          <button type="button" class="note-ed-icon note-ed-delete" data-note-action="delete" aria-label="${escAttr(t('delete'))}" title="${escAttr(t('delete'))}"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
+        </div>
+        ${fields}
+        <footer class="note-ed-foot">
+          <span class="note-ed-status" data-state="saved">${escHtml(t('noteSaved'))}</span>
+          <span class="note-ed-meta">${escHtml(this.editorMetaText(note))}</span>
+        </footer>
+      </div>
+    `
+  }
+
+  private trashEditorMarkup(note: NoteItem): string {
+    const displayTitle = noteTitle(note) || t('noteUntitled')
+    const { body } = splitNoteText(note.text)
+    const deletedAt = note.deletedAt ?? noteUpdatedAt(note)
+    return `
+      <div class="note-editor note-editor--trash" data-note-id="${escAttr(note.id)}">
+        <div class="note-ed-trash-bar">
+          <span class="note-ed-trash-hint"><i class="ri-delete-bin-6-line" aria-hidden="true"></i>${escHtml(t('noteTrashBanner'))}</span>
+          <span class="note-ed-spacer"></span>
+          <button type="button" class="note-ed-btn" data-note-action="restore">${escHtml(t('noteRestore'))}</button>
+          <button type="button" class="note-ed-btn note-ed-btn--danger" data-note-action="delete-forever">${escHtml(t('noteDeleteForever'))}</button>
+        </div>
+        <div class="note-ed-preview note-ed-preview--trash" tabindex="0">
+          <h1 class="note-ed-preview-title">${escHtml(displayTitle)}</h1>
+          <div class="note-ed-preview-body">${renderMarkdown(body) || `<p class="note-ed-preview-empty">${escHtml(t('noteEmptyBody'))}</p>`}</div>
+        </div>
+        <footer class="note-ed-foot">
+          <span class="note-ed-meta">${escHtml(t('noteDeletedAt', { time: formatNoteTimestamp(deletedAt, getLocale()) }))}</span>
+        </footer>
+      </div>
+    `
+  }
+
+  private editorMetaText(note: NoteItem): string {
+    const lang = getLocale()
+    const updated = noteUpdatedAt(note)
+    const parts = [t('noteEdited', { time: formatNoteTimestamp(updated, lang) })]
+    if (note.createdAt !== updated) parts.push(t('noteCreated', { time: formatNoteTimestamp(note.createdAt, lang) }))
+    parts.push(t('noteChars', { count: String(Array.from(note.text).length) }))
+    return parts.join(' · ')
+  }
+
+  private updateEditorMeta(note: NoteItem): void {
+    const meta = this.shell.body?.querySelector<HTMLElement>('.note-ed-meta')
+    if (meta) meta.textContent = this.editorMetaText(note)
+  }
+
+  private setSaveStatus(state: 'saving' | 'saved'): void {
+    const status = this.shell.body?.querySelector<HTMLElement>('.note-ed-status')
+    if (!status) return
+    status.dataset.state = state
+    status.textContent = t(state === 'saving' ? 'noteSaving' : 'noteSaved')
+  }
+
+  private togglePin(id: string): void {
+    const note = this.notes.find(item => item.id === id)
+    if (!note || note.deletedAt) return
+    if (note.pinned) delete note.pinned
+    else note.pinned = true
+    void this.persist()
+    this.renderWidget()
+    this.renderList()
+    const btn = this.shell.body?.querySelector<HTMLButtonElement>('.note-ed-pin')
+    if (!btn) return
+    const pinned = !!note.pinned
+    const label = t(pinned ? 'noteUnpin' : 'notePin')
+    btn.classList.toggle('is-active', pinned)
+    btn.setAttribute('aria-pressed', String(pinned))
+    btn.setAttribute('aria-label', label)
+    btn.title = label
+    const icon = btn.querySelector('i')
+    if (icon) icon.className = `ri-pushpin-${pinned ? 'fill' : 'line'}`
+  }
+
+  // ── Lifecycle ────────────────────────────────────────────────────
 
   destroy(): void {
-    this.editing = null
+    if (this.draftTimer !== null) {
+      window.clearTimeout(this.draftTimer)
+      this.draftTimer = null
+    }
+    if (this.dirty) this.flushSave()
     this.unsubscribeStorage()
+    this.unsubscribeFolders()
     this.shell.close()
-    if (this.sortable) {
-      this.sortable.destroy()
-      this.sortable = null
-    }
-    if (this.wbSortable) {
-      this.wbSortable.destroy()
-      this.wbSortable = null
-    }
   }
 
   mount(parent: HTMLElement): void {
     parent.appendChild(this.el)
   }
+}
+
+// ── Pure helpers ───────────────────────────────────────────────────
+
+function noteUpdatedAt(note: NoteItem): number {
+  return note.updatedAt ?? note.createdAt
+}
+
+function compareNotes(a: NoteItem, b: NoteItem): number {
+  const pinned = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
+  if (pinned !== 0) return pinned
+  const updated = noteUpdatedAt(b) - noteUpdatedAt(a)
+  if (updated !== 0) return updated
+  const created = b.createdAt - a.createdAt
+  if (created !== 0) return created
+  return a.id.localeCompare(b.id)
+}
+
+function noteTitle(note: NoteItem): string {
+  const { title } = splitNoteText(note.text)
+  return stripMarkdown(title)
+}
+
+function noteSnippet(note: NoteItem): string {
+  const { body } = splitNoteText(note.text)
+  const plain = stripMarkdown(body)
+  const chars = Array.from(plain)
+  return chars.length > 160 ? `${chars.slice(0, 160).join('')}…` : plain
+}
+
+function noteDateBucket(ts: number, now: number): { key: string; labelKey: string } {
+  const date = new Date(ts)
+  const current = new Date(now)
+  const dayStart = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime()
+  const dayDiff = Math.round((dayStart(current) - dayStart(date)) / 86_400_000)
+  if (dayDiff <= 0) return { key: 'today', labelKey: 'noteGroupToday' }
+  if (dayDiff === 1) return { key: 'yesterday', labelKey: 'noteGroupYesterday' }
+  if (dayDiff <= 7) return { key: 'week', labelKey: 'noteGroupPrevious7' }
+  if (dayDiff <= 30) return { key: 'month', labelKey: 'noteGroupPrevious30' }
+  return { key: 'earlier', labelKey: 'noteGroupEarlier' }
+}
+
+function pickNextId(list: NoteItem[], index: number): string | null {
+  if (list.length === 0) return null
+  return list[Math.min(Math.max(index, 0), list.length - 1)].id
 }
 
 /** Keep delete labels readable when the note itself is long. */

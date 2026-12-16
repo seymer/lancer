@@ -57,6 +57,11 @@ export class ConfirmModal {
     okBtn.classList.toggle('btn-danger', options.danger === true)
     this.resolve?.(false)
     this.previouslyFocused = document.activeElement as HTMLElement | null
+    // Dialogs opened later (for example the widget workbench) are appended to
+    // <body> after this overlay. Re-append it so it stays the last visible
+    // dialog in DOM order and the focus trap treats it as topmost instead of
+    // marking it inert behind the dialog that opened it.
+    document.body.appendChild(this.el)
     this.el.classList.add('visible')
 
     // Focus the safe default (Cancel); Escape cancels only for the topmost dialog.

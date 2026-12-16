@@ -31,11 +31,11 @@ describe('keyboard-accessible widget controls', () => {
     const text = document.querySelector<HTMLButtonElement>('.note-text')
     expect(text?.tagName).toBe('BUTTON')
     expect(text?.textContent).toContain('Pay rent')
-    expect(text?.title).toBe('Edit note')
-    expect(text?.getAttribute('aria-label')).toBe('Edit note: Pay rent')
+    expect(text?.title).toBe('Open note')
+    expect(text?.getAttribute('aria-label')).toBe('Open note: Pay rent')
 
     text?.click()
-    expect(document.querySelector<HTMLTextAreaElement>('.note-edit-input')?.value).toBe('Pay rent')
+    expect(document.querySelector<HTMLInputElement>('.note-ed-title')?.value).toBe('Pay rent')
     expect(document.querySelector('.note-checkbox')).toBeNull()
   })
 
