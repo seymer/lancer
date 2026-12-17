@@ -8,6 +8,7 @@ import { closeExtraNewTabs, findNewTabs } from '../../utils/tabCleanup'
 import { openLinkByMode } from '../../utils/openLink'
 import { setConfirmPolicy } from '../../utils/confirmPolicy'
 import { showUndoToast } from '../../utils/toast'
+import { applyGlassIntensity } from '../../utils/appearance'
 import { filterNavItems } from '../../components/SearchBar'
 import { createGroupBlock, destroyGroupSortables, refreshGroupBlock } from '../../components/GroupBlock'
 import { createNavCard, closeActiveMenu } from '../../components/NavCard'
@@ -317,7 +318,7 @@ async function applyExternalDataChange(): Promise<void> {
     const sidebarVisibilityChanged = changed('clockVisible') || changed('sidebarOrder') || changed('sidebarHidden')
     const widgetDataChanged = changed('worldClocks') || changed('worldClockViewMode') ||
       changed('countdowns') || changed('countdownViewMode') || changed('countdownSortMode')
-    const themeChanged = changed('theme') || changed('gridBg') || changed('cardSize')
+    const themeChanged = changed('theme') || changed('glassIntensity') || changed('gridBg') || changed('cardSize')
     const remindersChanged = changed('notificationsEnabled')
 
     if (languageChanged) {
@@ -642,8 +643,8 @@ async function handleSettingsChange(settings: typeof appData.settings): Promise<
     root.classList.remove('locale-swapping')
   }
 
-  const themeChanged = prev.theme !== settings.theme || prev.gridBg !== settings.gridBg ||
-    prev.cardSize !== settings.cardSize
+  const themeChanged = prev.theme !== settings.theme || prev.glassIntensity !== settings.glassIntensity ||
+    prev.gridBg !== settings.gridBg || prev.cardSize !== settings.cardSize
   if (themeChanged) applyTheme()
   if (prev.iconStyle !== settings.iconStyle) {
     updateSidePanelBtnIcon(sidePanelOpen)
@@ -1331,6 +1332,7 @@ function applyTheme(): void {
   // Cache for public/theme-init.js so the next open paints the right theme
   // before the async settings load finishes.
   try { localStorage.setItem('lancer:theme', resolved) } catch { /* private mode */ }
+  applyGlassIntensity(appData.settings.glassIntensity)
   document.documentElement.dataset.gridBg = String(appData.settings.gridBg)
   document.documentElement.dataset.cardSize = appData.settings.cardSize
 }

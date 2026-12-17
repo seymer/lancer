@@ -16,6 +16,7 @@ import { CountdownModal } from '../../components/CountdownModal'
 import { ConfirmModal } from '../../components/ConfirmModal'
 import { enableRoleKeyboardActivation } from '../../utils/keyboardActivation'
 import { showUndoToast } from '../../utils/toast'
+import { applyGlassIntensity } from '../../utils/appearance'
 import { restoreCountdownItem, splitExpiredCountdowns } from '../../utils/countdown'
 import { setConfirmPolicy } from '../../utils/confirmPolicy'
 import type { AppData, SidebarWidgetId, NoteItem, TimezoneConfig } from '../../types'
@@ -244,6 +245,7 @@ function applyTheme(theme: 'dark' | 'light' | 'auto') {
     : theme
   document.documentElement.setAttribute('data-theme', resolved)
   try { localStorage.setItem('lancer:theme', resolved) } catch { /* private mode */ }
+  applyGlassIntensity(appData.settings.glassIntensity)
 }
 
 function createCountdownModal(): void {

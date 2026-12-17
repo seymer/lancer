@@ -122,6 +122,14 @@ export class SettingsPanel {
           </div>
         </div>
         <div class="settings-row">
+          <span class="settings-row-label">${t('glassIntensity')}</span>
+          <div class="card-size-opts" role="group" aria-label="${t('glassIntensity')}">
+            ${(['off', 'subtle', 'standard', 'vivid'] as const).map(level => `
+              <button type="button" class="card-size-btn ${this.settings.glassIntensity === level ? 'active' : ''}" data-glass-option="${level}" aria-pressed="${this.settings.glassIntensity === level}">${t(`glass${level[0].toUpperCase()}${level.slice(1)}`)}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="settings-row">
           <span class="settings-row-label" id="gridBgLabel">${t('gridBg')}</span>
           <div class="toggle ${this.settings.gridBg ? 'on' : ''}" id="gridBgToggle" role="switch" aria-checked="${this.settings.gridBg}" aria-labelledby="gridBgLabel" tabindex="0"></div>
         </div>
@@ -250,6 +258,16 @@ export class SettingsPanel {
         btn.classList.add('active')
         btn.setAttribute('aria-pressed', 'true')
         this.settings.theme = btn.dataset.themeOption as 'dark' | 'light' | 'auto'
+        this.cbs.onSettingsChange(this.settings)
+      })
+    })
+
+    panel.querySelectorAll<HTMLButtonElement>('.card-size-btn[data-glass-option]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        panel.querySelectorAll('.card-size-btn[data-glass-option]').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false') })
+        btn.classList.add('active')
+        btn.setAttribute('aria-pressed', 'true')
+        this.settings.glassIntensity = btn.dataset.glassOption as AppSettings['glassIntensity']
         this.cbs.onSettingsChange(this.settings)
       })
     })
@@ -441,6 +459,7 @@ export class SettingsPanel {
       })
     }
     syncButtons('.card-size-btn[data-theme-option]', 'themeOption', this.settings.theme)
+    syncButtons('.card-size-btn[data-glass-option]', 'glassOption', this.settings.glassIntensity)
     syncButtons('.card-size-btn[data-size]', 'size', this.settings.cardSize)
     syncButtons('.card-size-btn[data-icon-style]', 'iconStyle', this.settings.iconStyle)
     syncButtons('.card-size-btn[data-open-link]', 'openLink', this.settings.openLinkIn)

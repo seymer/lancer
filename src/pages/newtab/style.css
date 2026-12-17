@@ -96,6 +96,16 @@
   --card-bg: var(--bg2);
   --card-bg-hover: var(--bg3);
   --topbar-bg: color-mix(in srgb, var(--bg) 88%, transparent);
+  /* Liquid glass material: intensity knobs are swapped by [data-glass].
+     `off` keeps the original opaque surfaces and untouched shadows. */
+  --glass-blur: 0px;
+  --glass-saturate: 100%;
+  --glass-bg: var(--bg2);
+  --glass-border: var(--border-h);
+  --glass-sheen: 0;
+  --glass-rim: rgba(255, 255, 255, .10);
+  --glass-shadow-color: rgba(0, 0, 0, .45);
+  --glass-shadow: var(--shadow-md);
   /* Night mode colors for world clock */
   --night-bg-start: rgba(30, 58, 138, 0.15);
   --night-bg-end: rgba(67, 56, 202, 0.15);
@@ -136,6 +146,8 @@
   --card-bg: #f9f9f9;
   --card-bg-hover: #f0f0f0;
   --topbar-bg: color-mix(in srgb, var(--bg) 92%, transparent);
+  --glass-rim: rgba(255, 255, 255, .85);
+  --glass-shadow-color: rgba(15, 23, 42, .16);
   /* Night mode: lavender ink on a pale lavender wash was ~1.5:1. */
   --night-bg-start: rgba(30, 58, 138, 0.12);
   --night-bg-end: rgba(67, 56, 202, 0.12);
@@ -147,6 +159,35 @@
 :root[data-theme="dark"] {
   --card-bg: var(--bg2);
   --card-bg-hover: var(--bg3);
+}
+
+/* Apple-glass inspired materials. Only the selected intensity applies a
+   translucent surface; `off` (or an unset value) keeps the original look. */
+:root[data-glass="subtle"] {
+  --glass-blur: 8px;
+  --glass-saturate: 130%;
+  --glass-sheen: .28;
+  --glass-bg: color-mix(in srgb, var(--bg2) 88%, transparent);
+  --glass-border: color-mix(in srgb, var(--border-h) 65%, var(--glass-rim));
+  --glass-shadow: 0 8px 24px var(--glass-shadow-color), inset 0 1px 0 var(--glass-rim);
+}
+
+:root[data-glass="standard"] {
+  --glass-blur: 16px;
+  --glass-saturate: 160%;
+  --glass-sheen: .42;
+  --glass-bg: color-mix(in srgb, var(--bg2) 76%, transparent);
+  --glass-border: color-mix(in srgb, var(--border-h) 45%, var(--glass-rim));
+  --glass-shadow: 0 12px 32px var(--glass-shadow-color), inset 0 1px 0 var(--glass-rim);
+}
+
+:root[data-glass="vivid"] {
+  --glass-blur: 24px;
+  --glass-saturate: 190%;
+  --glass-sheen: .58;
+  --glass-bg: color-mix(in srgb, var(--bg2) 62%, transparent);
+  --glass-border: color-mix(in srgb, var(--border-h) 25%, var(--glass-rim));
+  --glass-shadow: 0 16px 44px var(--glass-shadow-color), inset 0 1px 0 var(--glass-rim);
 }
 
 /* CJK has no case, so uppercase + wide tracking only adds noise and weakens
@@ -8905,3 +8946,66 @@ html.locale-swapping body { opacity: 0; transition: opacity .15s ease; }
     transform: none;
   }
 }
+
+/* ═══════════════════════════════════════════════
+   LIQUID GLASS SURFACES
+   These rules only match when the Appearance picker selects a glass level.
+   `off` matches nothing here, so the original opaque surfaces, borders and
+   shadows stay exactly as they were. The material is intentionally restrained:
+   a blurred, saturated tint plus a soft diagonal sheen and a bright top rim.
+   ═══════════════════════════════════════════════ */
+:root[data-glass="subtle"] { --glass-glow-a: .07; }
+:root[data-glass="standard"] { --glass-glow-a: .13; }
+:root[data-glass="vivid"] { --glass-glow-a: .20; }
+
+/* A low-contrast colour wash gives the blur something to refract. Kept behind
+   the existing grid overlay so the newtab still reads as the same page. */
+:root[data-glass]:not([data-glass="off"]) body {
+  background-image:
+    radial-gradient(900px 520px at 6% -8%, rgba(99, 102, 241, var(--glass-glow-a)), transparent 62%),
+    radial-gradient(760px 480px at 100% 4%, rgba(236, 72, 153, var(--glass-glow-a)), transparent 62%),
+    radial-gradient(820px 520px at 50% 112%, rgba(16, 185, 129, var(--glass-glow-a)), transparent 60%);
+}
+
+:root[data-glass]:not([data-glass="off"]) :is(
+  .topbar,
+  .widget-clock,
+  .widget-world-clock,
+  .widget-read-later,
+  .widget-note,
+  .widget-countdown,
+  .widget-daily-wisdom,
+  .widget-bookmark-pick,
+  .widget-focus-dialog,
+  .modal-box,
+  .read-later-select-modal,
+  .settings-panel
+) {
+  background-color: var(--glass-bg);
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, var(--glass-sheen)), transparent 46%);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+/* Inner panes sit on top of an already-blurred dialog, so they only need the
+   tint. Skipping a second backdrop-filter keeps typing and scrolling smooth. */
+:root[data-glass]:not([data-glass="off"]) :is(
+  .note-folders,
+  .rl-wb-search:not(:focus-within)
+) {
+  background-color: color-mix(in srgb, var(--bg3) 78%, transparent);
+  border-color: var(--glass-border);
+}
+
+/* Focus and hover states must keep their original signalling colour. */
+:root[data-glass]:not([data-glass="off"]) .rl-wb-search:focus-within {
+  border-color: var(--accent);
+}
+
+/* Light theme glass needs a deeper wash: a white panel on a white page loses
+   the material edge entirely. Darken only the tint, not the text tokens. */
+:root[data-theme="light"][data-glass="subtle"] { --glass-bg: color-mix(in srgb, var(--bg2) 92%, transparent); }
+:root[data-theme="light"][data-glass="standard"] { --glass-bg: color-mix(in srgb, color-mix(in srgb, var(--bg2) 91%, var(--bg4)) 84%, transparent); }
+:root[data-theme="light"][data-glass="vivid"] { --glass-bg: color-mix(in srgb, color-mix(in srgb, var(--bg2) 85%, var(--bg4)) 72%, transparent); }

@@ -67,6 +67,8 @@ export interface CountdownItem {
 export interface AppSettings {
   searchEngine: string
   theme: 'dark' | 'light' | 'auto'
+  /** Liquid-glass material strength, like an Appearance picker. */
+  glassIntensity: 'off' | 'subtle' | 'standard' | 'vivid'
   gridBg: boolean
   cardSize: CardSize
   iconStyle: RemixIconStyle

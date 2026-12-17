@@ -19,6 +19,7 @@ const WORKSPACE_DATA_PREFIX = 'lancer_workspace_'
 const DEFAULT_SETTINGS = {
   searchEngine: 'https://www.google.com/search?q=',
   theme: 'dark' as const,
+  glassIntensity: 'standard' as const,
   gridBg: true,
   cardSize: 's' as const,
   iconStyle: 'line' as const,
@@ -645,6 +646,9 @@ export function normalizeSettings(
     ...defaults,
     searchEngine: typeof raw.searchEngine === 'string' && VALID_SEARCH_ENGINES.includes(raw.searchEngine) ? raw.searchEngine : defaults.searchEngine,
     theme: raw.theme === 'dark' || raw.theme === 'light' || raw.theme === 'auto' ? raw.theme : defaults.theme,
+    glassIntensity: raw.glassIntensity === 'off' || raw.glassIntensity === 'subtle'
+      || raw.glassIntensity === 'standard' || raw.glassIntensity === 'vivid'
+      ? raw.glassIntensity : defaults.glassIntensity,
     gridBg: typeof raw.gridBg === 'boolean' ? raw.gridBg : defaults.gridBg,
     cardSize: raw.cardSize === 's' || raw.cardSize === 'm' || raw.cardSize === 'l' ? raw.cardSize : defaults.cardSize,
     iconStyle: raw.iconStyle === 'line' || raw.iconStyle === 'fill' ? raw.iconStyle : defaults.iconStyle,
