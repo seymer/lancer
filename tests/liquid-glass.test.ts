@@ -32,6 +32,13 @@ describe('liquid glass appearance', () => {
     }
   })
 
+  it('keeps all four level buttons on one row in every locale', () => {
+    expect(settingsSource).toContain('class="settings-row settings-row--glass"')
+    expect(newtabCss).toMatch(/\.settings-row--glass \{[^}]*flex-direction: column/)
+    expect(newtabCss).toMatch(/\.settings-row--glass \.card-size-opts \{[^}]*flex-wrap: nowrap/)
+    expect(newtabCss).toMatch(/\.settings-row--glass \.card-size-opts \{[^}]*justify-content: space-between/)
+  })
+
   it('applies the material before first paint and mirrors it onto <html>', () => {
     expect(themeInit).toContain("localStorage.getItem('lancer:glass')")
     expect(themeInit).toContain("document.documentElement.dataset.glass = glass")

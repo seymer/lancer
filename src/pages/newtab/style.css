@@ -7531,6 +7531,21 @@ select.form-input {
   padding: 5px 6px;
 }
 
+/* Four material levels plus "Glass material" cannot share one 251px line in
+   English without shrinking the text. Put the label above the choices and let
+   the four full-size buttons occupy one even row instead of wrapping. */
+.settings-row--glass {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.settings-row--glass .card-size-opts {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 4px;
+}
+
 .toggle {
   width: 34px;
   height: 19px;

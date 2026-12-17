@@ -121,7 +121,7 @@ export class SettingsPanel {
             <button type="button" class="card-size-btn ${this.settings.theme === 'auto' ? 'active' : ''}" data-theme-option="auto">${t('themeAuto')}</button>
           </div>
         </div>
-        <div class="settings-row">
+        <div class="settings-row settings-row--glass">
           <span class="settings-row-label">${t('glassIntensity')}</span>
           <div class="card-size-opts" role="group" aria-label="${t('glassIntensity')}">
             ${(['off', 'subtle', 'standard', 'vivid'] as const).map(level => `
