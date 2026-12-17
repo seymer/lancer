@@ -9,10 +9,6 @@
     if (theme === 'dark' || theme === 'light') {
       document.documentElement.dataset.theme = theme
     }
-    var glass = localStorage.getItem('lancer:glass')
-    if (glass === 'off' || glass === 'subtle' || glass === 'standard' || glass === 'vivid') {
-      document.documentElement.dataset.glass = glass
-    }
   } catch (e) {
     /* localStorage can be unavailable; the app applies the theme after boot. */
   }

@@ -5,7 +5,6 @@ import { initLocale, t } from '../../i18n'
 import { escHtml, escAttr } from '../../utils/escHtml'
 import { closeExtraNewTabs } from '../../utils/tabCleanup'
 import { filterOpenableUrls, normalizeLinkForMatch } from '../../utils/openLink'
-import { applyGlassIntensity } from '../../utils/appearance'
 
 /* ── DOM refs ── */
 const $ = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null
@@ -196,7 +195,6 @@ async function init() {
     : themeSetting
   document.documentElement.dataset.theme = resolvedTheme
   try { localStorage.setItem('lancer:theme', resolvedTheme) } catch { /* private mode */ }
-  applyGlassIntensity(data.settings.glassIntensity)
 
   setDisabled(btnCurrent, true)
   setDisabled(btnRestore, true)
