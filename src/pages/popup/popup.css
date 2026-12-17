@@ -818,77 +818,182 @@ button:focus-visible {
 
 /* ═══════════════════════════════════════════════
    LIQUID GLASS SURFACES
-   Mirrors the newtab Appearance picker. `off` matches none of these rules,
-   so the popup keeps its original flat surfaces.
+   Mirrors the newtab Appearance picker: refractive rim, tint, specular rim
+   and a drifting ambient backdrop. `off` matches none of these rules, so the
+   popup keeps its original flat surfaces.
    ═══════════════════════════════════════════════ */
+@keyframes glassAmbient {
+  0% { background-position: 0% 0%, 100% 100%, 100% 0%; }
+  50% { background-position: 12% 10%, 88% 90%, 86% 12%; }
+  100% { background-position: 4% 16%, 96% 82%, 92% 6%; }
+}
+
 :root {
-  --glass-rim: rgba(255, 255, 255, .85);
-  --glass-shadow-color: rgba(15, 23, 42, .16);
+  --glass-rim: rgba(255, 255, 255, .9);
+  --glass-shadow-color: rgba(15, 23, 42, .18);
+  --glass-url: blur(0px);
+  --glass-glow-a: 0;
+  --glass-lit: 0;
 }
 
 [data-theme="dark"] {
-  --glass-rim: rgba(255, 255, 255, .10);
+  --glass-rim: rgba(255, 255, 255, .1);
   --glass-shadow-color: rgba(0, 0, 0, .45);
 }
 
 :root[data-glass="subtle"] {
-  --glass-blur: 6px;
-  --glass-saturate: 130%;
-  --glass-sheen: .28;
-  --glass-glow-a: .07;
-  --glass-bg: color-mix(in srgb, var(--bg2) 92%, transparent);
-  --glass-border: color-mix(in srgb, var(--border-h) 65%, var(--glass-rim));
-  --glass-shadow: 0 6px 16px var(--glass-shadow-color), inset 0 1px 0 var(--glass-rim);
+  --glass-blur: 1.5px;
+  --glass-saturate: 135%;
+  --glass-sheen: .34;
+  --glass-glow-a: .12;
+  --glass-bg: color-mix(in srgb, var(--bg2) 88%, transparent);
+  --glass-border: color-mix(in srgb, var(--border-h) 60%, var(--glass-rim));
+  --glass-shadow: 0 6px 18px var(--glass-shadow-color), inset 0 1px 0 rgba(255, 255, 255, calc(var(--glass-sheen) * .55)), inset 0 -1px 0 rgba(0, 0, 0, calc(var(--glass-sheen) * .28));
 }
 
 :root[data-glass="standard"] {
-  --glass-blur: 10px;
-  --glass-saturate: 160%;
-  --glass-sheen: .42;
-  --glass-glow-a: .13;
-  --glass-bg: color-mix(in srgb, var(--bg2) 82%, transparent);
-  --glass-border: color-mix(in srgb, var(--border-h) 45%, var(--glass-rim));
-  --glass-shadow: 0 8px 22px var(--glass-shadow-color), inset 0 1px 0 var(--glass-rim);
+  --glass-blur: 2.5px;
+  --glass-saturate: 170%;
+  --glass-sheen: .5;
+  --glass-glow-a: .2;
+  --glass-bg: color-mix(in srgb, var(--bg2) 76%, transparent);
+  --glass-border: color-mix(in srgb, var(--border-h) 40%, var(--glass-rim));
+  --glass-shadow: 0 8px 24px var(--glass-shadow-color), inset 0 1px 0 rgba(255, 255, 255, calc(var(--glass-sheen) * .6)), inset 0 -1px 0 rgba(0, 0, 0, calc(var(--glass-sheen) * .3));
 }
 
 :root[data-glass="vivid"] {
-  --glass-blur: 16px;
-  --glass-saturate: 190%;
-  --glass-sheen: .58;
-  --glass-glow-a: .20;
-  --glass-bg: color-mix(in srgb, var(--bg2) 70%, transparent);
-  --glass-border: color-mix(in srgb, var(--border-h) 25%, var(--glass-rim));
-  --glass-shadow: 0 12px 30px var(--glass-shadow-color), inset 0 1px 0 var(--glass-rim);
+  --glass-blur: 4px;
+  --glass-saturate: 210%;
+  --glass-sheen: .68;
+  --glass-glow-a: .3;
+  --glass-bg: color-mix(in srgb, var(--bg2) 62%, transparent);
+  --glass-border: color-mix(in srgb, var(--border-h) 22%, var(--glass-rim));
+  --glass-shadow: 0 12px 32px var(--glass-shadow-color), inset 0 1px 0 rgba(255, 255, 255, calc(var(--glass-sheen) * .7)), inset 0 -1px 0 rgba(0, 0, 0, calc(var(--glass-sheen) * .35));
 }
 
-:root[data-theme="light"][data-glass="standard"] { --glass-bg: color-mix(in srgb, color-mix(in srgb, var(--bg2) 91%, var(--bg3)) 82%, transparent); }
-:root[data-theme="light"][data-glass="vivid"] { --glass-bg: color-mix(in srgb, color-mix(in srgb, var(--bg2) 85%, var(--bg3)) 70%, transparent); }
+:root[data-theme="light"][data-glass="subtle"] {
+  --glass-bg: color-mix(in srgb, var(--bg2) 90%, transparent);
+  --glass-glow-a: .1;
+}
+:root[data-theme="light"][data-glass="standard"] {
+  --glass-bg: color-mix(in srgb, color-mix(in srgb, var(--bg2) 91%, var(--bg3)) 80%, transparent);
+  --glass-glow-a: .16;
+}
+:root[data-theme="light"][data-glass="vivid"] {
+  --glass-bg: color-mix(in srgb, color-mix(in srgb, var(--bg2) 85%, var(--bg3)) 68%, transparent);
+  --glass-glow-a: .24;
+}
 
-/* Give the blur a little colour to work with inside a 300px surface. */
+/* Colour blobs behind the compact popup give blur and refraction something to
+   work with in a 300px-wide window. */
 :root[data-glass]:not([data-glass="off"]) body {
+  background-color: var(--bg);
   background-image:
-    radial-gradient(300px 180px at 0% 0%, rgba(99, 102, 241, var(--glass-glow-a)), transparent 70%),
-    radial-gradient(280px 180px at 100% 100%, rgba(16, 185, 129, var(--glass-glow-a)), transparent 70%);
+    radial-gradient(70% 55% at 0% 0%, rgba(99, 102, 241, var(--glass-glow-a)), transparent 70%),
+    radial-gradient(65% 55% at 100% 100%, rgba(236, 72, 153, var(--glass-glow-a)), transparent 70%),
+    radial-gradient(55% 45% at 90% 10%, rgba(16, 185, 129, var(--glass-glow-a)), transparent 70%);
+  background-size: 170% 170%;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-position: 0% 0%, 100% 100%, 100% 0%;
+  animation: glassAmbient 18s ease-in-out infinite alternate;
+}
+
+:root[data-glass]:not([data-glass="off"]) :is(
+  .popup-header,
+  .popup-preview:not(.is-invalid),
+  .popup-action,
+  .popup-select-head,
+  .popup-select-row,
+  .popup-toast.is-visible
+) {
+  background-color: var(--glass-bg);
+  background-image:
+    radial-gradient(180px circle at var(--glass-mx, 50%) var(--glass-my, 0%), rgba(255, 255, 255, calc(var(--glass-sheen) * .42 * var(--glass-lit))), transparent 62%),
+    linear-gradient(135deg, rgba(255, 255, 255, calc(var(--glass-sheen) * .36)), rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, calc(var(--glass-sheen) * .12)) 100%);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-url) blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: var(--glass-url) blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+/* Position hosts for the 1px rim. Popup action buttons already own ::after
+   for their expanded hit area, so they use the inset shadow above instead. */
+:root[data-glass]:not([data-glass="off"]) :is(
+  .popup-header,
+  .popup-preview:not(.is-invalid),
+  .popup-select-head,
+  .popup-select-row,
+  .popup-toast.is-visible
+) {
+  position: relative;
 }
 
 :root[data-glass]:not([data-glass="off"]) :is(
   .popup-header,
   .popup-preview:not(.is-invalid),
   .popup-select-head,
+  .popup-select-row,
   .popup-toast.is-visible
-) {
-  background-color: var(--glass-bg);
-  background-image: linear-gradient(135deg, rgba(255, 255, 255, var(--glass-sheen)), transparent 50%);
-  box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(140deg,
+    rgba(255, 255, 255, calc(var(--glass-sheen) * 1.35)) 0%,
+    rgba(255, 255, 255, calc(var(--glass-sheen) * .45)) 14%,
+    rgba(255, 255, 255, 0) 34%,
+    rgba(255, 255, 255, 0) 64%,
+    rgba(255, 255, 255, calc(var(--glass-sheen) * .22)) 84%,
+    rgba(255, 255, 255, calc(var(--glass-sheen) * .7)) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
 }
 
-/* Use outline so the 1px rim cannot reflow the compact popup rows. */
-:root[data-glass]:not([data-glass="off"]) :is(
-  .popup-preview:not(.is-invalid),
-  .popup-toast.is-visible
-) {
-  outline: 1px solid var(--glass-border);
-  outline-offset: -1px;
+:root[data-glass]:not([data-glass="off"]) [data-glass-lit] { --glass-lit: 1; }
+
+/* Action button states must still read as states on top of glass. */
+:root[data-glass]:not([data-glass="off"]) .popup-action:hover {
+  background-color: color-mix(in srgb, var(--bg3) 62%, transparent);
+}
+
+:root[data-glass]:not([data-glass="off"]) .popup-action:active {
+  background-color: color-mix(in srgb, var(--bg4) 70%, transparent);
+}
+
+:root[data-glass]:not([data-glass="off"]) .popup-action.primary {
+  background-color: color-mix(in srgb, var(--accent) 22%, var(--glass-bg));
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--glass-border));
+}
+
+:root[data-glass]:not([data-glass="off"]) .popup-action.is-disabled {
+  background-color: color-mix(in srgb, var(--bg2) 68%, transparent);
+  border-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+:root[data-glass]:not([data-glass="off"]) .popup-action-icon {
+  background-color: color-mix(in srgb, var(--bg2) 60%, transparent);
+}
+
+:root[data-glass]:not([data-glass="off"]) .popup-select-row:hover,
+:root[data-glass]:not([data-glass="off"]) .popup-select-row:focus-within {
+  background-color: color-mix(in srgb, var(--bg3) 62%, transparent);
+}
+
+/* Inputs keep their accent focus ring; only the idle fill becomes glassy. */
+:root[data-glass]:not([data-glass="off"]) .popup-select-input:not(:focus) {
+  background-color: color-mix(in srgb, var(--glass-bg) 78%, transparent);
+  border-color: var(--glass-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-glass]:not([data-glass="off"]) body { animation: none; }
 }

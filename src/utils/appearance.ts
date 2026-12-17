@@ -1,4 +1,5 @@
 import type { AppSettings } from '../types'
+import { refreshLiquidGlass } from './liquidGlass'
 
 export type GlassIntensity = AppSettings['glassIntensity']
 export const GLASS_INTENSITIES: GlassIntensity[] = ['off', 'subtle', 'standard', 'vivid']
@@ -10,4 +11,5 @@ export const GLASS_INTENSITIES: GlassIntensity[] = ['off', 'subtle', 'standard',
 export function applyGlassIntensity(intensity: GlassIntensity): void {
   document.documentElement.dataset.glass = intensity
   try { localStorage.setItem('lancer:glass', intensity) } catch { /* private mode */ }
+  refreshLiquidGlass()
 }
