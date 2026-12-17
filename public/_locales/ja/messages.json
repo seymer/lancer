@@ -4,5 +4,11 @@
   },
   "extDescription": {
     "message": "カスタム新規タブ：クイックリンク、検索、メモ — すべてローカル保存"
+  },
+  "cmdSaveCurrent": {
+    "message": "現在のタブを後で読むに保存"
+  },
+  "cmdSaveAll": {
+    "message": "このウィンドウのすべてのタブを後で読むに保存"
   }
 }

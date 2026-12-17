@@ -992,6 +992,14 @@ function isValidRlRecord(rec: unknown): rec is ReadLaterSyncRecord {
 
 let rlSyncCache: Map<string, ReadLaterSyncRecord> | null = null
 
+/**
+ * Drop the in-memory sync cache so a long-lived context (the service worker)
+ * re-reads storage.sync before merging, instead of trusting a stale snapshot.
+ */
+export function resetReadLaterSyncCache(): void {
+  rlSyncCache = null
+}
+
 function rlSignature(rec: ReadLaterSyncRecord): string {
   const { u: _u, d: _d, ...rest } = rec
   return JSON.stringify(rest)

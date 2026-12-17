@@ -1,7 +1,10 @@
 import type { CalendarNote, LanguageSetting } from './types'
 import { resolveLocale } from './i18n'
 import { remindersForNote } from './utils/reminders'
-import { updateTabBadge } from './utils/tabBadge'
+import { isRealWebTab, updateTabBadge } from './utils/tabBadge'
+import { getReadLaterData, resetReadLaterSyncCache, saveReadLaterData } from './store/storage'
+import { addCurrentTab, addTabsAsGroup } from './utils/readLaterCollect'
+import { retryTabOperation } from './utils/tabCleanup'
 
 const STATE_KEY = 'sidePanelOpen'
 const NOTES_KEY = 'lancer_calendar_notes'
@@ -157,27 +160,87 @@ chrome.notifications.onClicked.addListener((id) => {
 
 chrome.runtime.onStartup.addListener(() => {
   void rescheduleReminders()
-  void updateTabBadge()
+  refreshTabBadge()
 })
 chrome.runtime.onInstalled.addListener(() => {
   void rescheduleReminders()
-  void updateTabBadge()
+  refreshTabBadge()
 })
 void rescheduleReminders()
 
 // ── Tab-count badge ─────────────────────────────────────────────────
 
 let badgeTimer: ReturnType<typeof setTimeout> | null = null
+/** Keep a save confirmation badge visible instead of letting tab events replace it. */
+let badgeHoldUntil = 0
+function refreshTabBadge(): void {
+  if (Date.now() < badgeHoldUntil) return
+  void updateTabBadge()
+}
 function scheduleBadgeUpdate(): void {
   if (badgeTimer) clearTimeout(badgeTimer)
-  badgeTimer = setTimeout(() => { badgeTimer = null; void updateTabBadge() }, 200)
+  badgeTimer = setTimeout(() => { badgeTimer = null; refreshTabBadge() }, 200)
+}
+async function flashBadge(text: string, color: string): Promise<void> {
+  badgeHoldUntil = Date.now() + 1400
+  try {
+    await chrome.action.setBadgeText({ text })
+    await chrome.action.setBadgeBackgroundColor({ color })
+  } catch { /* ignore */ }
+  setTimeout(() => {
+    badgeHoldUntil = 0
+    void updateTabBadge()
+  }, 1400)
 }
 
-chrome.tabs.onCreated.addListener(() => { void updateTabBadge() })
-chrome.tabs.onRemoved.addListener(() => { void updateTabBadge() })
+// ── Extension commands (work without opening the popup) ─────────────
+
+export async function saveCurrentTabFromCommand(): Promise<void> {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true })
+  if (!tab?.id || !tab.url || !isRealWebTab(tab.url)) {
+    await flashBadge('!', '#b35a5a')
+    return
+  }
+  resetReadLaterSyncCache()
+  const data = await getReadLaterData()
+  const added = addCurrentTab(data, { url: tab.url, title: tab.title })
+  if (added) await saveReadLaterData(data)
+  await flashBadge(added ? '✓' : '=', '#3d7a4a')
+  // Match the popup's "Save & close": a newly saved tab is stashed and closed.
+  if (added) await retryTabOperation(() => chrome.tabs.remove(tab.id!))
+}
+
+export async function saveAllTabsFromCommand(): Promise<void> {
+  const tabs = await chrome.tabs.query({ currentWindow: true })
+  const valid = tabs.filter(tab => tab.url && isRealWebTab(tab.url))
+  if (valid.length === 0) {
+    await flashBadge('!', '#b35a5a')
+    return
+  }
+  resetReadLaterSyncCache()
+  const data = await getReadLaterData()
+  const added = addTabsAsGroup(data, valid.map(tab => ({ url: tab.url!, title: tab.title })))
+  if (added > 0) await saveReadLaterData(data)
+  await flashBadge('✓', '#3d7a4a')
+  const ids = valid.map(tab => tab.id).filter((id): id is number => id != null)
+  if (ids.length > 0) await retryTabOperation(() => chrome.tabs.remove(ids))
+}
+
+chrome.commands?.onCommand.addListener((command) => {
+  const task = command === 'save-current-tab'
+    ? saveCurrentTabFromCommand()
+    : command === 'save-all-tabs'
+      ? saveAllTabsFromCommand()
+      : null
+  if (!task) return
+  void task.catch(() => { void flashBadge('!', '#b35a5a') })
+})
+
+chrome.tabs.onCreated.addListener(() => { refreshTabBadge() })
+chrome.tabs.onRemoved.addListener(() => { refreshTabBadge() })
 // onUpdated also fires for title/favicon/loading changes, so debounce it.
 chrome.tabs.onUpdated.addListener(scheduleBadgeUpdate)
-void updateTabBadge()
+refreshTabBadge()
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'reschedule-reminders') {

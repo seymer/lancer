@@ -4,5 +4,11 @@
   },
   "extDescription": {
     "message": "自訂新分頁：快速連結、搜尋與筆記 — 資料全部本機儲存"
+  },
+  "cmdSaveCurrent": {
+    "message": "儲存目前分頁到稍後閱讀"
+  },
+  "cmdSaveAll": {
+    "message": "儲存目前視窗所有分頁到稍後閱讀"
   }
 }

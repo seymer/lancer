@@ -4,5 +4,11 @@
   },
   "extDescription": {
     "message": "自定义新标签页：快捷链接、搜索与笔记 — 数据全部本地存储"
+  },
+  "cmdSaveCurrent": {
+    "message": "保存当前标签页到稍后阅读"
+  },
+  "cmdSaveAll": {
+    "message": "保存当前窗口所有标签页到稍后阅读"
   }
 }

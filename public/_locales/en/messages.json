@@ -4,5 +4,11 @@
   },
   "extDescription": {
     "message": "Custom New Tab: Quick Links, Search, and Notes – All Data Stored Locally"
+  },
+  "cmdSaveCurrent": {
+    "message": "Save current tab to Read Later"
+  },
+  "cmdSaveAll": {
+    "message": "Save all tabs in this window to Read Later"
   }
 }
