@@ -757,11 +757,12 @@ function initKeyboardShortcuts(): void {
 
   const isOverlayActive = (el: HTMLElement): boolean =>
     el.classList.contains('visible') || el.classList.contains('open') ||
+    el.classList.contains('widget-focus-overlay') ||
     (el.style.display !== '' && el.style.display !== 'none')
 
   const activeOverlay = (): HTMLElement | null => {
     const overlays = Array.from(document.querySelectorAll<HTMLElement>(
-      '.modal-overlay, .settings-overlay, .calendar-popover, .read-later-select-overlay, .quick-links-dropdown, .workspace-dropdown'
+      '.modal-overlay, .settings-overlay, .calendar-popover, .read-later-select-overlay, .quick-links-dropdown, .workspace-dropdown, .widget-focus-overlay'
     ))
       .filter(isOverlayActive)
     return overlays[overlays.length - 1] ?? null

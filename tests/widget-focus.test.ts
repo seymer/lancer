@@ -501,6 +501,15 @@ describe('read later expanded workbench', () => {
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }))
     expect(overlay.querySelector('[data-wb-view="default"]')?.getAttribute('aria-pressed')).toBe('true')
     expect(overlay.querySelectorAll('.rl-wb-section')).toHaveLength(2)
+
+    // ArrowDown in the search box moves into the list, and shortcuts keep
+    // working when focus is outside the workbench body.
+    search.focus()
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+    expect(document.activeElement).toBe(overlay.querySelector('.rl-wb-item[data-id="u1"] .rl-wb-item-title'))
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true }))
+    expect(document.activeElement).toBe(search)
   })
 
   it('groups by domain, labels local files and collapses sections', async () => {

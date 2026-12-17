@@ -11,7 +11,7 @@ import { saveAsBookmarkFolder, saveAsNavGroup, type TransferItem } from '../util
 import { showUndoToast } from '../utils/toast'
 import { formatRelativeTime } from '../utils/time'
 import type { ConfirmOptions } from './ConfirmModal'
-import { DialogFocusScope } from './dialogA11y'
+import { DialogFocusScope, getTopmostDialog } from './dialogA11y'
 import { WidgetFocusShell } from './WidgetFocusShell'
 
 /** Sentinel for selection mode when source is ungrouped items */
@@ -54,6 +54,7 @@ export class ReadLaterWidget {
   private wbQuery = ''
   private wbSearchInput: HTMLInputElement | null = null
   private wbListEl: HTMLElement | null = null
+  private wbKeyHandler: ((e: KeyboardEvent) => void) | null = null
 
   constructor(options: ReadLaterWidgetOptions) {
     this.options = options
@@ -1911,6 +1912,10 @@ export class ReadLaterWidget {
         return false
       },
       onClose: () => {
+        if (this.wbKeyHandler) {
+          document.removeEventListener('keydown', this.wbKeyHandler)
+          this.wbKeyHandler = null
+        }
         this.wbSearchInput = null
         this.wbListEl = null
         this.wbQuery = ''
@@ -1921,11 +1926,11 @@ export class ReadLaterWidget {
         <div class="rl-wb-toolbar">
           <div class="rl-wb-search">
             <i class="ri-search-line" aria-hidden="true"></i>
-            <input type="search" class="rl-wb-search-input" placeholder="${escAttr(t('readLaterSearchPlaceholder'))}" aria-label="${escAttr(t('readLaterSearchPlaceholder'))}" autocomplete="off" spellcheck="false">
+            <input type="search" class="rl-wb-search-input" placeholder="${escAttr(t('readLaterSearchPlaceholder'))}" aria-label="${escAttr(t('readLaterSearchPlaceholder'))}" title="${escAttr(t('readLaterSearchPlaceholder'))} (Ctrl/⌘+F)" aria-keyshortcuts="Control+F Meta+F" autocomplete="off" spellcheck="false">
           </div>
           <div class="rl-wb-viewtoggle">
-            <button type="button" data-wb-view="default" aria-pressed="${String(this.viewMode === 'default')}">${escHtml(t('readLaterViewDefault'))}</button>
-            <button type="button" data-wb-view="byDomain" aria-pressed="${String(this.viewMode === 'byDomain')}">${escHtml(t('readLaterViewByDomain'))}</button>
+            <button type="button" data-wb-view="default" aria-pressed="${String(this.viewMode === 'default')}" title="${escAttr(t('readLaterViewDefault'))} (Ctrl/⌘+Enter)" aria-keyshortcuts="Control+Enter Meta+Enter">${escHtml(t('readLaterViewDefault'))}</button>
+            <button type="button" data-wb-view="byDomain" aria-pressed="${String(this.viewMode === 'byDomain')}" title="${escAttr(t('readLaterViewByDomain'))} (Ctrl/⌘+Enter)" aria-keyshortcuts="Control+Enter Meta+Enter">${escHtml(t('readLaterViewByDomain'))}</button>
           </div>
         </div>
         <div class="rl-wb-actions">
@@ -1942,7 +1947,10 @@ export class ReadLaterWidget {
     `
     this.wbSearchInput = body.querySelector<HTMLInputElement>('.rl-wb-search-input')
     this.wbListEl = body.querySelector<HTMLElement>('#rlWbList')
-    body.addEventListener('keydown', (e) => this.onWorkbenchKeydown(e, body))
+    // Document-level so the shortcuts also work after clicking a non-focusable
+    // part of the dialog (header, toolbar gap, list background).
+    this.wbKeyHandler = (e) => this.onWorkbenchKeydown(e)
+    document.addEventListener('keydown', this.wbKeyHandler)
     this.wbSearchInput!.addEventListener('input', () => {
       this.wbQuery = this.wbSearchInput!.value
       this.renderWorkbenchList()
@@ -1969,7 +1977,23 @@ export class ReadLaterWidget {
   }
 
   /** Keyboard parity with the Notes workbench: search, view toggle, row arrows. */
-  private onWorkbenchKeydown(e: KeyboardEvent, body: HTMLElement): void {
+  private onWorkbenchKeydown(e: KeyboardEvent): void {
+    const body = this.focusShell.body
+    const dialog = body?.closest<HTMLElement>('.widget-focus-dialog')
+    if (!body || !dialog || getTopmostDialog() !== dialog) return
+    if (e.defaultPrevented || e.isComposing || e.repeat) return
+
+    // ArrowDown from the search box moves into the list.
+    const active = document.activeElement as HTMLElement | null
+    if (e.key === 'ArrowDown' && active?.classList.contains('rl-wb-search-input')) {
+      const first = body.querySelector<HTMLElement>('.rl-wb-item .read-later-item-cb, .rl-wb-item .rl-wb-item-title')
+      if (first) {
+        e.preventDefault()
+        first.focus()
+      }
+      return
+    }
+
     if ((e.metaKey || e.ctrlKey) && !e.altKey) {
       const key = e.key.toLowerCase()
       if (key === 'f') {
@@ -1987,7 +2011,6 @@ export class ReadLaterWidget {
       }
     }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-    const active = document.activeElement as HTMLElement | null
     const row = active?.closest<HTMLElement>('.rl-wb-item')
     if (!row) return
     const rows = [...(this.wbListEl?.querySelectorAll<HTMLElement>('.rl-wb-item') ?? [])]

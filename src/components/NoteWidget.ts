@@ -23,6 +23,7 @@ import {
 } from '../utils/markdown'
 import { IMPORT_LIMITS, cleanString } from '../validation'
 import type { ConfirmOptions } from './ConfirmModal'
+import { getTopmostDialog } from './dialogA11y'
 import { WidgetFocusShell } from './WidgetFocusShell'
 
 export interface NoteWidgetOptions {
@@ -118,6 +119,7 @@ export class NoteWidget {
   private newNoteId: string | null = null
   private dragNoteId: string | null = null
   private dragFolderId: string | null = null
+  private workbenchKeyHandler: ((e: KeyboardEvent) => void) | null = null
   /** Last rendered sidebar markup, so unchanged re-renders keep DOM + focus. */
   private lastWidgetMarkup = ''
   private readonly onDateTick = () => this.refreshDates()
@@ -633,6 +635,10 @@ export class NoteWidget {
     })
     body.innerHTML = this.workbenchMarkup()
     this.bindWorkbench(body)
+    // Listen on the document so shortcuts keep working when focus is on the
+    // dialog header or the page behind it, not only inside the body.
+    this.workbenchKeyHandler = (e) => this.onWorkbenchKeydown(e)
+    document.addEventListener('keydown', this.workbenchKeyHandler)
     this.wbQuery = ''
     this.wbMode = 'edit'
     this.newNoteId = null
@@ -664,6 +670,10 @@ export class NoteWidget {
   }
 
   private handleWorkbenchClose(): void {
+    if (this.workbenchKeyHandler) {
+      document.removeEventListener('keydown', this.workbenchKeyHandler)
+      this.workbenchKeyHandler = null
+    }
     this.discardEmptyNewNote()
     this.flushSave()
     this.selectedNoteId = null
@@ -697,7 +707,7 @@ export class NoteWidget {
           <div class="note-list-toolbar">
             <div class="note-wb-search">
               <i class="ri-search-line" aria-hidden="true"></i>
-              <input type="search" class="note-wb-search-input" placeholder="${escAttr(t('noteSearchPlaceholder'))}" aria-label="${escAttr(t('noteSearchPlaceholder'))}" autocomplete="off" spellcheck="false">
+              <input type="search" class="note-wb-search-input" placeholder="${escAttr(t('noteSearchPlaceholder'))}" aria-label="${escAttr(t('noteSearchPlaceholder'))}" title="${escAttr(t('noteSearchPlaceholder'))} (Ctrl/⌘+F)" aria-keyshortcuts="Control+F Meta+F" autocomplete="off" spellcheck="false">
             </div>
             <select class="note-sort-select" aria-label="${escAttr(t('noteSortLabel'))}" title="${escAttr(t('noteSortLabel'))}">
               ${this.noteSortOptionsMarkup()}
@@ -753,24 +763,49 @@ export class NoteWidget {
     list.addEventListener('dragstart', (e) => this.onRowDragStart(e))
     list.addEventListener('dragend', () => this.clearDrag())
 
-    body.addEventListener('keydown', (e) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey) return
-      const key = e.key.toLowerCase()
-      if (key === 'n') {
+  }
+
+  /**
+   * Workbench shortcuts. Alt+N is used for a new note because Chrome reserves
+   * Cmd/Ctrl+N for opening a new window. e.code keeps Option+N working on
+   * macOS, where Option+N is normally a dead key.
+   */
+  private onWorkbenchKeydown(e: KeyboardEvent): void {
+    const body = this.shell.body
+    const dialog = body?.closest<HTMLElement>('.widget-focus-dialog')
+    if (!body || !dialog || getTopmostDialog() !== dialog) return
+    if (e.defaultPrevented || e.isComposing || e.repeat) return
+
+    if (e.altKey && !e.shiftKey && e.code === 'KeyN') {
+      e.preventDefault()
+      this.createNote()
+      return
+    }
+
+    // ArrowDown from the search box moves into the note list.
+    const active = document.activeElement as HTMLElement | null
+    if (e.key === 'ArrowDown' && active?.classList.contains('note-wb-search-input')) {
+      const firstRow = body.querySelector<HTMLElement>('.note-list-row .note-list-btn')
+      if (firstRow) {
         e.preventDefault()
-        this.createNote()
-      } else if (key === 'f') {
-        const search = app.querySelector<HTMLInputElement>('.note-wb-search-input')
-        if (search) {
-          e.preventDefault()
-          search.focus()
-          search.select()
-        }
-      } else if (key === 'enter') {
-        e.preventDefault()
-        this.setEditorMode(this.wbMode === 'edit' ? 'preview' : 'edit')
+        firstRow.focus()
       }
-    })
+      return
+    }
+
+    if (!(e.metaKey || e.ctrlKey) || e.altKey) return
+    const key = e.key.toLowerCase()
+    if (key === 'f') {
+      const search = body.querySelector<HTMLInputElement>('.note-wb-search-input')
+      if (search) {
+        e.preventDefault()
+        search.focus()
+        search.select()
+      }
+    } else if (key === 'enter') {
+      e.preventDefault()
+      this.setEditorMode(this.wbMode === 'edit' ? 'preview' : 'edit')
+    }
   }
 
   private onListKeydown(e: KeyboardEvent): void {
@@ -978,7 +1013,7 @@ export class NoteWidget {
     if (actions) {
       actions.innerHTML = isTrash
         ? `<button type="button" class="note-toolbar-btn note-trash-empty" ${this.notes.some(note => !!note.deletedAt) ? '' : 'disabled'} aria-label="${escAttr(t('noteEmptyTrash'))}" title="${escAttr(t('noteEmptyTrash'))}"><i class="ri-delete-bin-6-line" aria-hidden="true"></i></button>`
-        : `<button type="button" class="note-toolbar-btn note-new-btn" aria-label="${escAttr(t('noteNewNote'))}" title="${escAttr(t('noteNewNote'))}"><i class="ri-add-line" aria-hidden="true"></i></button>`
+        : `<button type="button" class="note-toolbar-btn note-new-btn" aria-label="${escAttr(t('noteNewNote'))}" title="${escAttr(t('noteNewNote'))} (Alt+N)" aria-keyshortcuts="Alt+N"><i class="ri-add-line" aria-hidden="true"></i></button>`
     }
 
     const notes = this.listNotes()
@@ -1629,8 +1664,8 @@ export class NoteWidget {
           </label>
           <span class="note-ed-spacer"></span>
           <div class="note-ed-mode" role="group" aria-label="${escAttr(t('noteViewMode'))}">
-            <button type="button" class="note-ed-mode-btn" data-note-mode="edit" aria-pressed="${mode === 'edit'}">${escHtml(t('noteEdit'))}</button>
-            <button type="button" class="note-ed-mode-btn" data-note-mode="preview" aria-pressed="${mode === 'preview'}">${escHtml(t('notePreview'))}</button>
+            <button type="button" class="note-ed-mode-btn" data-note-mode="edit" aria-pressed="${mode === 'edit'}" title="${escAttr(t('noteEdit'))} (Ctrl/⌘+Enter)" aria-keyshortcuts="Control+Enter Meta+Enter">${escHtml(t('noteEdit'))}</button>
+            <button type="button" class="note-ed-mode-btn" data-note-mode="preview" aria-pressed="${mode === 'preview'}" title="${escAttr(t('notePreview'))} (Ctrl/⌘+Enter)" aria-keyshortcuts="Control+Enter Meta+Enter">${escHtml(t('notePreview'))}</button>
           </div>
           <button type="button" class="note-ed-icon note-ed-pin${pinned ? ' is-active' : ''}" data-note-action="pin" aria-pressed="${pinned}" aria-label="${escAttr(pinLabel)}" title="${escAttr(pinLabel)}"><i class="ri-pushpin-${pinned ? 'fill' : 'line'}" aria-hidden="true"></i></button>
           <button type="button" class="note-ed-icon note-ed-delete" data-note-action="delete" aria-label="${escAttr(t('delete'))}" title="${escAttr(t('delete'))}"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>

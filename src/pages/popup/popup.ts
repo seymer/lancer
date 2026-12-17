@@ -363,6 +363,7 @@ async function showRestoreButton() {
 }
 
 async function restoreLast() {
+  await readyPromise
   if (btnRestore?.disabled) return
 
   const data = await getReadLaterData()
@@ -403,6 +404,7 @@ function showToast(msg: string, type: 'success' | 'error' = 'success') {
 
 /* ── Save current tab ── */
 async function saveCurrent() {
+  await readyPromise
   if (btnCurrent?.disabled) return
   setDisabled(btnCurrent, true)
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
@@ -440,6 +442,7 @@ async function saveCurrent() {
 
 /* ── Save all tabs ── */
 async function saveAll() {
+  await readyPromise
   if (btnAll?.disabled) return
   setDisabled(btnAll, true)
   const tabs = await chrome.tabs.query({ currentWindow: true })
@@ -503,6 +506,7 @@ async function saveAll() {
 
 /* ── Select tabs view ── */
 async function openSelectView() {
+  await readyPromise
   selectViewTrigger = document.activeElement as HTMLElement | null
   const [tabs, data] = await Promise.all([
     chrome.tabs.query({ currentWindow: true }),
@@ -718,6 +722,7 @@ async function saveSelected() {
 let pendingDupeGroups: DuplicateGroup[] = []
 
 async function openDupesView(): Promise<void> {
+  await readyPromise
   if (btnCloseDupes?.disabled) return
   const tabs = await chrome.tabs.query({ currentWindow: true })
   const valid: TabInfo[] = tabs
@@ -813,6 +818,8 @@ btnSaveSelected?.addEventListener('click', saveSelected)
 /* ── Keyboard shortcuts ──
    Plain single-key shortcuts (no Ctrl/Cmd/Alt) cannot collide with browser
    shortcuts like Ctrl+D, Ctrl+T or Ctrl+W. They are ignored while typing. */
+let readyPromise: Promise<void> = Promise.resolve()
+
 function isTypingTarget(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null
   if (!el || typeof el.tagName !== 'string') return false
@@ -849,7 +856,7 @@ document.addEventListener('keydown', (e) => {
   if (selectOpen || dupesOpen) return
   if (isTypingTarget(e.target)) return
 
-  const key = e.key.toLowerCase()
+  const key = (e.key.length === 1 ? e.key : e.code.startsWith('Key') ? e.code.slice(3) : '').toLowerCase()
   if (key === 's') {
     e.preventDefault()
     void saveCurrent()
@@ -868,4 +875,4 @@ document.addEventListener('keydown', (e) => {
   }
 })
 
-init().catch(console.error)
+readyPromise = init().catch(console.error)

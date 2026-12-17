@@ -932,9 +932,19 @@ describe('note widget behavior', () => {
     body.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', metaKey: true, bubbles: true }))
     expect(document.activeElement).toBe(search)
 
-    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', metaKey: true, bubbles: true }))
-    await vi.waitFor(() => expect(overlay.querySelectorAll('.note-list-row')).toHaveLength(4))
+    // Cmd/Ctrl+N is reserved by Chrome; Alt+N (e.code keeps Option+N working
+    // on macOS) creates the note instead.
+    const countBefore = overlay.querySelectorAll('.note-list-row').length
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', code: 'KeyN', metaKey: true, bubbles: true }))
+    expect(overlay.querySelectorAll('.note-list-row')).toHaveLength(countBefore)
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', code: 'KeyN', altKey: true, bubbles: true }))
+    await vi.waitFor(() => expect(overlay.querySelectorAll('.note-list-row')).toHaveLength(countBefore + 1))
     expect(document.activeElement).toBe(overlay.querySelector('.note-ed-title'))
+
+    // ArrowDown in the search box moves into the note list.
+    search.focus()
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+    expect(document.activeElement?.closest('.note-list-row')).not.toBeNull()
 
     overlay.querySelector<HTMLElement>('.note-ed-title')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true }))
@@ -949,6 +959,14 @@ describe('note widget behavior', () => {
     editorBody.setSelectionRange(0, 4)
     editorBody.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }))
     expect(editorBody.value).toBe('[call](https://)')
+
+    // Shortcuts still work when focus escapes the workbench body (for example
+    // after clicking the dialog header).
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }))
+    expect(overlay.querySelector('.note-ed-preview')).not.toBeNull()
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }))
+    expect(overlay.querySelector<HTMLTextAreaElement>('.note-ed-body')).not.toBeNull()
 
     const rows = () => [...overlay.querySelectorAll<HTMLElement>('.note-list-row')]
       .map(row => row.getAttribute('data-id'))
