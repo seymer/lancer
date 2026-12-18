@@ -1,7 +1,7 @@
 # Lancer 上线前检查清单
 
 **检查时间：** 2026-03-23（2026-11-28 复查）
-**版本：** 1.0.9
+**版本：** 1.0.10
 **检查人：** Pre-launch Review
 
 ---
@@ -259,7 +259,7 @@ Custom new tab with quick links, search, and notes. All data stored locally. No 
 
 ## ✅ 最终检查
 
-- [x] 版本号确认：1.0.9
+- [x] 版本号确认：1.0.10
 - [x] 构建无错误
 - [x] 所有文件打包完整
 - [x] .gitignore 配置正确
@@ -275,7 +275,7 @@ Custom new tab with quick links, search, and notes. All data stored locally. No 
 ```bash
 npm run build
 cd dist
-zip -r ../lancer-1.0.9.zip .
+zip -r ../lancer-1.0.10.zip .
 ```
 
 ### 上传前检查

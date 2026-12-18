@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.10
+
+- Rebuilt the Notes widget as an editable note stack and added a centered, Apple Notes-style three-column workbench, opened from the "See all (N)" footer or by clicking a note. It includes smart views and custom folders (create, rename, delete, reorder), a note list grouped by pinned and date, search, pinning, move-to-folder via picker or drag, and auto-save with retry on failure and a near-limit character counter.
+- Added an Edit / Preview toggle with a Markdown toolbar (bold, italic, heading, lists, checklist, quote, code, link, strikethrough), a safe preview with interactive task checkboxes, images and tables, and a 30-day "Recently Deleted" trash with restore, delete forever, empty trash and undo.
+- Added Notes workbench shortcuts: `Alt/Option+N` for a new note, `Ctrl/Cmd+F` search, `Ctrl/Cmd+Enter` edit/preview, `Ctrl/Cmd+K` insert link, and arrow-key navigation between notes.
+- Added a centered Read Later workbench with search, grouping by domain, selection mode and keyboard navigation.
+- Read Later sharing is now symmetric: import accepts both LRL1 codes and readable lists, keeps `file://` links, badges and leaves imported local files unchecked, and offers a picker dialog with per-item checkboxes, format chips and a filter to exclude local/private links.
+- Deleting or opening a single Read Later item now offers an Undo toast; group actions are consolidated into a menu that can move the group to a navigation group or export it to a bookmarks folder.
+- Added an "Open in" mode — Focus: if a link is already open, jump to that tab (across windows) instead of opening a duplicate, with `www.`/fragment-insensitive and `twitter.com` → `x.com` matching.
+- All collect flows clean up duplicate newtab pages and keep one dashboard, with a one-click cleanup banner when duplicates exist; the toolbar badge counts real web tabs, colour-coded at 10 / 20 tabs.
+- Added extension-wide commands so saving works without opening the popup: `Ctrl/Cmd+Shift+S` saves the current tab, `Alt+Shift+A` saves all tabs, with toolbar badge feedback for saved, duplicate and unsaved pages.
+- Added popup single-key shortcuts (`S` save current, `A` save all, `T` select tabs, `R` restore last, `D` close duplicates, `Esc` back, `Ctrl/Cmd+Enter` save selected) with tooltips and `aria-keyshortcuts`.
+- Popup tab selection now collapses same-URL tabs, shows a duplicate preview and existing-group dropdown, and marks links already saved in Read Later.
+- Added a three-level "Confirmations" setting (All / Essential / Never, default Essential); reversible actions use Undo toasts instead of secondary confirms, and quote import uses an explicit Merge / Replace / Cancel chooser.
+- Hardened storage: per-key byte budgets, global Read Later limits, upload and reminder caps, 30-day trash pruning, removal of duplicate workspace group storage, and surfaced Chrome storage write failures.
+- Improved keyboard accessibility and focus handling: nav cards use native links (middle/Cmd-click works), focus is restored after group and list rebuilds, controls expose proper button/radio/checkbox semantics, focus outlines are visible everywhere, and reduced-motion is applied app-wide.
+- Unified control heights on a shared scale and completed audit fixes across responsive layout, ARIA state, contrast and local URL detection.
+
 ## 1.0.9
 
 - Fixed dark brand logos (X/Twitter, GitHub, MDN and similar marks) staying bright after switching from dark to light theme. Their light and dark colours are now resolved from CSS custom properties, so theme changes update existing cards without a re-render.
