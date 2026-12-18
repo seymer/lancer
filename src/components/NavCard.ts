@@ -120,11 +120,16 @@ export function createNavCard(
   card.className = 'nav-card'
   card.dataset.id = item.id
   if (opts?.groupId) card.dataset.groupId = opts.groupId
-  card.setAttribute('role', 'link')
-  card.tabIndex = 0
+
   let domain = ''
   try { domain = new URL(item.url).hostname.replace(/^www\./, '') } catch {}
-  card.setAttribute('aria-label', domain ? `${item.name} — ${domain}` : item.name)
+  const accessibleName = domain ? `${item.name} — ${domain}` : item.name
+
+  const link = document.createElement('a')
+  link.className = 'nav-card-link'
+  link.href = item.url
+  link.setAttribute('aria-label', accessibleName)
+  link.title = accessibleName
 
   const iconEl = document.createElement('div')
   iconEl.className = 'card-icon'
@@ -144,8 +149,9 @@ export function createNavCard(
 
   info.innerHTML = nameEl + descEl + domainEl
 
-  card.appendChild(iconEl)
-  card.appendChild(info)
+  link.appendChild(iconEl)
+  link.appendChild(info)
+  card.appendChild(link)
 
   const moreBtn = document.createElement('button')
   moreBtn.className = 'card-more-btn'
@@ -167,18 +173,23 @@ export function createNavCard(
   })
 
   const openLinkIn = settings.openLinkIn ?? 'newTab'
-  card.addEventListener('click', () => {
-    if (activeMenu) return
-    void openLinkByMode(item.url, openLinkIn)
-  })
-  card.addEventListener('keydown', (e) => {
-    // Buttons inside the card (the More button, menu items) keep their own keys.
-    if (e.target !== card) return
-    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+  if (openLinkIn === 'newTab') {
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+  }
+  link.addEventListener('click', (e) => {
+    if (activeMenu) {
       e.preventDefault()
-      if (activeMenu) return
-      void openLinkByMode(item.url, openLinkIn)
+      return
     }
+    // Preserve native browser behaviors (middle/cmd/ctrl-click, etc.).
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    if (openLinkIn === 'newTab') {
+      // Let native anchor behavior handle new-tab open.
+      return
+    }
+    e.preventDefault()
+    void openLinkByMode(item.url, openLinkIn)
   })
 
   return card

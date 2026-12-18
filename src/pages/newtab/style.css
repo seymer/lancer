@@ -96,6 +96,8 @@
   --card-bg: var(--bg2);
   --card-bg-hover: var(--bg3);
   --topbar-bg: color-mix(in srgb, var(--bg) 88%, transparent);
+  --overlay-scrim: rgba(0, 0, 0, .6);
+  --overlay-blur: 4px;
   /* Night mode colors for world clock */
   --night-bg-start: rgba(30, 58, 138, 0.15);
   --night-bg-end: rgba(67, 56, 202, 0.15);
@@ -136,6 +138,7 @@
   --card-bg: #f9f9f9;
   --card-bg-hover: #f0f0f0;
   --topbar-bg: color-mix(in srgb, var(--bg) 92%, transparent);
+  --overlay-scrim: rgba(15, 23, 42, .38);
   /* Night mode: lavender ink on a pale lavender wash was ~1.5:1. */
   --night-bg-start: rgba(30, 58, 138, 0.12);
   --night-bg-end: rgba(67, 56, 202, 0.12);
@@ -237,6 +240,27 @@ input {
   outline-offset: 2px;
 }
 
+/* One app-wide baseline so a newly added transition cannot silently opt out
+   of the user's reduced-motion preference. Component-specific blocks below
+   can still cancel essential motion (e.g. progress) with a narrower rule. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-theme="light"] {
+    --overlay-blur: 0px;
+  }
+}
+
 button:focus-visible,
 .btn-primary:focus-visible,
 .btn-cancel:focus-visible,
@@ -259,7 +283,6 @@ body {
   min-height: 100vh;
   overflow-x: hidden;
   transition: background-color .25s ease, color .25s ease, opacity .15s ease;
-  outline: none;
 }
 
 /* Grid overlay */
@@ -405,6 +428,11 @@ body {
 .search-input:focus {
   border-color: var(--accent);
   background: var(--bg4);
+}
+
+.search-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .search-kbd {
@@ -634,7 +662,7 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 16px;
-  width: 260px;
+  width: min(296px, calc(100vw - 16px));
   box-shadow: var(--shadow-md);
   opacity: 0;
   pointer-events: none;
@@ -658,8 +686,10 @@ body {
   color: var(--text);
 }
 .cal-nav {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
+  min-width: 44px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -690,8 +720,8 @@ body {
   padding: 0;
   background: none;
   font: inherit;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -774,7 +804,8 @@ body {
   border-radius: 4px;
   color: var(--accent);
   font-size: 11px;
-  padding: 2px 8px;
+  min-height: 28px;
+  padding: 4px 10px;
   cursor: pointer;
 }
 .cal-note-list {
@@ -875,12 +906,28 @@ body {
   100% { opacity: 0; transform: translate(var(--ash-x), var(--ash-y)) scale(0); background-color: var(--text3); }
 }
 
+.cal-note-remind-btn,
+.cal-note-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 4px;
+  border-radius: 4px;
+}
+
 .cal-note-remind-btn {
   color: var(--text3);
   cursor: pointer;
   font-size: 12px;
   line-height: 1;
-  padding: 2px;
+}
+
+.cal-note-del {
+  color: var(--text3);
+  cursor: pointer;
+  font-size: 12px;
 }
 .cal-note-remind-btn.is-active,
 .cal-note-remind-btn:hover {
@@ -1775,6 +1822,14 @@ body.quick-links-hidden .main {
   border: 1px solid var(--border);
   border-radius: 6px;
   height: var(--card-tile-height);
+  position: relative;
+  overflow: hidden;
+  color: inherit;
+  transition: box-shadow .2s, background .2s, border-color .2s;
+}
+
+.nav-card-link {
+  height: 100%;
   padding: 20px 16px;
   cursor: pointer;
   display: flex;
@@ -1782,35 +1837,42 @@ body.quick-links-hidden .main {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  transition: box-shadow .2s, background .2s;
-  position: relative;
-  overflow: hidden;
   text-decoration: none;
   color: inherit;
+  border-radius: inherit;
 }
 
-.nav-card {
-  background: var(--card-bg);
+.nav-card-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+[data-card-size="s"] .nav-card-link {
+  padding: 14px 12px;
+  gap: 6px;
+}
+
+[data-card-size="l"] .nav-card-link {
+  padding: 24px 20px;
+  gap: 12px;
 }
 
 [data-card-size="s"] .nav-card {
-  padding: 14px 12px;
-  gap: 6px;
   border-radius: 4px;
 }
 
 [data-card-size="l"] .nav-card {
-  padding: 24px 20px;
-  gap: 12px;
   border-radius: 8px;
 }
 
-.nav-card:hover {
+.nav-card:hover,
+.nav-card:focus-within {
   background: var(--card-bg-hover);
   box-shadow: 0 5px 20px rgba(0, 0, 0, .08) inset;
 }
 
-:root[data-theme="dark"] .nav-card:hover {
+:root[data-theme="dark"] .nav-card:hover,
+:root[data-theme="dark"] .nav-card:focus-within {
   box-shadow: 0 4px 16px rgba(0, 0, 0, .25) inset;
 }
 
@@ -2099,7 +2161,9 @@ html.is-dragging * {
   top: 4px;
 }
 
-.nav-card:hover .card-more-btn {
+.nav-card:hover .card-more-btn,
+.nav-card:focus-within .card-more-btn,
+.card-more-btn:focus-visible {
   opacity: 1;
 }
 
@@ -2107,6 +2171,11 @@ html.is-dragging * {
   background: var(--bg3);
   border-color: var(--border);
   color: var(--text);
+}
+
+.card-more-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Card context menu (dropdown) */
@@ -3252,10 +3321,38 @@ html.is-dragging .sidebar-sortable-chosen {
   border: 0;
   font: inherit;
   text-align: left;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
 
 .read-later-group-toggle:hover {
   color: var(--text2);
+}
+
+.read-later-group-caret {
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--text3);
+  transition: transform var(--duration-fast, .15s) var(--ease-out, ease), color var(--duration-fast, .15s) var(--ease-out, ease);
+}
+
+.read-later-group-caret.is-open {
+  transform: rotate(90deg);
+}
+
+.read-later-group-toggle:hover .read-later-group-caret,
+.read-later-group-toggle:focus-visible .read-later-group-caret {
+  color: var(--text2);
+}
+
+.read-later-group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .read-later-group-actions {
@@ -3265,25 +3362,32 @@ html.is-dragging .sidebar-sortable-chosen {
   flex-shrink: 0;
 }
 
-.read-later-group-actions > [role="button"] {
+.read-later-group-actions > [role="button"],
+.read-later-group-actions > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 24px;
   min-height: 24px;
+  padding: 0;
+  margin: 0;
   background: var(--bg3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+  font: inherit;
+  color: inherit;
   transition: background-color var(--duration-fast) var(--ease-out),
               border-color var(--duration-fast) var(--ease-out);
 }
 
-.read-later-group-actions > [role="button"]:hover {
+.read-later-group-actions > [role="button"]:hover,
+.read-later-group-actions > button:hover {
   background: var(--accent-hover);
   border-color: var(--border-h);
 }
 
-.read-later-group-actions > [role="button"]:focus-visible {
+.read-later-group-actions > [role="button"]:focus-visible,
+.read-later-group-actions > button:focus-visible {
   background: var(--accent-hover);
   border-color: var(--accent);
 }
@@ -3435,6 +3539,12 @@ html.is-dragging .sidebar-sortable-chosen {
   flex-shrink: 0;
   color: var(--text3);
   cursor: pointer;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  line-height: 1;
 }
 
 .read-later-item.is-selected .read-later-item-cb {
@@ -3533,9 +3643,9 @@ html.is-dragging .sidebar-sortable-chosen {
 .read-later-select-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, .5);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  background: var(--overlay-scrim);
+  -webkit-backdrop-filter: blur(var(--overlay-blur));
+  backdrop-filter: blur(var(--overlay-blur));
   z-index: var(--z-modal);
   display: flex;
   align-items: center;
@@ -4111,9 +4221,9 @@ html.is-dragging .sidebar-sortable-chosen {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(0, 0, 0, .5);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  background: var(--overlay-scrim);
+  -webkit-backdrop-filter: blur(var(--overlay-blur));
+  backdrop-filter: blur(var(--overlay-blur));
 }
 
 .widget-focus-dialog {
@@ -4507,7 +4617,11 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text);
   font: inherit;
   font-size: 12.5px;
-  outline: none;
+}
+
+.note-folder-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .note-folder-input::placeholder {
@@ -4569,7 +4683,6 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text);
   font: inherit;
   font-size: 12px;
-  outline: none;
   cursor: pointer;
 }
 
@@ -4695,7 +4808,6 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text);
   font: inherit;
   font-size: 12px;
-  outline: none;
 }
 
 .note-wb-search-input::placeholder {
@@ -4713,7 +4825,6 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text2);
   font: inherit;
   font-size: 11px;
-  outline: none;
   cursor: pointer;
 }
 
@@ -5141,7 +5252,6 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text2);
   font: inherit;
   font-size: 12px;
-  outline: none;
   cursor: pointer;
 }
 
@@ -5257,7 +5367,10 @@ html.is-dragging .sidebar-sortable-chosen {
   font-size: 20px;
   font-weight: 600;
   line-height: 1.35;
-  outline: none;
+}
+
+.note-ed-title:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .note-ed-title::placeholder {
@@ -5276,9 +5389,12 @@ html.is-dragging .sidebar-sortable-chosen {
   font-family: var(--font-body);
   font-size: 13.5px;
   line-height: 1.7;
-  outline: none;
   overflow-y: auto;
   scrollbar-width: thin;
+}
+
+.note-ed-body:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .note-ed-body::placeholder {
@@ -5291,7 +5407,6 @@ html.is-dragging .sidebar-sortable-chosen {
   overflow-y: auto;
   padding: 18px 26px 24px;
   scrollbar-width: thin;
-  outline: none;
 }
 
 .note-ed-preview:focus-visible {
@@ -5786,7 +5901,6 @@ html.is-dragging .sidebar-sortable-chosen {
   color: var(--text);
   font: inherit;
   font-size: 12px;
-  outline: none;
 }
 
 .rl-wb-search input::placeholder {
@@ -5920,8 +6034,19 @@ html.is-dragging .sidebar-sortable-chosen {
 
 .rl-wb-caret {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 14px;
+  line-height: 1;
   color: var(--text3);
+  transition: transform var(--duration-fast, .15s) var(--ease-out, ease), color var(--duration-fast, .15s) var(--ease-out, ease);
+}
+
+.rl-wb-caret.is-open {
+  transform: rotate(90deg);
+}
+
+.rl-wb-group-toggle:hover .rl-wb-caret,
+.rl-wb-group-toggle:focus-visible .rl-wb-caret {
+  color: var(--text2);
 }
 
 .rl-wb-group-name {
@@ -6166,9 +6291,9 @@ html.is-dragging .sidebar-sortable-chosen {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, .6);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  background: var(--overlay-scrim);
+  -webkit-backdrop-filter: blur(var(--overlay-blur));
+  backdrop-filter: blur(var(--overlay-blur));
   z-index: var(--z-modal);
   display: none;
   align-items: center;
@@ -6281,7 +6406,11 @@ html.is-dragging .sidebar-sortable-chosen {
 .workspace-modal input:focus {
   border-color: var(--accent);
   background: var(--bg4);
-  outline: none;
+}
+
+.workspace-modal input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .workspace-modal input.input-error {
@@ -6601,7 +6730,6 @@ html.is-dragging .sidebar-sortable-chosen {
   font-family: inherit;
   background: var(--bg3);
   color: var(--text);
-  outline: none;
   transition: border-color .15s, background .15s;
 }
 
@@ -6616,6 +6744,11 @@ select.form-input {
 .form-input:focus {
   border-color: var(--text);
   background: var(--bg2);
+}
+
+.form-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .form-input::placeholder {
@@ -8263,8 +8396,12 @@ select.form-input {
 }
 
 .city-picker-search input:focus {
-  outline: none;
   border-color: var(--accent);
+}
+
+.city-picker-search input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .city-picker-list {

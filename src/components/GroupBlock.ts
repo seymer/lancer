@@ -17,6 +17,30 @@ export interface GroupBlockCallbacks extends NavCardCallbacks {
 let activeSortables: Sortable[] = []
 const groupSortableMap = new Map<string, Sortable>()
 
+interface GridFocusSnapshot {
+  dataId?: string
+  cls?: string
+}
+
+const cssAttrEscape = (value: string): string => value.replace(/["\\]/g, '\\$&')
+
+/** Remember a focused control before a group's card grid is rebuilt. */
+function captureGridFocus(grid: HTMLElement): GridFocusSnapshot | null {
+  const active = document.activeElement as HTMLElement | null
+  if (!active || !grid.contains(active)) return null
+  return { dataId: active.dataset.id, cls: Array.from(active.classList)[0] }
+}
+
+/** Put focus back on the equivalent control after the grid is rebuilt. */
+function restoreGridFocus(grid: HTMLElement, snapshot: GridFocusSnapshot | null): void {
+  if (!snapshot) return
+  if (!snapshot.dataId || !snapshot.cls) return
+  const target = grid.querySelector<HTMLElement>(
+    `.${cssAttrEscape(snapshot.cls)}[data-id="${cssAttrEscape(snapshot.dataId)}"]`,
+  )
+  if (target && !target.hasAttribute('disabled')) target.focus()
+}
+
 /** Destroy all Sortable instances created by previous createGroupBlock calls. */
 export function destroyGroupSortables(): void {
   for (const s of activeSortables) {
@@ -32,7 +56,8 @@ function attachCardKeyboardReorder(card: HTMLElement, grid: HTMLElement, groupId
   card.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
     // Don't hijack arrow keys used by the context menu or nested controls.
-    if (e.target !== card) return
+    const link = card.querySelector<HTMLElement>('.nav-card-link')
+    if (e.target !== card && e.target !== link) return
     const cards = Array.from(grid.querySelectorAll<HTMLElement>(':scope > .nav-card'))
     const from = cards.indexOf(card)
     const to = from + (e.key === 'ArrowUp' ? -1 : 1)
@@ -45,9 +70,9 @@ function attachCardKeyboardReorder(card: HTMLElement, grid: HTMLElement, groupId
     const refocus = (attempt: number): void => {
       if (attempt > 30) return
       const next = document.querySelector<HTMLElement>(
-        `[data-group-id="${CSS.escape(groupId)}"] .nav-card[data-id="${CSS.escape(itemId)}"]`
+        `[data-group-id="${CSS.escape(groupId)}"] .nav-card[data-id="${CSS.escape(itemId)}"] .nav-card-link`
       )
-      if (next && next.isConnected && next.tabIndex >= 0) { next.focus(); return }
+      if (next && next.isConnected) { next.focus(); return }
       setTimeout(() => refocus(attempt + 1), 50)
     }
     setTimeout(() => refocus(0), 0)
@@ -91,6 +116,7 @@ export function refreshGroupBlock(
 
   const grid = block.querySelector<HTMLElement>(`#grid_${group.id}`)
   if (!grid) return false
+  const focusSnapshot = captureGridFocus(grid)
 
   // Destroy old sortable for this grid
   const oldSortable = groupSortableMap.get(group.id)
@@ -108,6 +134,7 @@ export function refreshGroupBlock(
   })
 
   grid.appendChild(createAddCard(group, cbs))
+  restoreGridFocus(grid, focusSnapshot)
 
   if (cbs.onCardDrop) {
     const sortable = Sortable.create(grid, {

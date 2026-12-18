@@ -302,16 +302,16 @@ describe('press feedback', () => {
 
 describe('read-later group action buttons', () => {
   it('gives every span button a visible surface and a hover state', () => {
-    const base = css.match(/\.read-later-group-actions > \[role="button"\] \{[^}]*\}/)?.[0] ?? ''
+    const base = css.match(/\.read-later-group-actions > \[role="button"\],[\s\S]*?\{[^}]*\}/)?.[0] ?? ''
     expect(base).toContain('background: var(--bg3)')
     expect(base).toContain('border: 1px solid var(--border)')
     expect(base).toContain('border-radius: var(--radius-sm)')
 
-    const hover = css.match(/\.read-later-group-actions > \[role="button"\]:hover \{[^}]*\}/)?.[0] ?? ''
+    const hover = css.match(/\.read-later-group-actions > \[role="button"\]:hover,[\s\S]*?\{[^}]*\}/)?.[0] ?? ''
     expect(hover).toContain('background: var(--accent-hover)')
     expect(hover).toContain('border-color: var(--border-h)')
 
-    const focus = css.match(/\.read-later-group-actions > \[role="button"\]:focus-visible \{[^}]*\}/)?.[0] ?? ''
+    const focus = css.match(/\.read-later-group-actions > \[role="button"\]:focus-visible,[\s\S]*?\{[^}]*\}/)?.[0] ?? ''
     expect(focus).toContain('border-color: var(--accent)')
   })
 

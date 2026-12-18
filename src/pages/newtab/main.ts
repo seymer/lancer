@@ -714,7 +714,7 @@ function initSearch(): void {
     if (e.key === 'ArrowDown' && searchInput.value.trim()) {
       // Jump straight from the input to the filtered links instead of tabbing
       // through the whole top bar.
-      const first = document.querySelector<HTMLElement>('#groupsArea .nav-card, #groupsArea .search-web-btn')
+      const first = document.querySelector<HTMLElement>('#groupsArea .nav-card-link, #groupsArea .search-web-btn')
       if (first) {
         e.preventDefault()
         first.focus()
@@ -746,7 +746,7 @@ function openFirstCardInGroup(groupIndex: number): void {
   const groups = document.querySelectorAll('.group-block')
   if (groupIndex < groups.length) {
     const group = groups[groupIndex]
-    const firstCard = group.querySelector<HTMLElement>('.nav-card')
+    const firstCard = group.querySelector<HTMLElement>('.nav-card-link, .nav-card')
     if (firstCard) firstCard.click()
   }
 }
@@ -869,6 +869,47 @@ function initKeyboardShortcuts(): void {
 
 // ── Render ─────────────────────────────────────────────────────────
 
+interface GroupsFocusSnapshot {
+  id?: string
+  dataId?: string
+  groupId?: string
+  cls?: string
+}
+
+const cssAttrEscape = (value: string): string => value.replace(/["\\]/g, '\\$&')
+
+/** Remember a focused control before a full groups-area rebuild. */
+function captureGroupsFocus(): GroupsFocusSnapshot | null {
+  const area = document.getElementById('groupsArea')
+  const active = document.activeElement as HTMLElement | null
+  if (!area || !active || !area.contains(active)) return null
+  return {
+    id: active.id || undefined,
+    dataId: active.dataset.id,
+    groupId: active.dataset.groupId,
+    cls: Array.from(active.classList)[0],
+  }
+}
+
+/** Put keyboard focus back on the equivalent control after a rebuild. */
+function restoreGroupsFocus(snapshot: GroupsFocusSnapshot | null): void {
+  if (!snapshot) return
+  const area = document.getElementById('groupsArea')
+  let target: HTMLElement | null = null
+  if (snapshot.id) {
+    target = area?.querySelector<HTMLElement>(`[id="${cssAttrEscape(snapshot.id)}"]`) ?? null
+  }
+  if (!target && snapshot.dataId && snapshot.cls) {
+    target = area?.querySelector<HTMLElement>(
+      `.${cssAttrEscape(snapshot.cls)}[data-id="${cssAttrEscape(snapshot.dataId)}"]`,
+    ) ?? null
+  }
+  if (!target && snapshot.groupId) {
+    target = area?.querySelector<HTMLElement>(`[data-group-id="${cssAttrEscape(snapshot.groupId)}"]`) ?? null
+  }
+  if (target && !target.hasAttribute('disabled')) target.focus()
+}
+
 /** Shared callbacks passed to every group block */
 function groupBlockCallbacks() {
   return {
@@ -912,6 +953,7 @@ async function cardDeleteCallback(item: NavItem): Promise<void> {
 let groupsAreaSortable: Sortable | null = null
 
 function renderGroups(): void {
+  const focusSnapshot = captureGroupsFocus()
   closeActiveMenu()
   destroyGroupSortables()
   if (groupsAreaSortable) {
@@ -949,6 +991,7 @@ function renderGroups(): void {
     fragment.appendChild(createGroupBlock(group, appData.settings, cbs))
   })
   area.appendChild(fragment)
+  restoreGroupsFocus(focusSnapshot)
 
   // 分组拖拽排序
   groupsAreaSortable = Sortable.create(area, {
@@ -997,6 +1040,7 @@ function getSearchEngineName(url: string): string {
 }
 
 function renderSearchResults(q: string): void {
+  const focusSnapshot = captureGroupsFocus()
   closeActiveMenu()
   destroyGroupSortables()
   const area = document.getElementById('groupsArea')!
@@ -1073,6 +1117,7 @@ function renderSearchResults(q: string): void {
     }))
   })
   area.appendChild(grid)
+  restoreGroupsFocus(focusSnapshot)
 }
 
 // ── Card modals ───────────────────────────────────────────────────
@@ -1353,20 +1398,36 @@ function showToast(msg: string): void {
 document.addEventListener('lancer:undo-toast', (event) => {
   const { message, undo } = (event as CustomEvent<{ message: string; undo: () => void | Promise<void> }>).detail
   const el = document.getElementById('toastEl')!
+  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
   const text = document.createElement('span')
   text.textContent = message
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'toast-undo'
   button.textContent = t('undo')
+  const dismiss = (): void => {
+    el.classList.remove('show', 'has-action')
+    clearTimeout(toastTimer)
+    if (document.activeElement === button && previousFocus?.isConnected) previousFocus.focus()
+  }
   button.addEventListener('click', () => {
-    el.classList.remove('show')
+    dismiss()
     void undo()
+  })
+  button.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      dismiss()
+    }
   })
   el.replaceChildren(text, button)
   el.classList.add('show', 'has-action')
   clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => el.classList.remove('show'), 5000)
+  toastTimer = setTimeout(dismiss, 8000)
+  // Make undo reachable for keyboard users without disrupting pointer flow.
+  requestAnimationFrame(() => {
+    if (el.classList.contains('show')) button.focus({ preventScroll: true })
+  })
 })
 
 function dataIODeps() {

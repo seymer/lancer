@@ -93,8 +93,8 @@ export async function renderQuickLinks(container: HTMLElement, options?: { openL
       const iconClass = getRemixClassForStyle(`ri-${iconBase}`, iconStyle)
       return `
       <span class="quick-link-cell" data-id="${escapeHtml(link.id)}">
-        ${editMode ? `<button type="button" class="quick-link-remove" data-id="${escapeHtml(link.id)}" aria-label="${t('delete')}" title="${t('delete')}"><i class="remix-icon ri-close-line"></i></button>
-        <button type="button" class="quick-link-drag-handle" data-id="${escapeHtml(link.id)}" title="${escapeHtml(t('quickLinkDrag'))}" aria-label="${escapeHtml(`${t('quickLinkDrag')}: ${link.name}`)}"><i class="remix-icon ri-draggable-2-line"></i></button>` : ''}
+        ${editMode ? `<button type="button" class="quick-link-remove" data-id="${escapeHtml(link.id)}" aria-label="${escapeHtml(`${t('delete')}: ${link.name}`)}" title="${escapeHtml(`${t('delete')}: ${link.name}`)}"><i class="remix-icon ri-close-line" aria-hidden="true"></i></button>
+        <button type="button" class="quick-link-drag-handle" data-id="${escapeHtml(link.id)}" title="${escapeHtml(t('quickLinkDrag'))}" aria-label="${escapeHtml(`${t('quickLinkDrag')}: ${link.name}`)}"><i class="remix-icon ri-draggable-2-line" aria-hidden="true"></i></button>` : ''}
         <a href="${sanitizeHref(link.url)}" class="quick-link" data-id="${escapeHtml(link.id)}" title="${escapeHtml(link.name)}" ${openLinkIn === 'newTab' ? 'target="_blank" rel="noopener noreferrer"' : ''}>
           <i class="remix-icon ${escapeHtml(iconClass)}"></i>
           <span>${escapeHtml(link.name)}</span>
@@ -122,7 +122,7 @@ export async function renderQuickLinks(container: HTMLElement, options?: { openL
           </button>
         </span>
         <div class="quick-links-dropdown" id="${menuId}" role="menu" aria-labelledby="quickLinksMenuBtn" hidden>
-          <button type="button" role="menuitem" data-action="toggle-edit">${editMode ? t('quickLinksEditDone') : t('quickLinksEditMode')}</button>
+          <button type="button" role="menuitemcheckbox" aria-checked="${editMode}" data-action="toggle-edit">${editMode ? t('quickLinksEditDone') : t('quickLinksEditMode')}</button>
           <button type="button" role="menuitem" data-mode="hidden">${t('quickLinksHidden')}</button>
         </div>
       </div>
@@ -224,7 +224,7 @@ export async function renderQuickLinks(container: HTMLElement, options?: { openL
     const openDropdown = (): void => {
       dropdown.hidden = false
       menuBtn?.setAttribute('aria-expanded', 'true')
-      requestAnimationFrame(() => dropdown.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus())
+      requestAnimationFrame(() => dropdown.querySelector<HTMLButtonElement>('[role="menuitem"], [role="menuitemcheckbox"]')?.focus())
     }
     menuBtn?.addEventListener('click', (e) => {
       e.stopPropagation()
@@ -238,7 +238,7 @@ export async function renderQuickLinks(container: HTMLElement, options?: { openL
       }
     })
     dropdown?.addEventListener('keydown', (e) => {
-      const items = Array.from(dropdown.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+      const items = Array.from(dropdown.querySelectorAll<HTMLButtonElement>('[role="menuitem"], [role="menuitemcheckbox"]'))
       if (e.key === 'Escape') {
         e.preventDefault()
         e.stopPropagation()

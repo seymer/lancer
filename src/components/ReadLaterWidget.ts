@@ -364,17 +364,17 @@ export class ReadLaterWidget {
       const canUngroupedSelect = this.data.ungrouped.length > 0
       const ungroupedHeadActions = isUngroupedSelectMode
         ? `
-          <span class="read-later-group-select-cancel" data-ungrouped role="button" tabindex="0">${t('readLaterSelectModeCancel')}</span>
-          <span class="read-later-group-share-selected" data-ungrouped role="button" tabindex="0" title="${t('readLaterShareSelected')}">${t('readLaterShare')}</span>
-          <span class="read-later-group-move-btn" data-ungrouped role="button" tabindex="0" title="${t('readLaterMoveSelected')}">${t('readLaterMoveSelected')}</span>
+          <button type="button" class="read-later-group-select-cancel" data-ungrouped>${t('readLaterSelectModeCancel')}</button>
+          <button type="button" class="read-later-group-share-selected" data-ungrouped title="${t('readLaterShareSelected')}">${t('readLaterShare')}</button>
+          <button type="button" class="read-later-group-move-btn" data-ungrouped title="${t('readLaterMoveSelected')}">${t('readLaterMoveSelected')}</button>
         `
         : (canUngroupedSelect
-          ? `<span class="read-later-group-select-btn" data-ungrouped role="button" tabindex="0" aria-label="${t('readLaterSelectMode')}" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>`
+          ? `<button type="button" class="read-later-group-select-btn" data-ungrouped aria-label="${t('readLaterSelectMode')}" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></button>`
           : '') + `
-          <span class="read-later-group-restore" data-ungrouped role="button" tabindex="0" aria-label="${t('readLaterRestoreKeep')}" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-restore-remove" data-ungrouped role="button" tabindex="0" aria-label="${t('readLaterRestoreAndRemove')}" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-to-nav" data-ungrouped role="button" tabindex="0" aria-label="${t('readLaterMoveToNav')}" title="${t('readLaterMoveToNav')}"><i class="ri-folder-transfer-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-more" data-ungrouped role="button" tabindex="0" aria-label="${t('readLaterGroupMenu')}" title="${t('readLaterGroupMenu')}" aria-haspopup="menu" aria-expanded="false"><i class="ri-more-2-line" aria-hidden="true"></i></span>
+          <button type="button" class="read-later-group-restore" data-ungrouped aria-label="${t('readLaterRestoreKeep')}" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></button>
+          <button type="button" class="read-later-group-restore-remove" data-ungrouped aria-label="${t('readLaterRestoreAndRemove')}" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></button>
+          <button type="button" class="read-later-group-to-nav" data-ungrouped aria-label="${t('readLaterMoveToNav')}" title="${t('readLaterMoveToNav')}"><i class="ri-folder-transfer-line" aria-hidden="true"></i></button>
+          <button type="button" class="read-later-group-more" data-ungrouped aria-label="${t('readLaterGroupMenu')}" title="${t('readLaterGroupMenu')}" aria-haspopup="menu" aria-expanded="false"><i class="ri-more-2-line" aria-hidden="true"></i></button>
         `
       section.innerHTML = `
         <div class="read-later-section-head read-later-ungrouped-head ${isUngroupedSelectMode ? 'is-select-mode' : ''}">
@@ -455,21 +455,24 @@ export class ReadLaterWidget {
       const canSelectMode = group.items.length > 0
       const headActions = isSelectMode
         ? `
-          <span class="read-later-group-select-cancel" data-group-id="${escAttr(group.id)}" role="button" tabindex="0">${t('readLaterSelectModeCancel')}</span>
-          <span class="read-later-group-share-selected" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterShareSelected')}">${t('readLaterShare')}</span>
-          <span class="read-later-group-move-btn" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" title="${t('readLaterMoveSelected')}">${t('readLaterMoveSelected')}</span>
+          <button type="button" class="read-later-group-select-cancel" data-group-id="${escAttr(group.id)}">${t('readLaterSelectModeCancel')}</button>
+          <button type="button" class="read-later-group-share-selected" data-group-id="${escAttr(group.id)}" title="${t('readLaterShareSelected')}">${t('readLaterShare')}</button>
+          <button type="button" class="read-later-group-move-btn" data-group-id="${escAttr(group.id)}" title="${t('readLaterMoveSelected')}">${t('readLaterMoveSelected')}</button>
         `
         : (canSelectMode
-          ? `<span class="read-later-group-select-btn" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" aria-label="${t('readLaterSelectMode')}" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></span>`
+          ? `<button type="button" class="read-later-group-select-btn" data-group-id="${escAttr(group.id)}" aria-label="${t('readLaterSelectMode')}" title="${t('readLaterSelectMode')}"><i class="ri-checkbox-multiple-line" aria-hidden="true"></i></button>`
           : '') + `
-          <span class="read-later-group-restore" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" aria-label="${t('readLaterRestoreKeep')}" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-restore-remove" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" aria-label="${t('readLaterRestoreAndRemove')}" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-to-nav" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" aria-label="${t('readLaterMoveToNav')}" title="${t('readLaterMoveToNav')}"><i class="ri-folder-transfer-line" aria-hidden="true"></i></span>
-          <span class="read-later-group-more" data-group-id="${escAttr(group.id)}" role="button" tabindex="0" aria-label="${t('readLaterGroupMenu')}" title="${t('readLaterGroupMenu')}" aria-haspopup="menu" aria-expanded="false"><i class="ri-more-2-line" aria-hidden="true"></i></span>
+          <button type="button" class="read-later-group-restore" data-group-id="${escAttr(group.id)}" aria-label="${t('readLaterRestoreKeep')}" title="${t('readLaterRestoreKeep')}"><i class="ri-restart-line" aria-hidden="true"></i></button>
+          <button type="button" class="read-later-group-restore-remove" data-group-id="${escAttr(group.id)}" aria-label="${t('readLaterRestoreAndRemove')}" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></button>
+          <button type="button" class="read-later-group-to-nav" data-group-id="${escAttr(group.id)}" aria-label="${t('readLaterMoveToNav')}" title="${t('readLaterMoveToNav')}"><i class="ri-folder-transfer-line" aria-hidden="true"></i></button>
+          <button type="button" class="read-later-group-more" data-group-id="${escAttr(group.id)}" aria-label="${t('readLaterGroupMenu')}" title="${t('readLaterGroupMenu')}" aria-haspopup="menu" aria-expanded="false"><i class="ri-more-2-line" aria-hidden="true"></i></button>
         `
       section.innerHTML = `
         <div class="read-later-section-head ${isSelectMode ? 'is-select-mode' : ''}" data-group-id="${escAttr(group.id)}">
-          <button type="button" class="read-later-section-title read-later-group-toggle" aria-expanded="${String(!collapsed || isSelectMode)}" aria-controls="${escAttr(`rl-list-${group.id}`)}" aria-label="${escAttr(t(collapsed ? 'expandGroup' : 'collapseGroup', { name }))}"${nameTitle}>${collapsed && !isSelectMode ? '▶' : '▼'} ${escHtml(displayName)}${isSelectMode ? ` <span class="read-later-selected-count">(${this.selectedItemIds.size})</span>` : ''}</button>
+          <button type="button" class="read-later-section-title read-later-group-toggle" aria-expanded="${String(!collapsed || isSelectMode)}" aria-controls="${escAttr(`rl-list-${group.id}`)}" aria-label="${escAttr(t(collapsed ? 'expandGroup' : 'collapseGroup', { name }))}"${nameTitle}>
+            <i class="ri-arrow-right-s-line read-later-group-caret${(collapsed && !isSelectMode) ? '' : ' is-open'}" aria-hidden="true"></i>
+            <span class="read-later-group-name">${escHtml(displayName)}${isSelectMode ? ` <span class="read-later-selected-count">(${this.selectedItemIds.size})</span>` : ''}</span>
+          </button>
           <span class="read-later-group-actions">${headActions}</span>
         </div>
         <ul id="${escAttr(`rl-list-${group.id}`)}" class="read-later-items ${collapsed && !isSelectMode ? 'is-collapsed' : ''}" data-group-id="${escAttr(group.id)}"></ul>
@@ -663,9 +666,12 @@ export class ReadLaterWidget {
       section.className = 'read-later-section read-later-group'
       section.innerHTML = `
         <div class="read-later-section-head" data-domain="${escAttr(domain)}">
-          <button type="button" class="read-later-section-title read-later-group-toggle" aria-expanded="${String(!collapsed)}" aria-controls="${escAttr(`rl-list-domain-${domain}`)}" aria-label="${escAttr(t(collapsed ? 'expandGroup' : 'collapseGroup', { name: label }))}">${collapsed ? '▶' : '▼'} ${escHtml(label)} <span class="read-later-domain-count">(${entries.length})</span></button>
+          <button type="button" class="read-later-section-title read-later-group-toggle" aria-expanded="${String(!collapsed)}" aria-controls="${escAttr(`rl-list-domain-${domain}`)}" aria-label="${escAttr(t(collapsed ? 'expandGroup' : 'collapseGroup', { name: label }))}">
+            <i class="ri-arrow-right-s-line read-later-group-caret${collapsed ? '' : ' is-open'}" aria-hidden="true"></i>
+            <span class="read-later-group-name">${escHtml(label)} <span class="read-later-domain-count">(${entries.length})</span></span>
+          </button>
           <span class="read-later-group-actions">
-            <span class="read-later-group-restore-remove" role="button" tabindex="0" aria-label="${t('readLaterRestoreAndRemove')}" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></span>
+            <button type="button" class="read-later-group-restore-remove" aria-label="${t('readLaterRestoreAndRemove')}" title="${t('readLaterRestoreAndRemove')}"><i class="ri-external-link-line" aria-hidden="true"></i></button>
           </span>
         </div>
         <ul id="${escAttr(`rl-list-domain-${domain}`)}" class="read-later-items ${collapsed ? 'is-collapsed' : ''}"></ul>
@@ -866,18 +872,12 @@ export class ReadLaterWidget {
     const title = ReadLaterWidget.displayTitle(item.url, item.title)
     if (selectMode) {
       li.innerHTML = `
-        <span class="read-later-item-cb" role="button" tabindex="0" aria-pressed="${selectMode.isSelected}"
-          aria-label="${escAttr(`${t('readLaterSelectMode')}: ${title}`)}"><i class="ri-${selectMode.isSelected ? 'checkbox' : 'checkbox-blank'}-line" aria-hidden="true"></i></span>
+        <button type="button" class="read-later-item-cb" aria-pressed="${selectMode.isSelected}"
+          aria-label="${escAttr(`${t('readLaterSelectMode')}: ${title}`)}"><i class="ri-${selectMode.isSelected ? 'checkbox' : 'checkbox-blank'}-line" aria-hidden="true"></i></button>
         <span class="read-later-link read-later-link-static">${escHtml(title)}</span>
       `
       li.addEventListener('click', (e) => {
         e.preventDefault()
-        selectMode.onToggle()
-      })
-      li.querySelector<HTMLElement>('.read-later-item-cb')?.addEventListener('keydown', (e: KeyboardEvent) => {
-        if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return
-        e.preventDefault()
-        e.stopPropagation()
         selectMode.onToggle()
       })
     } else {
@@ -2155,7 +2155,7 @@ export class ReadLaterWidget {
       section.innerHTML = `
         <div class="rl-wb-group-head">
           <button type="button" class="rl-wb-group-toggle" aria-expanded="${String(!collapsed)}">
-            <span class="rl-wb-caret" aria-hidden="true">${collapsed ? '▶' : '▼'}</span>
+            <i class="ri-arrow-right-s-line rl-wb-caret${collapsed ? '' : ' is-open'}" aria-hidden="true"></i>
             <span class="rl-wb-group-name">${escHtml(label)}</span>
             <span class="rl-wb-group-count">${items.length}</span>
           </button>
@@ -2200,7 +2200,7 @@ export class ReadLaterWidget {
     section.innerHTML = `
       <div class="rl-wb-group-head">
         <button type="button" class="rl-wb-group-toggle" aria-expanded="${String(!collapsed)}">
-          <span class="rl-wb-caret" aria-hidden="true">${collapsed ? '▶' : '▼'}</span>
+          <i class="ri-arrow-right-s-line rl-wb-caret${collapsed ? '' : ' is-open'}" aria-hidden="true"></i>
           ${args.ungrouped ? '<i class="ri-inbox-line" aria-hidden="true"></i>' : ''}
           <span class="rl-wb-group-name"${args.nameTitle ?? ''}>${escHtml(args.displayName)}</span>
           <span class="rl-wb-group-count">${count}</span>
@@ -2273,8 +2273,8 @@ export class ReadLaterWidget {
     const host = ReadLaterWidget.displayHost(item.url)
     if (selectMode) {
       li.innerHTML = `
-        <span class="read-later-item-cb" role="button" tabindex="0" aria-pressed="${selectMode.isSelected}"
-          aria-label="${escAttr(`${t('readLaterSelectMode')}: ${title}`)}"><i class="ri-${selectMode.isSelected ? 'checkbox' : 'checkbox-blank'}-line" aria-hidden="true"></i></span>
+        <button type="button" class="read-later-item-cb" aria-pressed="${selectMode.isSelected}"
+          aria-label="${escAttr(`${t('readLaterSelectMode')}: ${title}`)}"><i class="ri-${selectMode.isSelected ? 'checkbox' : 'checkbox-blank'}-line" aria-hidden="true"></i></button>
         <div class="rl-wb-item-main">
           <span class="rl-wb-item-title rl-wb-item-title--static">${escHtml(title)}</span>
           <span class="rl-wb-item-host">${escHtml(host)}</span>
@@ -2282,12 +2282,6 @@ export class ReadLaterWidget {
       `
       li.addEventListener('click', (e) => {
         e.preventDefault()
-        selectMode.onToggle()
-      })
-      li.querySelector<HTMLElement>('.read-later-item-cb')?.addEventListener('keydown', (e: KeyboardEvent) => {
-        if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return
-        e.preventDefault()
-        e.stopPropagation()
         selectMode.onToggle()
       })
     } else {

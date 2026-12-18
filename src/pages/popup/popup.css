@@ -577,7 +577,6 @@ body {
   padding: 6px 9px;
   color: var(--text);
   font-size: 12px;
-  outline: none;
   transition: border-color .15s;
 }
 
@@ -587,6 +586,11 @@ body {
 
 .popup-select-input:focus {
   border-color: var(--accent);
+}
+
+.popup-select-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 /* ── Tab list ── */

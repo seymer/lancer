@@ -85,7 +85,7 @@ export class WorkspaceSelector {
         ? `<i class="${escAttr(ws.icon)}"></i>` 
         : escHtml(ws.icon || '📁')
       return `
-        <div class="workspace-item ${isActive ? 'active' : ''}" data-id="${escAttr(ws.id)}" role="menuitem" tabindex="0" aria-current="${isActive ? 'true' : 'false'}" aria-label="${escAttr(ws.name)}">
+        <div class="workspace-item ${isActive ? 'active' : ''}" data-id="${escAttr(ws.id)}" role="menuitemradio" aria-checked="${isActive}" tabindex="0" aria-label="${escAttr(ws.name)}">
           <span class="workspace-icon" aria-hidden="true">${icon}</span>
           <span class="workspace-label">${escHtml(ws.name)}</span>
           ${isActive ? '<i class="ri-check-line" aria-hidden="true"></i>' : ''}
@@ -144,16 +144,24 @@ export class WorkspaceSelector {
     })
 
     this.onKeyDown = (e: KeyboardEvent) => {
-      const items = Array.from(this.dropdown?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
+      const items = Array.from(this.dropdown?.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]') ?? [])
       if (e.key === 'Escape') {
         e.preventDefault()
         this.closeDropdown(true)
         return
       }
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (e.key === 'Tab') {
+        this.closeDropdown()
+        return
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
         e.preventDefault()
+        if (items.length === 0) return
         const current = items.indexOf(document.activeElement as HTMLElement)
-        const next = e.key === 'ArrowDown' ? (current + 1) % items.length : (current - 1 + items.length) % items.length
+        const next = e.key === 'Home' ? 0
+          : e.key === 'End' ? items.length - 1
+            : e.key === 'ArrowDown' ? (current + 1) % items.length
+              : (current - 1 + items.length) % items.length
         items[next]?.focus()
       }
     }
@@ -165,7 +173,7 @@ export class WorkspaceSelector {
       document.addEventListener('click', this.handleOutsideClick)
       document.addEventListener('keydown', keydownHandler)
     }, 0)
-    requestAnimationFrame(() => this.dropdown?.querySelector<HTMLElement>('[role="menuitem"]')?.focus())
+    requestAnimationFrame(() => this.dropdown?.querySelector<HTMLElement>('[role="menuitem"], [role="menuitemradio"]')?.focus())
   }
 
   private handleOutsideClick = (): void => {
