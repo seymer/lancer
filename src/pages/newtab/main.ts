@@ -26,7 +26,6 @@ import { enableRoleKeyboardActivation } from '../../utils/keyboardActivation'
 import { exportData, importData } from './data-io'
 import type { AppData, AppSettings, NavItem, NavGroup, Workspace } from '../../types'
 import Sortable from 'sortablejs'
-import { createThemeScheduler, resolveTheme } from '../../utils/theme'
 
 let appData: AppData
 let workspaces: Workspace[] = []
@@ -1364,34 +1363,26 @@ function markUpcomingSeen(): void {
   })
 }
 
-const themeScheduler = createThemeScheduler(() => {
-  if (appData?.settings.theme === 'schedule') applyTheme()
-})
+function resolveTheme(theme: 'dark' | 'light' | 'auto'): 'dark' | 'light' {
+  if (theme === 'auto') {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  }
+  return theme
+}
 
 function applyTheme(): void {
-  const settings = appData.settings
-  const resolved = resolveTheme(settings.theme, {
-    systemDark: window.matchMedia('(prefers-color-scheme: dark)').matches,
-    darkStart: settings.themeDarkStart,
-    darkEnd: settings.themeDarkEnd,
-  })
+  const resolved = resolveTheme(appData.settings.theme)
   document.documentElement.dataset.theme = resolved
   // Cache for public/theme-init.js so the next open paints the right theme
   // before the async settings load finishes.
   try { localStorage.setItem('lancer:theme', resolved) } catch { /* private mode */ }
-  document.documentElement.dataset.gridBg = String(settings.gridBg)
-  document.documentElement.dataset.cardSize = settings.cardSize
-  themeScheduler.update(settings.theme, settings.themeDarkStart, settings.themeDarkEnd)
+  document.documentElement.dataset.gridBg = String(appData.settings.gridBg)
+  document.documentElement.dataset.cardSize = appData.settings.cardSize
 }
 
 // Listen for system theme changes (applies when theme is 'auto')
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
   if (appData?.settings.theme === 'auto') applyTheme()
-})
-
-// Timers can be suspended while the computer sleeps; re-check on return.
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && appData?.settings.theme === 'schedule') applyTheme()
 })
 
 let toastTimer: ReturnType<typeof setTimeout>

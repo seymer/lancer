@@ -19,7 +19,6 @@ import { showUndoToast } from '../../utils/toast'
 import { restoreCountdownItem, splitExpiredCountdowns } from '../../utils/countdown'
 import { setConfirmPolicy } from '../../utils/confirmPolicy'
 import type { AppData, SidebarWidgetId, NoteItem, TimezoneConfig } from '../../types'
-import { createThemeScheduler, resolveTheme } from '../../utils/theme'
 
 // Connect to service worker so it can detect when side panel closes
 chrome.runtime.connect({ name: 'sidepanel' })
@@ -239,20 +238,12 @@ function syncWidgets() {
   })
 }
 
-const themeScheduler = createThemeScheduler(() => {
-  if (appData?.settings.theme === 'schedule') applyTheme()
-})
-
-function applyTheme() {
-  const settings = appData.settings
-  const resolved = resolveTheme(settings.theme, {
-    systemDark: window.matchMedia('(prefers-color-scheme: dark)').matches,
-    darkStart: settings.themeDarkStart,
-    darkEnd: settings.themeDarkEnd,
-  })
+function applyTheme(theme: 'dark' | 'light' | 'auto') {
+  const resolved = theme === 'auto'
+    ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    : theme
   document.documentElement.setAttribute('data-theme', resolved)
   try { localStorage.setItem('lancer:theme', resolved) } catch { /* private mode */ }
-  themeScheduler.update(settings.theme, settings.themeDarkStart, settings.themeDarkEnd)
 }
 
 function createCountdownModal(): void {
@@ -346,16 +337,12 @@ async function init() {
 
   createCountdownModal()
 
-  applyTheme()
+  applyTheme(appData.settings.theme)
   syncWidgets()
 
   // Respond to system theme change when in auto mode
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-    if (appData.settings.theme === 'auto') applyTheme()
-  })
-
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && appData.settings.theme === 'schedule') applyTheme()
+    if (appData.settings.theme === 'auto') applyTheme('auto')
   })
 
   // Sync widget visibility when settings change from elsewhere
@@ -365,7 +352,7 @@ async function init() {
       const langChanged = appData.settings.language !== data.settings.language
       appData = data
       setConfirmPolicy(appData.settings.confirmPolicy)
-      applyTheme()
+      applyTheme(appData.settings.theme)
       if (langChanged) {
         await initLocale(appData.settings.language)
         createCountdownModal()

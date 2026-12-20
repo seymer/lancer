@@ -4,7 +4,6 @@ import { detectBrowserLocale } from '../i18n'
 import { ISO_DATE_RE, IMPORT_LIMITS, VALID_CONFIRM_POLICY, VALID_OPEN_LINK, VALID_SEARCH_ENGINES, VALID_WIDGET_IDS, cleanString, normalizeFaviconDomain, normalizeNavIcon, normalizeNavItemUrl, safeIconName } from '../validation'
 import { assertStorageBudget } from '../utils/storageBudget'
 import { pruneExpiredTrash } from '../utils/notes'
-import { normalizeThemeTime } from '../utils/theme'
 
 const DATA_KEY = 'lancer_data'
 const NOTES_KEY = 'lancer_notes'
@@ -20,8 +19,6 @@ const WORKSPACE_DATA_PREFIX = 'lancer_workspace_'
 const DEFAULT_SETTINGS = {
   searchEngine: 'https://www.google.com/search?q=',
   theme: 'dark' as const,
-  themeDarkStart: '19:00',
-  themeDarkEnd: '07:00',
   gridBg: true,
   cardSize: 's' as const,
   iconStyle: 'line' as const,
@@ -647,10 +644,7 @@ export function normalizeSettings(
   return {
     ...defaults,
     searchEngine: typeof raw.searchEngine === 'string' && VALID_SEARCH_ENGINES.includes(raw.searchEngine) ? raw.searchEngine : defaults.searchEngine,
-    theme: raw.theme === 'dark' || raw.theme === 'light' || raw.theme === 'auto' || raw.theme === 'schedule'
-      ? raw.theme : defaults.theme,
-    themeDarkStart: normalizeThemeTime(raw.themeDarkStart, defaults.themeDarkStart),
-    themeDarkEnd: normalizeThemeTime(raw.themeDarkEnd, defaults.themeDarkEnd),
+    theme: raw.theme === 'dark' || raw.theme === 'light' || raw.theme === 'auto' ? raw.theme : defaults.theme,
     gridBg: typeof raw.gridBg === 'boolean' ? raw.gridBg : defaults.gridBg,
     cardSize: raw.cardSize === 's' || raw.cardSize === 'm' || raw.cardSize === 'l' ? raw.cardSize : defaults.cardSize,
     iconStyle: raw.iconStyle === 'line' || raw.iconStyle === 'fill' ? raw.iconStyle : defaults.iconStyle,

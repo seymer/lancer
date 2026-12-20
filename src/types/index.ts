@@ -66,10 +66,7 @@ export interface CountdownItem {
 
 export interface AppSettings {
   searchEngine: string
-  theme: 'dark' | 'light' | 'auto' | 'schedule'
-  /** Dark window start/end for the scheduled theme, "HH:MM" local time */
-  themeDarkStart: string
-  themeDarkEnd: string
+  theme: 'dark' | 'light' | 'auto'
   gridBg: boolean
   cardSize: CardSize
   iconStyle: RemixIconStyle
