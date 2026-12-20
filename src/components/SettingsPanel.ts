@@ -2,6 +2,7 @@ import type { AppSettings, CardSize, ConfirmPolicy, RemixIconStyle, LanguageSett
 import { t } from '../i18n'
 import { clearSyncedCloudData, getQuickLinksMode, requestReminderReschedule, saveQuickLinksMode } from '../store/storage'
 import { getTopmostDialog, syncBackgroundInert, trapDialogTab } from './dialogA11y'
+import { normalizeThemeTime } from '../utils/theme'
 
 export interface SettingsPanelCallbacks {
   onExport: () => void
@@ -113,12 +114,21 @@ export class SettingsPanel {
 
       <div class="settings-section">
         <div class="settings-section-title">${t('appearance')}</div>
-        <div class="settings-row">
+        <div class="settings-row settings-row--theme">
           <span class="settings-row-label">${t('themeMode')}</span>
           <div class="card-size-opts">
-            <button type="button" class="card-size-btn ${this.settings.theme === 'light' ? 'active' : ''}" data-theme-option="light">${t('themeLight')}</button>
-            <button type="button" class="card-size-btn ${this.settings.theme === 'dark' ? 'active' : ''}" data-theme-option="dark">${t('themeDark')}</button>
-            <button type="button" class="card-size-btn ${this.settings.theme === 'auto' ? 'active' : ''}" data-theme-option="auto">${t('themeAuto')}</button>
+            <button type="button" class="card-size-btn ${this.settings.theme === 'light' ? 'active' : ''}" data-theme-option="light" aria-pressed="${this.settings.theme === 'light'}">${t('themeLight')}</button>
+            <button type="button" class="card-size-btn ${this.settings.theme === 'dark' ? 'active' : ''}" data-theme-option="dark" aria-pressed="${this.settings.theme === 'dark'}">${t('themeDark')}</button>
+            <button type="button" class="card-size-btn ${this.settings.theme === 'auto' ? 'active' : ''}" data-theme-option="auto" aria-pressed="${this.settings.theme === 'auto'}">${t('themeAuto')}</button>
+            <button type="button" class="card-size-btn ${this.settings.theme === 'schedule' ? 'active' : ''}" data-theme-option="schedule" aria-pressed="${this.settings.theme === 'schedule'}">${t('themeSchedule')}</button>
+          </div>
+        </div>
+        <div class="settings-row settings-row--theme-schedule" id="themeScheduleRow"${this.settings.theme === 'schedule' ? '' : ' hidden'}>
+          <span class="settings-row-label">${t('themeDarkHours')}</span>
+          <div class="theme-time-range">
+            <input type="time" class="form-input theme-time-input" id="themeDarkStartInput" value="${normalizeThemeTime(this.settings.themeDarkStart, '19:00')}" aria-label="${t('themeDarkStart')}" title="${t('themeDarkStart')}">
+            <span class="theme-time-sep" aria-hidden="true">–</span>
+            <input type="time" class="form-input theme-time-input" id="themeDarkEndInput" value="${normalizeThemeTime(this.settings.themeDarkEnd, '07:00')}" aria-label="${t('themeDarkEnd')}" title="${t('themeDarkEnd')}">
           </div>
         </div>
         <div class="settings-row">
@@ -249,10 +259,26 @@ export class SettingsPanel {
         panel.querySelectorAll('.card-size-btn[data-theme-option]').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false') })
         btn.classList.add('active')
         btn.setAttribute('aria-pressed', 'true')
-        this.settings.theme = btn.dataset.themeOption as 'dark' | 'light' | 'auto'
+        this.settings.theme = btn.dataset.themeOption as 'dark' | 'light' | 'auto' | 'schedule'
+        const scheduleRow = panel.querySelector<HTMLElement>('#themeScheduleRow')
+        if (scheduleRow) scheduleRow.hidden = this.settings.theme !== 'schedule'
         this.cbs.onSettingsChange(this.settings)
       })
     })
+
+    const syncThemeTimeInput = (input: HTMLInputElement, key: 'themeDarkStart' | 'themeDarkEnd', fallback: string): void => {
+      input.addEventListener('change', () => {
+        const next = normalizeThemeTime(input.value, this.settings[key] || fallback)
+        input.value = next
+        if (this.settings[key] === next) return
+        this.settings[key] = next
+        this.cbs.onSettingsChange(this.settings)
+      })
+    }
+    const startInput = panel.querySelector<HTMLInputElement>('#themeDarkStartInput')
+    const endInput = panel.querySelector<HTMLInputElement>('#themeDarkEndInput')
+    if (startInput) syncThemeTimeInput(startInput, 'themeDarkStart', '19:00')
+    if (endInput) syncThemeTimeInput(endInput, 'themeDarkEnd', '07:00')
 
     panel.querySelector('#gridBgToggle')!.addEventListener('click', (e) => {
       const el = e.currentTarget as HTMLElement
@@ -442,6 +468,12 @@ export class SettingsPanel {
     }
     syncButtons('.card-size-btn[data-theme-option]', 'themeOption', this.settings.theme)
     syncButtons('.card-size-btn[data-size]', 'size', this.settings.cardSize)
+    const scheduleRow = panel.querySelector<HTMLElement>('#themeScheduleRow')
+    if (scheduleRow) scheduleRow.hidden = this.settings.theme !== 'schedule'
+    const startInput = panel.querySelector<HTMLInputElement>('#themeDarkStartInput')
+    if (startInput) startInput.value = normalizeThemeTime(this.settings.themeDarkStart, '19:00')
+    const endInput = panel.querySelector<HTMLInputElement>('#themeDarkEndInput')
+    if (endInput) endInput.value = normalizeThemeTime(this.settings.themeDarkEnd, '07:00')
     syncButtons('.card-size-btn[data-icon-style]', 'iconStyle', this.settings.iconStyle)
     syncButtons('.card-size-btn[data-open-link]', 'openLink', this.settings.openLinkIn)
     syncButtons('.card-size-btn[data-confirm-policy]', 'confirmPolicy', this.settings.confirmPolicy)

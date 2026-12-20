@@ -5,6 +5,7 @@ import { initLocale, t } from '../../i18n'
 import { escHtml, escAttr } from '../../utils/escHtml'
 import { closeExtraNewTabs } from '../../utils/tabCleanup'
 import { filterOpenableUrls, normalizeLinkForMatch } from '../../utils/openLink'
+import { resolveTheme } from '../../utils/theme'
 
 /* ── DOM refs ── */
 const $ = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null
@@ -189,10 +190,11 @@ function isBlockedUrl(url: string): boolean {
 async function init() {
   const data = await loadData()
   await initLocale(data.settings.language ?? 'auto')
-  const themeSetting = data.settings.theme ?? 'dark'
-  const resolvedTheme = themeSetting === 'auto'
-    ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-    : themeSetting
+  const resolvedTheme = resolveTheme(data.settings.theme ?? 'dark', {
+    systemDark: window.matchMedia('(prefers-color-scheme: dark)').matches,
+    darkStart: data.settings.themeDarkStart,
+    darkEnd: data.settings.themeDarkEnd,
+  })
   document.documentElement.dataset.theme = resolvedTheme
   try { localStorage.setItem('lancer:theme', resolvedTheme) } catch { /* private mode */ }
 

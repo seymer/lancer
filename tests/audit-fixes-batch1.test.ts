@@ -48,7 +48,7 @@ describe('theme option controls', () => {
 
     const panel = document.querySelector<HTMLElement>('#settingsPanel')!
     const buttons = panel.querySelectorAll<HTMLButtonElement>('.card-size-btn[data-theme-option]')
-    expect(buttons).toHaveLength(3)
+    expect(buttons).toHaveLength(4)
     expect(panel.querySelector('[data-theme]')).toBeNull()
 
     panel.querySelector<HTMLButtonElement>('[data-theme-option="light"]')!.click()
