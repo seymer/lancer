@@ -22,5 +22,8 @@
   "dependencies": {
     "remixicon": "^4.9.1",
     "sortablejs": "^1.15.7"
+  },
+  "overrides": {
+    "node-html-parser": "^9.0.23"
   }
 }
