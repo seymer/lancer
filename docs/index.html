@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lancer — Privacy Policy</title>
+<style>
+  :root {
+    color-scheme: dark light;
+    --bg: #0d0f12; --surface: #13161b; --border: rgba(255,255,255,.08);
+    --text: #e8eaed; --text2: #a7aeb9; --text3: #8b9099; --accent: #4f9cf9;
+    --font-display: 'Syne', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+    --font-body: 'Noto Sans SC', 'PingFang SC', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f6f7f9; --surface: #ffffff; --border: rgba(0,0,0,.09); --text: #1a1d23; --text2: #4b5260; --text3: #6b7280; --accent: #2563eb; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font-body); font-size: 16px; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 48px 24px 72px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 44px; }
+  .brand { font-family: var(--font-display); font-weight: 700; letter-spacing: .22em; font-size: 15px; }
+  .brand span { color: var(--accent); }
+  .lang-btn { font: inherit; font-size: 13px; color: var(--text2); background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 5px 12px; cursor: pointer; }
+  .lang-btn:hover { color: var(--text); border-color: var(--text3); }
+  h1 { font-family: var(--font-display); font-size: 38px; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 8px; }
+  .updated { color: var(--text3); font-size: 13px; font-family: var(--font-mono); margin: 0 0 36px; }
+  .lede { color: var(--text2); font-size: 17px; margin: 0 0 36px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px 24px; margin-bottom: 14px; }
+  h2 { font-size: 16px; letter-spacing: .01em; margin: 0 0 10px; }
+  p { margin: 0 0 10px; color: var(--text2); font-size: 14.5px; }
+  p:last-child { margin-bottom: 0; }
+  ul { margin: 0; padding-left: 20px; color: var(--text2); font-size: 14.5px; }
+  li { margin-bottom: 6px; }
+  li:last-child { margin-bottom: 0; }
+  code { font-family: var(--font-mono); font-size: .9em; background: rgba(127,127,127,.14); padding: 1px 5px; border-radius: 5px; color: var(--text); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  footer { margin-top: 36px; color: var(--text3); font-size: 12.5px; text-align: center; }
+  [hidden] { display: none !important; }
+  [lang="zh-CN"] h1 { font-size: 34px; letter-spacing: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">LANCER<span>.</span></div>
+    <button class="lang-btn" id="langBtn" type="button">中文</button>
+  </header>
+
+  <main id="en">
+    <h1>Privacy Policy</h1>
+    <p class="updated">Last updated: December 25, 2026</p>
+    <p class="lede">Lancer is a new-tab extension for Chrome and Edge. It does not operate a user-data backend and does not use analytics, tracking, or advertising.</p>
+
+    <section>
+      <h2>Data stored by the extension</h2>
+      <p>Navigation links, notes, settings, workspaces, and widget data are stored in your browser with <code>chrome.storage.local</code>. This data stays on your device unless you use a feature that sends a request to an external service or enable browser sync.</p>
+      <p>We do not collect, receive, or have access to this data.</p>
+    </section>
+
+    <section>
+      <h2>Optional browser sync</h2>
+      <p>Cross-device sync is off by default. If you enable it in Settings, Read Later items and calendar notes are copied to <code>chrome.storage.sync</code> and handled by your browser account provider. Turning sync off does not delete an existing cloud copy; use the clear-sync action in Settings to remove Lancer's sync copies.</p>
+    </section>
+
+    <section>
+      <h2>External requests</h2>
+      <ul>
+        <li><strong>Favicons:</strong> the add/edit card dialog has an unchecked option to load a website favicon from <code>favicon.im</code>. Enabling it sends the website's domain to that service. Cards saved with a remote favicon continue to request that provider when displayed; switch the card to a local icon to stop those requests. Lancer does not send your notes or other stored content to the favicon provider.</li>
+        <li><strong>Search:</strong> when you submit a search, your query is sent to the search engine selected in Settings.</li>
+        <li><strong>Links:</strong> opening a navigation link or a Read Later item connects your browser to that destination.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Browser permissions</h2>
+      <ul>
+        <li><code>storage</code> — save extension data locally and, when enabled, sync Read Later items and calendar notes.</li>
+        <li><code>bookmarks</code> — read bookmark folders for daily picks.</li>
+        <li><code>tabs</code> — read and manage tabs for Read Later and related browser actions.</li>
+        <li><code>sidePanel</code> — provide the side-panel interface.</li>
+        <li><code>notifications</code> and <code>alarms</code> — schedule and display calendar-note reminders when enabled.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Data sharing and deletion</h2>
+      <p>Lancer does not sell or share your data. External favicon providers, search engines, link destinations, and your browser account provider process requests according to their own privacy policies.</p>
+      <p>You can delete your data at any time from Settings (clear lists, clear sync data, reset to defaults) or by uninstalling the extension and clearing extension data.</p>
+    </section>
+
+    <section>
+      <h2>Changes and contact</h2>
+      <p>If this policy changes, the updated date above will be revised. Questions about this policy or the extension's privacy practices can be sent through the developer contact shown on the Chrome Web Store listing, or by opening an issue at <a href="https://github.com/seymer/lancer/issues">github.com/seymer/lancer/issues</a>.</p>
+    </section>
+  </main>
+
+  <main id="zh" lang="zh-CN" hidden>
+    <h1>隐私政策</h1>
+    <p class="updated">最后更新：2026 年 12 月 25 日</p>
+    <p class="lede">Lancer 是一款 Chrome / Edge 新标签页扩展。它不运营任何用户数据后端，也不使用分析、追踪或广告。</p>
+
+    <section>
+      <h2>扩展保存的数据</h2>
+      <p>导航链接、笔记、设置、工作区与小组件数据保存在浏览器的 <code>chrome.storage.local</code> 中。除非你使用会向外部服务发送请求的功能或主动开启浏览器同步，这些数据只会留在本机。</p>
+      <p>我们不会收集、接收或访问这些数据。</p>
+    </section>
+
+    <section>
+      <h2>可选的浏览器同步</h2>
+      <p>跨设备同步默认关闭。若在设置中开启，待读列表和日历便签会复制到 <code>chrome.storage.sync</code>，由你的浏览器账号服务商处理。关闭同步不会删除已有的云端副本；可在设置中使用「清除云端数据」删除 Lancer 的同步副本。</p>
+    </section>
+
+    <section>
+      <h2>外部请求</h2>
+      <ul>
+        <li><strong>图标：</strong>新增/编辑卡片的对话框中提供「从 <code>favicon.im</code> 获取图标」的可选开关（默认不勾选）。开启后会把网站域名发送给该服务。已保存远程图标的卡片在显示时会继续请求该服务；改为本地图标即可停止请求。Lancer 不会把笔记或其他已保存内容发送给图标服务。</li>
+        <li><strong>搜索：</strong>提交搜索时，搜索词会发送到设置中选择的搜索引擎。</li>
+        <li><strong>链接：</strong>打开导航链接或待读条目时，浏览器会连接对应目标站点。</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>浏览器权限</h2>
+      <ul>
+        <li><code>storage</code> — 本地保存扩展数据；开启同步时同步待读列表与日历便签。</li>
+        <li><code>bookmarks</code> — 读取书签文件夹用于「今日推荐」。</li>
+        <li><code>tabs</code> — 读取和管理标签页，用于待读列表及相关操作。</li>
+        <li><code>sidePanel</code> — 提供侧边栏界面。</li>
+        <li><code>notifications</code> 与 <code>alarms</code> — 开启日历提醒后定时显示提醒。</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>数据共享与删除</h2>
+      <p>Lancer 不会出售或共享你的数据。图标服务、搜索引擎、链接目标站与浏览器账号服务商会按各自的隐私政策处理请求。</p>
+      <p>你可以随时在设置中删除数据（清空列表、清除云端数据、恢复默认），或卸载扩展并清除扩展数据。</p>
+    </section>
+
+    <section>
+      <h2>政策变更与联系</h2>
+      <p>如本政策有变更，将更新页面顶部的日期。对本政策或扩展隐私处理方式有疑问，可通过 Chrome Web Store 商品页展示的开发者联系方式联系我们，或在 <a href="https://github.com/seymer/lancer/issues">github.com/seymer/lancer/issues</a> 提交 issue。</p>
+    </section>
+  </main>
+
+  <footer>Lancer — custom new tab. Local by default.</footer>
+</div>
+<script>
+  const btn = document.getElementById('langBtn')
+  const en = document.getElementById('en')
+  const zh = document.getElementById('zh')
+  btn.addEventListener('click', () => {
+    const showZh = zh.hidden
+    zh.hidden = !showZh
+    en.hidden = showZh
+    btn.textContent = showZh ? 'English' : '中文'
+    document.documentElement.lang = showZh ? 'zh-CN' : 'en'
+    document.title = showZh ? 'Lancer — 隐私政策' : 'Lancer — Privacy Policy'
+  })
+</script>
+</body>
+</html>

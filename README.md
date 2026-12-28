@@ -68,7 +68,7 @@ npm run build
 
 1. **图标**：需自行准备 `public/icons/icon16.png`、`icon48.png`、`icon128.png`，否则扩展使用默认图标。
 2. **内网/离线**：若无法访问 Google Fonts，可在 `src/pages/newtab/style.css` 顶部改为本地字体或删除字体引用。
-3. **上架 Web Store**：需单独提供隐私政策页（如 GitHub Pages），说明本地存储、可选的浏览器同步和 favicon 请求。
+3. **上架 Web Store**：隐私政策页托管在 https://seymer.github.io/lancer/（源文件 `docs/index.html`），说明本地存储、可选的浏览器同步和 favicon 请求。
 4. **同步**：同步默认关闭；关闭后云端副本会保留，可在设置中「清除云端数据」删除。
 
 ## 技术栈

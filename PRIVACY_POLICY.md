@@ -1,6 +1,6 @@
 # Lancer Privacy Policy
 
-Last updated: November 21, 2026
+Last updated: December 25, 2026
 
 Lancer does not operate a user-data backend and does not use analytics or tracking.
 
@@ -24,4 +24,10 @@ When you submit a search, your query is sent to the search engine selected in Se
 - `sidePanel`: Provide the side-panel interface.
 - `notifications` and `alarms`: Schedule and display calendar-note reminders when enabled.
 
-Lancer does not collect data on its own servers. External favicon providers, search engines, link destinations, and your browser account provider process requests according to their own privacy policies.
+Lancer does not collect, sell, or share data on its own servers. External favicon providers, search engines, link destinations, and your browser account provider process requests according to their own privacy policies.
+
+You can delete your data at any time from Settings (clear lists, clear sync data, reset to defaults) or by uninstalling the extension and clearing extension data.
+
+Questions about this policy or the extension's privacy practices can be sent through the developer contact shown on the Chrome Web Store listing, or by opening an issue at https://github.com/seymer/lancer/issues.
+
+Hosted copy: https://seymer.github.io/lancer/
